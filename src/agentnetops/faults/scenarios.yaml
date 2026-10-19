@@ -1,0 +1,83 @@
+# Arıza senaryoları (tasarım dokümanı 3.6). Her biri: enjeksiyon adımları + doğru cevap (ground truth).
+# frr: configure terminal altındaki satırlar | netns: cihazın ağ ad alanında kernel komutu
+# truth: teşhis puanlaması için beklenen kök nedenler (fault_class, device, interface)
+
+scenarios:
+  - id: S1-interface-down
+    difficulty: kolay
+    steps:
+      - {device: r1, netns: [ip, link, set, eth1, down]}
+    truth:
+      - {fault_class: interface_down, device: r1, interface: eth1}
+
+  - id: S2-bgp-wrong-neighbor
+    difficulty: kolay
+    steps:
+      - device: r1
+        frr:
+          - router bgp 65001
+          - no neighbor 172.16.15.2
+          - neighbor 172.16.15.3 remote-as 65002
+          - neighbor 172.16.15.3 timers 3 9
+          - address-family ipv4 unicast
+          - neighbor 172.16.15.3 activate
+          - neighbor 172.16.15.3 route-map PROVIDER-IN in
+          - neighbor 172.16.15.3 route-map CAMPUS-OUT out
+    truth:
+      - {fault_class: bgp_neighbor_misconfig, device: r1, interface: eth3}
+
+  - id: S3-ospf-area-mismatch
+    difficulty: orta
+    steps:
+      - device: r3
+        frr: [interface eth1, ip ospf area 0.0.0.1]
+    truth:
+      - {fault_class: ospf_area_mismatch, device: r3, interface: eth1}
+
+  - id: S4-mtu-mismatch
+    difficulty: orta
+    steps:
+      - {device: r4, netns: [ip, link, set, eth1, mtu, "1400"]}
+      # OSPF komşuluğunun yeniden kurulmaya zorlanması: aksi hâlde mevcut Full komşuluk düşmez
+      - device: r4
+        frr: [interface eth1, ip ospf hello-interval 1]
+      - {device: r4, vtysh: clear ip ospf process}
+    truth:
+      - {fault_class: mtu_mismatch, device: r4, interface: eth1}
+
+  - id: S5-route-filter
+    difficulty: orta
+    # Tek kenarda filtre trafiği kesmez (öbür kenar duyurur); iki kenarda birden yapılır
+    steps:
+      - device: r1
+        frr: [no ip prefix-list CAMPUS-OUT seq 20 permit 192.168.20.0/24]
+      - device: r2
+        frr: [no ip prefix-list CAMPUS-OUT seq 20 permit 192.168.20.0/24]
+    truth:
+      - {fault_class: route_filter, device: r1, interface: null}
+      - {fault_class: route_filter, device: r2, interface: null}
+
+  - id: S6-packet-loss
+    difficulty: zor
+    steps:
+      - {device: r1, netns: [tc, qdisc, add, dev, eth3, root, netem, loss, "20%"]}
+    truth:
+      - {fault_class: packet_loss, device: r1, interface: eth3}
+
+  - id: S7-asymmetric-routing
+    difficulty: zor
+    steps:
+      - device: r1
+        frr: [interface eth1, ip ospf cost 1000]
+    truth:
+      - {fault_class: routing_cost, device: r1, interface: eth1}
+
+  - id: S8-multi-fault
+    difficulty: zor
+    steps:
+      - {device: r2, netns: [ip, link, set, eth2, down]}
+      - device: r3
+        frr: [interface eth2, ip ospf area 0.0.0.1]
+    truth:
+      - {fault_class: interface_down, device: r2, interface: eth2}
+      - {fault_class: ospf_area_mismatch, device: r3, interface: eth2}

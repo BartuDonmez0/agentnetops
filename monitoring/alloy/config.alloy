@@ -1,0 +1,35 @@
+// Yalnız asıl lab'ın container loglarını Loki'ye gönderir (containerlab "containerlab" etiketini ekler).
+// Dijital ikiz logları ayrı lab adıyla gelir ve "lab" etiketinden ayırt edilir.
+
+discovery.docker "clab" {
+  host = "unix:///var/run/docker.sock"
+  filter {
+    name   = "label"
+    values = ["containerlab"]
+  }
+}
+
+discovery.relabel "clab" {
+  targets = discovery.docker.clab.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_containerlab"]
+    target_label  = "lab"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_clab_node_name"]
+    target_label  = "device"
+  }
+}
+
+loki.source.docker "clab" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.clab.output
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://127.0.0.1:3100/loki/api/v1/push"
+  }
+}

@@ -1,0 +1,100 @@
+"""Cihaz durumunun anlık görüntüsü, değişiklik uygulama ve geri alma.
+
+Anlık görüntü = FRR running-config + kernel durumu (link up/down, MTU, qdisc).
+Dijital ikiz bu görüntüden kurulur; böylece ikiz, arızalı canlı ağı birebir yansıtır.
+(Tasarım dokümanındaki 'ikiz topoloji dosyasından üretilir' ifadesi ikizi SAĞLAM hâliyle kurar
+ve doğrulamayı anlamsız kılar; bkz. docs/tasarim-notlari.md B1.)
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from .changes import LINK_ACTIONS, LinkAction, Proposal
+from .runner import DockerRunner
+
+
+@dataclass
+class LinkState:
+    name: str
+    up: bool
+    mtu: int
+    qdisc: str = ""          # 'netem ...' satırı varsa ham hâli
+
+
+@dataclass
+class DeviceState:
+    device: str
+    running_config: str
+    links: dict[str, LinkState] = field(default_factory=dict)
+
+
+def capture(runner: DockerRunner, device: str) -> DeviceState:
+    config = runner.vtysh(device, "show running-config")
+    links: dict[str, LinkState] = {}
+    for item in json.loads(runner.netns(device, ["ip", "-j", "link", "show"]) or "[]"):
+        name = item.get("ifname", "")
+        if not name.startswith("eth") or name == "eth0":
+            continue
+        links[name] = LinkState(name, "UP" in item.get("flags", []), int(item.get("mtu", 1500)))
+    for q in json.loads(runner.netns(device, ["tc", "-j", "qdisc", "show"]) or "[]"):
+        dev = q.get("dev")
+        if dev in links and q.get("kind") == "netem":
+            opts = q.get("options", {})
+            loss = opts.get("loss-random", {}).get("loss", 0)
+            links[dev].qdisc = f"netem loss {round(float(loss) * 100, 2)}%"
+    return DeviceState(device, config, links)
+
+
+def capture_all(runner: DockerRunner, devices: list[str]) -> dict[str, DeviceState]:
+    return {d: capture(runner, d) for d in devices}
+
+
+def save_snapshot(states: dict[str, DeviceState], directory: Path) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"snapshot-{int(time.time())}.json"
+    path.write_text(json.dumps({d: asdict(s) for d, s in states.items()}, indent=2))
+    return path
+
+
+def load_snapshot(path: Path) -> dict[str, DeviceState]:
+    raw = json.loads(path.read_text())
+    return {d: DeviceState(d, s["running_config"], {n: LinkState(**l) for n, l in s["links"].items()})
+            for d, s in raw.items()}
+
+
+# --- uygulama -------------------------------------------------------------------------------
+
+def _apply_link(runner: DockerRunner, a: LinkAction) -> None:
+    if a.action not in LINK_ACTIONS:
+        raise ValueError(f"izinsiz kernel işlemi: {a.action}")
+    if a.action == "link_up":
+        runner.netns(a.device, ["ip", "link", "set", a.interface, "up"])
+    elif a.action == "set_mtu":
+        runner.netns(a.device, ["ip", "link", "set", a.interface, "mtu", str(int(a.value or 1500))])
+    elif a.action == "clear_qdisc":
+        runner.netns(a.device, ["tc", "qdisc", "del", "dev", a.interface, "root"], check=False)
+
+
+def apply(runner: DockerRunner, proposal: Proposal) -> None:
+    """Öneriyi uygular. 'write memory' YAPILMAZ: depodaki frr.conf'lar salt okunur bağlanır,
+    kalıcılık deney tekrarlanabilirliğini bozar."""
+    for change in proposal.frr:
+        runner.vtysh(change.device, "configure terminal", *change.lines, "end")
+    for action in proposal.link:
+        _apply_link(runner, action)
+
+
+def restore(runner: DockerRunner, state: DeviceState) -> None:
+    """Cihazı anlık görüntüdeki hâline döndürür (geri alma ve ikiz kurulumu bunu kullanır)."""
+    runner.exec_stdin(state.device, ["sh", "-c", "cat > /tmp/agentnetops-restore.conf"], state.running_config)
+    runner.exec(state.device, ["/usr/lib/frr/frr-reload.py", "--reload", "/tmp/agentnetops-restore.conf"])
+    for link in state.links.values():
+        runner.netns(state.device, ["ip", "link", "set", link.name, "mtu", str(link.mtu)])
+        runner.netns(state.device, ["ip", "link", "set", link.name, "up" if link.up else "down"])
+        runner.netns(state.device, ["tc", "qdisc", "del", "dev", link.name, "root"], check=False)
+        if link.qdisc:
+            runner.netns(state.device, ["tc", "qdisc", "add", "dev", link.name, "root", *link.qdisc.split()])

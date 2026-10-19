@@ -1,0 +1,100 @@
+"""Önerilen değişikliğin tipli modeli.
+
+Tasarım dokümanındaki boşluk: arayüz kapanması, MTU ve netem arızaları FRR konfigürasyonu
+değil kernel durumudur; vtysh ile düzeltilemez. Bu yüzden iki tür değişiklik vardır:
+  - FrrChange: 'configure terminal' altında uygulanacak satırlar
+  - LinkAction: sınırlı bir kernel işlemi kümesi (link_up, set_mtu, clear_qdisc)
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+
+LINK_ACTIONS = {"link_up", "set_mtu", "clear_qdisc"}
+
+
+@dataclass(frozen=True)
+class FrrChange:
+    device: str
+    lines: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class LinkAction:
+    device: str
+    interface: str
+    action: str
+    value: int | None = None
+
+
+@dataclass
+class Proposal:
+    summary: str
+    frr: list[FrrChange] = field(default_factory=list)
+    link: list[LinkAction] = field(default_factory=list)
+    rationale: str = ""
+
+    @property
+    def devices(self) -> set[str]:
+        return {c.device for c in self.frr} | {a.device for a in self.link}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Proposal:
+        frr = [FrrChange(c["device"], tuple(c.get("lines", []))) for c in data.get("frr_changes", [])]
+        link = [LinkAction(a["device"], a["interface"], a["action"], a.get("value"))
+                for a in data.get("link_actions", [])]
+        return cls(data.get("summary", ""), frr, link, data.get("rationale", ""))
+
+    def to_dict(self) -> dict:
+        return {
+            "summary": self.summary,
+            "rationale": self.rationale,
+            "frr_changes": [{"device": c.device, "lines": list(c.lines)} for c in self.frr],
+            "link_actions": [asdict(a) for a in self.link],
+        }
+
+    def render_diff(self) -> str:
+        out = []
+        for c in self.frr:
+            out.append(f"--- {c.device} (frr)")
+            out += [f"+ {line}" for line in c.lines]
+        for a in self.link:
+            val = f" {a.value}" if a.value is not None else ""
+            out.append(f"--- {a.device} (kernel)\n+ {a.action} {a.interface}{val}")
+        return "\n".join(out)
+
+
+# Çözüm ajanının uyması gereken JSON şeması (function calling / response_format için)
+PROPOSAL_SCHEMA = {
+    "type": "object",
+    "required": ["summary", "frr_changes", "link_actions"],
+    "properties": {
+        "summary": {"type": "string"},
+        "rationale": {"type": "string"},
+        "frr_changes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["device", "lines"],
+                "properties": {
+                    "device": {"type": "string"},
+                    "lines": {"type": "array", "items": {"type": "string"},
+                              "description": "configure terminal altındaki satırlar, girinti/çıkış dahil"},
+                },
+            },
+        },
+        "link_actions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["device", "interface", "action"],
+                "properties": {
+                    "device": {"type": "string"},
+                    "interface": {"type": "string"},
+                    "action": {"type": "string", "enum": sorted(LINK_ACTIONS)},
+                    "value": {"type": "integer"},
+                },
+            },
+        },
+    },
+}

@@ -1,0 +1,13 @@
+route:
+  receiver: orchestrator
+  group_by: [alertname, device]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: orchestrator
+    webhook_configs:
+      # agentnetops webhook: olayı SQLite kuyruğuna yazar, onayı CLI ister
+      - url: http://127.0.0.1:9500/alert
+        send_resolved: true

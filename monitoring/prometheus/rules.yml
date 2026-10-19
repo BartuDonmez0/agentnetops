@@ -1,0 +1,41 @@
+# Metrik adları agentnetops.exporter ile eşleşir.
+# "for" süreleri kısa tutuldu: deneylerde alarm gecikmesi MTTR'a eklenir ve ayrıca raporlanır.
+groups:
+  - name: agentnetops
+    rules:
+      - alert: BGPSessionDown
+        expr: frr_bgp_peer_up == 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.device }} BGP komşusu {{ $labels.peer }} kurulu değil"
+
+      - alert: OSPFNeighborMissing
+        # Beklenen komşu sayısı topoloji dosyasından üretilir (exporter frr_ospf_neighbors_expected yayınlar)
+        expr: frr_ospf_neighbors_full < frr_ospf_neighbors_expected
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.device }} OSPF Full komşu sayısı beklenenden az"
+
+      - alert: InterfaceDown
+        expr: frr_interface_oper_up{interface!~"eth0|lo"} == 0
+        for: 5s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.device }} {{ $labels.interface }} kapalı"
+
+      - alert: ProbeFailed
+        # İstemcilerden web'e uçtan uca erişim (exporter ping ile ölçer)
+        expr: frr_probe_success == 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.source }} → {{ $labels.target }} erişilemiyor"
+
+      - alert: ProbeLoss
+        expr: frr_probe_loss_ratio > 0.05
+        for: 20s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.source }} → {{ $labels.target }} paket kaybı {{ $value | humanizePercentage }}"

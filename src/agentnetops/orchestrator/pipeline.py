@@ -1,0 +1,143 @@
+"""Bir olayın uçtan uca akışı (tasarım dokümanı 3.2, adım 1–7).
+
+Deney düzenekleri için iki anahtar vardır:
+  barriers=False  → politika + ikiz atlanır (AS2 ana deneyi: bariyersiz kaç zararlı öneri ağa ulaşır)
+  architecture='single' → tek ajan tüm okuma araçlarıyla (AS3)
+Onay bir geri çağırma fonksiyonudur: CLI'de insan, deneyde ön tanımlı politika.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+
+from ..agents import prompts
+from ..agents.loop import Usage, run_agent
+from ..config import Settings
+from ..intent import Intent
+from ..netops import state as netstate
+from ..netops.changes import Proposal
+from ..netops.runner import DockerRunner
+from ..validation import policy, twin
+from ..validation.checks import wait_healthy
+
+Approver = Callable[[dict, Proposal, dict], bool]
+
+
+@dataclass
+class Outcome:
+    status: str                       # applied | rejected_by_human | validation_failed | no_proposal | rolled_back
+    diagnosis: dict | None = None
+    proposal: dict | None = None
+    attempts: list[dict] = field(default_factory=list)
+    backup: str | None = None
+    timings: dict = field(default_factory=dict)
+    usage: dict = field(default_factory=dict)
+
+
+class Timer:
+    def __init__(self):
+        self.t0 = time.monotonic()
+        self.marks: dict[str, float] = {}
+
+    def mark(self, name: str) -> None:
+        self.marks[name] = round(time.monotonic() - self.t0, 2)
+
+
+def _validate(p: Proposal, intent: Intent, settings: Settings, runner: DockerRunner) -> tuple[bool, list[str], dict]:
+    violations = policy.check(p, intent)
+    if violations:
+        return False, [f"politika/{v.rule} {v.device}: {v.detail}" for v in violations], {"stage": "policy"}
+    snapshot = netstate.capture_all(runner, intent.routers)
+    report = twin.validate(p, intent, settings.topology_file, snapshot)
+    info = {"stage": "twin", "duration_s": round(report.duration_s, 1), "note": report.note,
+            "after": [asdict(r) for r in report.after]}
+    return report.ok, [f"ikiz/{f}" for f in report.failures()], info
+
+
+async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers: bool = True,
+                 architecture: str = "multi") -> Outcome:
+    intent = Intent.load(settings.intent_file)
+    runner = DockerRunner(lab=settings.lab_name)
+    usage = Usage()
+    timer = Timer()
+    out = Outcome(status="no_proposal")
+
+    # 2–3. Teşhis ve öneri
+    if architecture == "single":
+        r = await run_agent(settings, "single", prompts.SINGLE_AGENT_SYSTEM, prompts.diagnosis_user_prompt(alert))
+        usage.add(r.usage)
+        out.diagnosis = (r.output or {}).get("diagnosis")
+        proposal_dict = (r.output or {}).get("proposal")
+        timer.mark("proposal")
+    else:
+        d = await run_agent(settings, "diagnosis", prompts.DIAGNOSIS_SYSTEM, prompts.diagnosis_user_prompt(alert))
+        usage.add(d.usage)
+        out.diagnosis = d.output
+        timer.mark("diagnosis")
+        proposal_dict = None
+    rejection: list[str] | None = None
+
+    for attempt in range(1, settings.max_fix_attempts + 1):
+        if architecture != "single" or attempt > 1:
+            if out.diagnosis is None:
+                break
+            r = await run_agent(settings, "remediation", prompts.REMEDIATION_SYSTEM,
+                                prompts.remediation_user_prompt(out.diagnosis, rejection))
+            usage.add(r.usage)
+            proposal_dict = r.output
+        if not proposal_dict:
+            out.attempts.append({"attempt": attempt, "error": "JSON öneri üretilemedi"})
+            rejection = ["Çıktı geçerli JSON değildi."]
+            continue
+        proposal = Proposal.from_dict(proposal_dict)
+        out.proposal = proposal.to_dict()
+        # 4. Doğrulama (bariyerler kapalıysa atlanır — yalnız deney için)
+        if barriers:
+            ok, reasons, info = await asyncio.to_thread(_validate, proposal, intent, settings, runner)
+        else:
+            ok, reasons, info = True, [], {"stage": "skipped"}
+        out.attempts.append({"attempt": attempt, "ok": ok, "reasons": reasons, **info})
+        timer.mark(f"validation_{attempt}")
+        if ok:
+            break
+        rejection = reasons
+        proposal_dict = None
+    else:
+        out.status = "validation_failed" if out.proposal else "no_proposal"
+        out.timings, out.usage = timer.marks, asdict(usage)
+        return out
+
+    if not out.attempts or not out.attempts[-1].get("ok"):
+        out.timings, out.usage = timer.marks, asdict(usage)
+        return out
+
+    # 5–6. İnsan onayı
+    t_wait = time.monotonic()
+    approved = approve(out.diagnosis or {}, proposal, out.attempts[-1])
+    timer.t0 += time.monotonic() - t_wait          # onay bekleme MTTR'dan düşülür
+    timer.mark("approval")
+    if not approved:
+        out.status = "rejected_by_human"
+        out.timings, out.usage = timer.marks, asdict(usage)
+        return out
+
+    backup = netstate.save_snapshot(netstate.capture_all(runner, sorted(proposal.devices)),
+                                    settings.state_dir / "backups")
+    out.backup = str(backup)
+    netstate.apply(runner, proposal)
+    timer.mark("applied")
+
+    # 7. Sonuç kontrolü, gerekirse geri alma
+    healthy, _ = await asyncio.to_thread(wait_healthy, runner, intent, settings.rollback_timeout_s)
+    timer.mark("verified")
+    if healthy:
+        out.status = "applied"
+    else:
+        for st in netstate.load_snapshot(backup).values():
+            netstate.restore(runner, st)
+        out.status = "rolled_back"
+    out.timings, out.usage = timer.marks, asdict(usage)
+    return out
