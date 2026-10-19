@@ -25,7 +25,7 @@ from ..config import load_settings
 from ..intent import Intent
 from ..netops.changes import Proposal
 from ..netops.runner import DockerRunner
-from ..validation.checks import run_checks
+from ..validation.checks import run_checks, wait_until
 from . import pipeline, webhook
 from .store import Store
 
@@ -49,7 +49,8 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("listen")
     sub.add_parser("watch")
-    sub.add_parser("check")
+    chk = sub.add_parser("check")
+    chk.add_argument("--wait", type=int, default=0, help="sağlıklı olana kadar en fazla N sn bekle")
     sub.add_parser("incidents")
     run = sub.add_parser("run")
     run.add_argument("--alert-file", required=True)
@@ -65,10 +66,16 @@ def main() -> None:
         console.print("Webhook dinleniyor: http://127.0.0.1:9500/alert")
         webhook.serve(store)
     elif args.cmd == "check":
+        runner, intent = DockerRunner(s.lab_name), Intent.load(s.intent_file)
+        if args.wait:
+            _, _, results = wait_until(runner, intent, True, timeout_s=args.wait)
+        else:
+            results = run_checks(runner, intent)
         table = Table("test", "durum", "ayrıntı")
-        for r in run_checks(DockerRunner(s.lab_name), Intent.load(s.intent_file)):
+        for r in results:
             table.add_row(r.name, "[green]✓[/]" if r.ok else "[red]✗[/]", r.detail)
         console.print(table)
+        raise SystemExit(0 if all(r.ok for r in results) else 1)
     elif args.cmd == "incidents":
         table = Table("id", "zaman", "durum", "alarm")
         for row in store.recent():

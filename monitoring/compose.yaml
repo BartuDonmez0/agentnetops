@@ -44,10 +44,12 @@ services:
   alloy:
     image: grafana/alloy:v1.5.1
     network_mode: host
-    command: run --server.http.listen-addr=127.0.0.1:12345 /etc/alloy/config.alloy
+    command: run --server.http.listen-addr=127.0.0.1:12345 --storage.path=/var/lib/alloy /etc/alloy/config.alloy
     volumes:
       - ./alloy:/etc/alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /home/tasarimproje/state:/state:ro
+      - alloy-data:/var/lib/alloy
     restart: unless-stopped
 
   grafana:
@@ -60,10 +62,12 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     restart: unless-stopped
 
 volumes:
+  alloy-data:
   prom-data:
   loki-data:
   grafana-data:

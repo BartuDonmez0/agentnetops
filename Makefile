@@ -24,8 +24,9 @@ mon-up:
 mon-down:
 	docker compose -f monitoring/compose.yaml down
 
+# tmux içinde, düşerse yeniden başlar:  tmux new -d -s ano-exporter make exporter
 exporter:
-	agentnetops-exporter
+	while true; do .venv/bin/agentnetops-exporter; echo "exporter düştü, 5 sn sonra yeniden"; sleep 5; done
 
 listen:
-	agentnetops listen
+	while true; do .venv/bin/agentnetops listen; sleep 5; done

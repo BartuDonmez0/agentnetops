@@ -46,7 +46,14 @@ expected:
     - {source: client1, target: 203.0.113.10}
     - {source: client2, target: 203.0.113.10}
     - {source: client1, target: 192.168.20.10}
-  # Asimetrik yönlendirme senaryosu için beklenen yol (traceroute ilk sıçramaları)
+  # Beklenen yollar (traceroute ile; hedef hariç sıçrayan yönlendiriciler). Asimetrik yönlendirme ve
+  # maliyet arızaları erişimi bozmaz, yalnız yolu değiştirir: bunları ancak bu test görür.
+  # Web yönündeki yollar istemciden ölçülür: sağlayıcı kampüsün iç link adreslerine dönüş rotası bilmez
+  # (yalnız 192.168.x duyurulur), router kaynaklı traceroute r5/r6 sıçramasını göremez. Web kaynak değildir (ECMP).
   paths:
+    - {source: r1, target: 192.168.10.10, via: [r3]}
+    - {source: r2, target: 192.168.20.10, via: [r4]}
+    - {source: r3, target: 192.168.20.10, via: [r4]}
+    - {source: r4, target: 192.168.10.10, via: [r3]}
     - {source: client1, target: 203.0.113.10, via: [r3, r1, r5]}
     - {source: client2, target: 203.0.113.10, via: [r4, r2, r6]}

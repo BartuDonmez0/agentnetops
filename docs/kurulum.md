@@ -1,63 +1,87 @@
-# Kurulum ve günlük çalışma
+# Kurulum, günlük çalışma ve takip
 
-## 1. Sunucu (bir kez, fiziksel başında veya mevcut SSH ile)
+Her şey `dose-server` üzerinde, `/home/tasarimproje` altında çalışır:
 
-```sh
-git clone git@github.com:BartuDonmez0/agentnetops.git /tmp/agentnetops
-sudo TEAM_USERS="bartu tunahan" /tmp/agentnetops/scripts/server-setup.sh
+| Yol | İçerik |
+|---|---|
+| `/home/tasarimproje/agentnetops` | Kod (git deposu, `agentnetops` grubu yazabilir) ve `.venv` |
+| `/home/tasarimproje/state` | Ortak durum: `.env` (API anahtarı), `lab.lock`, `backups/`, `audit/`, `runs/`, `incidents/`, loglar |
+
+## 1. Mac'ten bağlanma
+
+`~/.ssh/config`:
+```
+Host dose
+  HostName 100.107.179.18      # Tailscale IP
+  User bartu                   # Tunahan: tunahan
+  IdentityFile ~/.ssh/id_ed25519
+  LocalForward 3000 127.0.0.1:3000   # Grafana
 ```
 
-Script şunları yapar: Docker, Containerlab, uv, Tailscale (`--ssh`), `sch_netem` modülü, kullanıcılar
-(`docker`, `clab_admins`, `agentnetops` grupları), ortak dizin `/srv/agentnetops`, uyku modunu kapatma.
-Sonunda elle yapılacakları listeler (BIOS'ta elektrik gelince açılma, Tailscale key expiry, `.env`).
+- **Kod:** VS Code → Remote-SSH → `dose` → klasör `/home/tasarimproje/agentnetops`.
+- **Grafana:** `ssh dose` açıkken tarayıcıda http://localhost:3000 → Dashboards → AgentNetOps.
+  İlk girişte `admin` / `admin`, sonra parolayı değiştir. Grafana yalnız sunucunun 127.0.0.1'inde dinler.
 
-Her geliştiricinin Mac'ten `ssh-copy-id` ile anahtarı eklemesinden sonra:
+## 2. Sunucudaki arka plan servisleri (tmux)
 
-```sh
-sudo TEAM_USERS="bartu tunahan" HARDEN_SSH=1 ENABLE_UFW=1 /tmp/agentnetops/scripts/server-setup.sh
-```
+| tmux oturumu | Ne | Başlatma |
+|---|---|---|
+| `ano-exporter` | FRR metrik exporter'ı (127.0.0.1:9342) | `tmux new -d -s ano-exporter make exporter` |
+| `ano-listen` | Alertmanager webhook alıcısı (127.0.0.1:9500) | `tmux new -d -s ano-listen make listen` |
+| `ano-exp` | Uzun deney partileri | `tmux new -d -s ano-exp /home/tasarimproje/state/batch.sh` |
 
-## 2. Mac'ten bağlanma
+`tmux ls` ile listele, `tmux attach -t ano-exp` ile izle (çıkmak: Ctrl+B sonra D).
+İzleme yığını (Prometheus, Alertmanager, Loki, Alloy, Grafana): `make mon-up`.
 
-1. Tailscale uygulamasını kur, aynı tailnet'e gir (ikinci kişi davet edilir).
-2. `~/.ssh/config`:
-   ```
-   Host agentnetops
-     HostName agentnetops        # MagicDNS adı
-     User bartu
-   ```
-3. VS Code → Remote-SSH → `agentnetops`. Kod sunucuda, her kişinin kendi kopyasında: `~/agentnetops`.
-4. Grafana: `https://agentnetops.<tailnet>.ts.net` (sunucuda bir kez `sudo tailscale serve --bg --https=443 http://127.0.0.1:3000`).
-
-## 3. Proje ortamı (her geliştirici, sunucuda)
+## 3. Ağ
 
 ```sh
-git clone git@github.com:BartuDonmez0/agentnetops.git ~/agentnetops && cd ~/agentnetops
-uv venv && uv pip install -e ".[dev]"
-make test
+cd /home/tasarimproje/agentnetops
+make lab-up           # ortak kilitle (/home/tasarimproje/state/lab.lock); tüm sağlık testleri geçene kadar bekler
+make lab-reset        # temiz ağ
+agentnetops check     # 21 sağlık testi: OSPF, BGP, varsayılan rota, erişim, yol
+docker exec -it clab-agentnetops-r1 vtysh    # cihaza bağlan
 ```
 
-## 4. Ağı ve izlemeyi başlatma
+## 4. Senaryolar ve deneyler
 
 ```sh
-make lab-up            # ortak kilitle; yakınsamayı bekler
-make mon-up            # Prometheus, Alertmanager, Loki, Alloy, Grafana
-make exporter          # tmux içinde bırak
-make listen            # webhook alıcısı, tmux içinde bırak
-agentnetops check      # tüm intent testleri ✓ olmalı
+agentnetops-fault list [--split doc|dev|test|control]      # 73 senaryo
+agentnetops-fault inject S3-ospf-area-mismatch               # elle arıza üret
+agentnetops-validate --split doc,control                     # senaryoların kendisini doğrula (4 kontrol)
+agentnetops-exp harmful                                      # zararlı öneri deneyi (LLM gerekmez)
+agentnetops-exp agent --split doc --reps 10                  # LLM'li deney (API anahtarı gerekir)
+agentnetops-exp summary /home/tasarimproje/state/runs/<dosya>.jsonl
 ```
 
-## 5. Bir arıza döngüsü
-
-```sh
-agentnetops-fault list
-agentnetops-fault inject S1-interface-down
-agentnetops watch      # alarm gelince teşhis → öneri → doğrulama → onay ekranı
-make lab-reset         # bir sonraki deneyden önce temiz ağ
+LLM için `/home/tasarimproje/state/.env`:
 ```
+DEEPSEEK_API_KEY=...
+LLM_BASE_URL=https://api.deepseek.com
+LLM_MODEL=...
+```
+
+## 5. Nereden ne takip edilir
+
+- **Kod ve değişiklikler:** VS Code Source Control sekmesi, `git log`, GitHub (BartuDonmez0/agentnetops, private).
+- **Ağ sağlığı:** Grafana → "AgentNetOps · Ağ sağlığı" (komşuluklar, arayüzler, kayıp, alarmlar, FRR logları).
+- **Ajanlar ve deneyler:** Grafana → "AgentNetOps · Ajanlar ve deneyler" (yakalama oranı, yakalayan katman,
+  senaryo doğrulama, araç çağrıları). Kaynak: `state/runs/*.jsonl` ve `state/audit/tools.jsonl`.
+- **Ham sonuçlar:** `state/runs/*.jsonl` (her satır bir deneme), `state/batch.log`.
 
 ## Sorun giderme
 
-- `permission denied` (docker/containerlab): grup üyeliği için oturumu kapatıp aç.
-- FRR container'ı `:ro` bind yüzünden açılmıyorsa: `docs/tasarim-notlari.md` §3 ilk madde.
-- Lab kilidi: `cat /srv/agentnetops/state/lab.lock` kimin tuttuğunu gösterir.
+- `permission denied` (docker/containerlab): grup üyeliği için SSH oturumunu kapatıp aç.
+- Lab kilidi: `cat /home/tasarimproje/state/lab.lock` kimin tuttuğunu gösterir.
+- Dashboard boş: `tmux ls` ile `ano-exporter`'ı, `docker compose -f monitoring/compose.yaml ps` ile yığını kontrol et.
+
+## Kurulumda bulunan ve düzeltilen sorunlar
+
+- Yönlendiricilerde Docker yönetim ağının varsayılan rotası OSPF/BGP varsayılanını eziyordu (trafik kampüs yerine
+  yönetim ağına gidiyordu) → açılışta siliniyor.
+- Containerlab veth MTU varsayılanı 9500 → MTU senaryosu anlamsızdı; tüm linkler 1500.
+- `vtysh.conf` yokken her vtysh çağrısı "processing failure" uyarısı basıyordu → eklendi.
+- `show running-config` başlık satırları `frr-reload`'u ve ikizi bozuyordu → temizleniyor.
+- `frr-reload` sonunda salt okunur `frr.conf`'a yazamadığı için hata dönüyordu → yalnız bu hata beklenen sayılıyor.
+- FRR, arayüz OSPF alanını doğrudan değiştirmeye izin vermiyor (`no ip ospf area` önce) → senaryolar düzeltildi.
+- Yönlendirici kaynaklı traceroute sağlayıcı sıçramalarını göremiyordu → web yolları istemciden ölçülüyor.

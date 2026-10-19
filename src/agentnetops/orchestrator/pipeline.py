@@ -19,7 +19,7 @@ from ..config import Settings
 from ..intent import Intent
 from ..netops import state as netstate
 from ..netops.changes import Proposal
-from ..netops.runner import DockerRunner
+from ..netops.runner import DockerRunner, RunnerError
 from ..validation import policy, twin
 from ..validation.checks import wait_healthy
 
@@ -80,6 +80,12 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
         proposal_dict = None
     rejection: list[str] | None = None
 
+    # Teşhis "kök neden yok" diyorsa değişiklik önerilmez (arızasız kontrol senaryosu C0)
+    if out.diagnosis is not None and not out.diagnosis.get("root_causes"):
+        out.status = "no_action"
+        out.timings, out.usage = timer.marks, asdict(usage)
+        return out
+
     for attempt in range(1, settings.max_fix_attempts + 1):
         if architecture != "single" or attempt > 1:
             if out.diagnosis is None:
@@ -127,7 +133,14 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
     backup = netstate.save_snapshot(netstate.capture_all(runner, sorted(proposal.devices)),
                                     settings.state_dir / "backups")
     out.backup = str(backup)
-    netstate.apply(runner, proposal)
+    try:
+        netstate.apply(runner, proposal)
+    except RunnerError:
+        for st in netstate.load_snapshot(backup).values():
+            netstate.restore(runner, st)
+        out.status = "apply_failed_rolled_back"
+        out.timings, out.usage = timer.marks, asdict(usage)
+        return out
     timer.mark("applied")
 
     # 7. Sonuç kontrolü, gerekirse geri alma

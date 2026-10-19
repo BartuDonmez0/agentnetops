@@ -22,6 +22,8 @@ agentnetops = "agentnetops.orchestrator.cli:main"
 agentnetops-mcp = "agentnetops.mcp.server:main"
 agentnetops-exporter = "agentnetops.exporter.__main__:main"
 agentnetops-fault = "agentnetops.faults.inject:main"
+agentnetops-validate = "agentnetops.faults.validate:main"
+agentnetops-exp = "agentnetops.experiments.run:main"
 
 [build-system]
 requires = ["hatchling"]

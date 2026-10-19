@@ -67,8 +67,13 @@ def main() -> None:
     start_http_server(9342, addr="127.0.0.1")
 
     def loop(fn, interval):
+        # Lab yeniden kurulurken container'lar kısa süre yoktur: tur hatası exporter'ı düşürmemeli
         while True:
-            fn(runner, intent)
+            try:
+                fn(runner, intent)
+            except Exception as exc:  # noqa: BLE001
+                SCRAPE_ERR.set(-1)
+                print(f"{time.strftime('%H:%M:%S')} {fn.__name__}: {exc}", flush=True)
             time.sleep(interval)
 
     threading.Thread(target=loop, args=(collect_probes, 5), daemon=True).start()

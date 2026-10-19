@@ -17,7 +17,7 @@ TEAM_USERS="${TEAM_USERS:-}"
 HARDEN_SSH="${HARDEN_SSH:-0}"
 ENABLE_UFW="${ENABLE_UFW:-0}"
 TS_HOSTNAME="${TS_HOSTNAME:-agentnetops}"
-STATE_DIR=/srv/agentnetops          # ortak durum: lab kilidi, yedekler, denetim kaydı, olaylar
+STATE_DIR=/home/tasarimproje/state          # ortak durum: lab kilidi, yedekler, denetim kaydı, olaylar
 TEAM_GROUP=agentnetops
 
 log() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
@@ -74,7 +74,7 @@ for u in $TEAM_USERS; do
 done
 
 log "Ortak durum dizini: $STATE_DIR"
-for d in "" state backups audit incidents runs; do
+for d in "" backups audit incidents runs; do
   install -d -m 2775 -o root -g "$TEAM_GROUP" "$STATE_DIR/$d"
 done
 # API anahtarı: yalnız takım grubu okur, depoya girmez

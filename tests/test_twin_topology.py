@@ -16,3 +16,9 @@ def test_twin_is_isolated_and_uses_snapshot(tmp_path):
     # canlı topoloji değişmemiş olmalı
     live = yaml.safe_load((REPO_ROOT / "lab" / "topology.clab.yml").read_text())
     assert live["name"] == "agentnetops"
+
+
+def test_clean_config_strips_header():
+    from agentnetops.netops.state import clean_config
+    raw = "Building configuration...\n\nCurrent configuration:\n!\nfrr version 10.2.1\nhostname r1\n"
+    assert clean_config(raw) == "!\nfrr version 10.2.1\nhostname r1\n"

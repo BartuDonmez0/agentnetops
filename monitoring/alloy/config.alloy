@@ -33,3 +33,16 @@ loki.write "local" {
     url = "http://127.0.0.1:3100/loki/api/v1/push"
   }
 }
+
+// AgentNetOps JSONL kayıtları: araç çağrıları (audit) ve deney/doğrulama sonuçları (runs)
+local.file_match "agentnetops" {
+  path_targets = [
+    {"__path__" = "/state/audit/*.jsonl", "job" = "audit"},
+    {"__path__" = "/state/runs/*.jsonl", "job" = "runs"},
+  ]
+}
+
+loki.source.file "agentnetops" {
+  targets    = local.file_match.agentnetops.targets
+  forward_to = [loki.write.local.receiver]
+}

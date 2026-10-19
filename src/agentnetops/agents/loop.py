@@ -66,7 +66,7 @@ def _parse_json(text: str) -> dict | None:
 async def run_agent(settings: Settings, role: str, system_prompt: str, user_prompt: str,
                     max_steps: int = 15, temperature: float = 0.0) -> AgentResult:
     if not settings.llm_api_key or not settings.llm_model:
-        raise RuntimeError("DEEPSEEK_API_KEY ve LLM_MODEL tanımlı değil (/srv/agentnetops/.env)")
+        raise RuntimeError("DEEPSEEK_API_KEY ve LLM_MODEL tanımlı değil (/home/tasarimproje/state/.env)")
     client = AsyncOpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url)
     params = StdioServerParameters(command=sys.executable,
                                    args=["-m", "agentnetops.mcp.server", "--role", role])

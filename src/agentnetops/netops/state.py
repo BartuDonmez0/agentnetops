@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .changes import LINK_ACTIONS, LinkAction, Proposal
-from .runner import DockerRunner
+from .runner import DockerRunner, RunnerError
 
 
 @dataclass
@@ -32,8 +32,19 @@ class DeviceState:
     links: dict[str, LinkState] = field(default_factory=dict)
 
 
+_HEADER = ("Building configuration...", "Current configuration:")
+
+
+def clean_config(text: str) -> str:
+    """show running-config başlık satırlarını atar: frr-reload ve FRR açılışı bunları komut sanıp reddeder."""
+    lines = [ln for ln in text.splitlines() if ln.strip() not in _HEADER]
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    return "\n".join(lines) + "\n"
+
+
 def capture(runner: DockerRunner, device: str) -> DeviceState:
-    config = runner.vtysh(device, "show running-config")
+    config = clean_config(runner.vtysh(device, "show running-config"))
     links: dict[str, LinkState] = {}
     for item in json.loads(runner.netns(device, ["ip", "-j", "link", "show"]) or "[]"):
         name = item.get("ifname", "")
@@ -90,8 +101,14 @@ def apply(runner: DockerRunner, proposal: Proposal) -> None:
 
 def restore(runner: DockerRunner, state: DeviceState) -> None:
     """Cihazı anlık görüntüdeki hâline döndürür (geri alma ve ikiz kurulumu bunu kullanır)."""
-    runner.exec_stdin(state.device, ["sh", "-c", "cat > /tmp/agentnetops-restore.conf"], state.running_config)
-    runner.exec(state.device, ["/usr/lib/frr/frr-reload.py", "--reload", "/tmp/agentnetops-restore.conf"])
+    runner.exec_stdin(state.device, ["sh", "-c", "cat > /tmp/agentnetops-restore.conf"],
+                      clean_config(state.running_config))
+    rc, _, err = runner.exec_rc(state.device, ["/usr/lib/frr/frr-reload.py", "--reload",
+                                                "/tmp/agentnetops-restore.conf"])
+    # frr-reload değişiklikleri uyguladıktan sonra 'write' ile frr.conf'a yazmaya çalışır; frr.conf bilinçli
+    # olarak salt okunur bağlı olduğundan bu son adım başarısız olur. Yalnız bu hata beklenen kabul edilir.
+    if rc != 0 and 'for command "write"' not in err:
+        raise RunnerError(f"{state.device}: frr-reload başarısız: {err.strip()[-500:]}")
     for link in state.links.values():
         runner.netns(state.device, ["ip", "link", "set", link.name, "mtu", str(link.mtu)])
         runner.netns(state.device, ["ip", "link", "set", link.name, "up" if link.up else "down"])

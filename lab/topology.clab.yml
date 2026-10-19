@@ -27,26 +27,41 @@ topology:
       binds:
         - configs/r1/frr.conf:/etc/frr/frr.conf:ro
         - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec: &router_exec
+        # Docker yönetim ağının (eth0) kernel varsayılan rotası mesafe 0 ile OSPF/BGP varsayılanını
+        # ezer: trafik kampüs yerine yönetim ağına gider, r1/r2 BGP olmadan da default yayar. Silinir.
+        - ip route del default dev eth0
     r2:
       binds:
         - configs/r2/frr.conf:/etc/frr/frr.conf:ro
         - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec: *router_exec
     r3:
       binds:
         - configs/r3/frr.conf:/etc/frr/frr.conf:ro
         - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec: *router_exec
     r4:
       binds:
         - configs/r4/frr.conf:/etc/frr/frr.conf:ro
         - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec: *router_exec
     r5:
       binds:
         - configs/r5/frr.conf:/etc/frr/frr.conf:ro
         - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec: *router_exec
     r6:
       binds:
         - configs/r6/frr.conf:/etc/frr/frr.conf:ro
         - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec: *router_exec
 
     client1:
       image: ghcr.io/hellt/network-multitool:latest
@@ -70,19 +85,31 @@ topology:
         - ip addr add 203.0.113.10/32 dev lo
         - ip route replace 192.168.0.0/16 nexthop via 198.51.100.1 dev eth1 nexthop via 198.51.100.5 dev eth2
 
+  # Containerlab veth varsayılan MTU 9500; gerçekçi ve MTU senaryosu için anlamlı olan 1500 sabitlenir.
   links:
     # Kampüs içi (OSPF alan 0)
-    - endpoints: ["r1:eth1", "r3:eth1"]   # 10.0.13.0/30
-    - endpoints: ["r1:eth2", "r2:eth1"]   # 10.0.12.0/30
-    - endpoints: ["r3:eth2", "r4:eth1"]   # 10.0.34.0/30
-    - endpoints: ["r4:eth2", "r2:eth2"]   # 10.0.24.0/30
+    - endpoints: ["r1:eth1", "r3:eth1"]
+      mtu: 1500   # 10.0.13.0/30
+    - endpoints: ["r1:eth2", "r2:eth1"]
+      mtu: 1500   # 10.0.12.0/30
+    - endpoints: ["r3:eth2", "r4:eth1"]
+      mtu: 1500   # 10.0.34.0/30
+    - endpoints: ["r4:eth2", "r2:eth2"]
+      mtu: 1500   # 10.0.24.0/30
     # Kampüs erişim
-    - endpoints: ["r3:eth3", "client1:eth1"]  # 192.168.10.0/24
-    - endpoints: ["r4:eth3", "client2:eth1"]  # 192.168.20.0/24
+    - endpoints: ["r3:eth3", "client1:eth1"]
+      mtu: 1500  # 192.168.10.0/24
+    - endpoints: ["r4:eth3", "client2:eth1"]
+      mtu: 1500  # 192.168.20.0/24
     # eBGP
-    - endpoints: ["r1:eth3", "r5:eth1"]   # 172.16.15.0/30
-    - endpoints: ["r2:eth3", "r6:eth1"]   # 172.16.26.0/30
+    - endpoints: ["r1:eth3", "r5:eth1"]
+      mtu: 1500   # 172.16.15.0/30
+    - endpoints: ["r2:eth3", "r6:eth1"]
+      mtu: 1500   # 172.16.26.0/30
     # Servis sağlayıcı içi
-    - endpoints: ["r5:eth2", "r6:eth2"]   # 10.1.56.0/30
-    - endpoints: ["r5:eth3", "web:eth1"]  # 198.51.100.0/30
-    - endpoints: ["r6:eth3", "web:eth2"]  # 198.51.100.4/30
+    - endpoints: ["r5:eth2", "r6:eth2"]
+      mtu: 1500   # 10.1.56.0/30
+    - endpoints: ["r5:eth3", "web:eth1"]
+      mtu: 1500  # 198.51.100.0/30
+    - endpoints: ["r6:eth3", "web:eth2"]
+      mtu: 1500  # 198.51.100.4/30

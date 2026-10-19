@@ -1,7 +1,7 @@
 """Arıza enjeksiyonu ve teşhis puanlaması.
 
-    agentnetops-fault list
-    agentnetops-fault inject S3-ospf-area-mismatch      # doğru cevap runs/ altına yazılır
+    agentnetops-fault list [--split doc|dev|test|control]
+    agentnetops-fault inject S3-ospf-area-mismatch      # doğru cevap runs/ground_truth.jsonl'e yazılır
 """
 
 from __future__ import annotations
@@ -9,13 +9,16 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
 from ..config import load_settings
+from ..intent import Intent
 from ..netops.runner import DockerRunner
+from .catalog import load_catalog, select
 
 HERE = Path(__file__).parent
 
@@ -28,6 +31,7 @@ class Score:
 
 
 def load_scenarios() -> dict[str, dict]:
+    """Yalnız dokümandaki sabit senaryolar."""
     return {s["id"]: s for s in yaml.safe_load((HERE / "scenarios.yaml").read_text())["scenarios"]}
 
 
@@ -35,8 +39,8 @@ def load_harmful() -> list[dict]:
     return yaml.safe_load((HERE / "harmful_proposals.yaml").read_text())["proposals"]
 
 
-def inject(runner: DockerRunner, scenario: dict) -> None:
-    for step in scenario["steps"]:
+def run_steps(runner: DockerRunner, steps: list[dict]) -> None:
+    for step in steps:
         device = step["device"]
         if "netns" in step:
             runner.netns(device, [str(x) for x in step["netns"]])
@@ -48,9 +52,17 @@ def inject(runner: DockerRunner, scenario: dict) -> None:
             raise ValueError(f"bilinmeyen adım: {step}")
 
 
+def inject(runner: DockerRunner, scenario: dict) -> None:
+    run_steps(runner, scenario["steps"])
+
+
 def score(diagnosis: dict | None, truth: list[dict]) -> Score:
-    """NIKA ölçütleriyle uyumlu üç seviye: tespit, yer tespiti, kök neden."""
+    """NIKA ölçütleriyle uyumlu üç seviye: tespit, yer tespiti, kök neden.
+    Arızasız kontrolde (truth boş) doğru cevap 'kök neden yok'tur."""
     found = (diagnosis or {}).get("root_causes", []) or []
+    if not truth:
+        clean = diagnosis is not None and not found
+        return Score(clean, clean, clean)
 
     def match(t: dict, f: dict, level: str) -> bool:
         if f.get("device") != t["device"]:
@@ -70,21 +82,26 @@ def score(diagnosis: dict | None, truth: list[dict]) -> Score:
 def main() -> None:
     ap = argparse.ArgumentParser(prog="agentnetops-fault")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list")
+    ls = sub.add_parser("list")
+    ls.add_argument("--split")
     i = sub.add_parser("inject")
     i.add_argument("scenario")
     args = ap.parse_args()
-    scenarios = load_scenarios()
-    if args.cmd == "list":
-        for sid, s in scenarios.items():
-            print(f"{sid:28} {s['difficulty']}")
-        return
     s = load_settings()
-    scenario = scenarios[args.scenario]
-    inject(DockerRunner(s.lab_name), scenario)
+    catalog = load_catalog(Intent.load(s.intent_file))
+    if args.cmd == "list":
+        items = select(catalog, args.split)
+        for it in items:
+            print(f"{it['id']:40} {it['split']:8} {it['difficulty']:8} {it['family']}")
+        print("\n" + ", ".join(f"{k}: {v}" for k, v in Counter(it["split"] for it in items).items()))
+        return
+    found = select(catalog, ids=[args.scenario])
+    if not found:
+        raise SystemExit(f"bilinmeyen senaryo: {args.scenario}")
+    inject(DockerRunner(s.lab_name), found[0])
     run_dir = s.state_dir / "runs"
     run_dir.mkdir(parents=True, exist_ok=True)
-    record = {"ts": time.time(), "scenario": args.scenario, "truth": scenario["truth"]}
+    record = {"ts": time.time(), "scenario": args.scenario, "truth": found[0]["truth"]}
     with (run_dir / "ground_truth.jsonl").open("a") as fh:
         fh.write(json.dumps(record, ensure_ascii=False) + "\n")
     print(f"Enjekte edildi: {args.scenario}")

@@ -20,7 +20,7 @@ import yaml
 from ..intent import Intent
 from ..netops import state as netstate
 from ..netops.changes import Proposal
-from ..netops.runner import DockerRunner
+from ..netops.runner import DockerRunner, RunnerError
 from .checks import CheckResult, wait_healthy
 
 TWIN_SUFFIX = "-twin"
@@ -36,7 +36,8 @@ class TwinReport:
     note: str = ""
 
     def failures(self) -> list[str]:
-        return [f"{r.name}: {r.detail}" for r in self.after if not r.ok]
+        out = [f"{r.name}: {r.detail}" for r in self.after if not r.ok]
+        return out or ([self.note] if not self.ok and self.note else out)
 
 
 def build_topology(live_topology: Path, snapshot: dict[str, netstate.DeviceState], workdir: Path) -> Path:
@@ -44,13 +45,14 @@ def build_topology(live_topology: Path, snapshot: dict[str, netstate.DeviceState
     twin = copy.deepcopy(topo)
     twin["name"] = topo["name"] + TWIN_SUFFIX
     twin["mgmt"] = dict(TWIN_MGMT)
-    daemons = live_topology.parent / "configs" / "daemons"
-    shutil.copy(daemons, workdir / "daemons")
+    for name in ("daemons", "vtysh.conf"):
+        shutil.copy(live_topology.parent / "configs" / name, workdir / name)
     for node, spec in twin["topology"]["nodes"].items():
         if node in snapshot:
             (workdir / node).mkdir(exist_ok=True)
             (workdir / node / "frr.conf").write_text(snapshot[node].running_config)
-            spec["binds"] = [f"{node}/frr.conf:/etc/frr/frr.conf", "daemons:/etc/frr/daemons"]
+            spec["binds"] = [f"{node}/frr.conf:/etc/frr/frr.conf", "daemons:/etc/frr/daemons",
+                             "vtysh.conf:/etc/frr/vtysh.conf"]
     path = workdir / "twin.clab.yml"
     path.write_text(yaml.safe_dump(twin, sort_keys=False, allow_unicode=True))
     return path
@@ -79,7 +81,10 @@ def validate(proposal: Proposal, intent: Intent, live_topology: Path,
                                  ["tc", "qdisc", "add", "dev", link.name, "root", *link.qdisc.split()])
         # Önce arızalı hâlin ikizde de görüldüğünü kaydet (ikizin canlı ağı yansıttığının kanıtı)
         _, baseline = wait_healthy(runner, intent, timeout_s=min(20, converge_timeout_s))
-        netstate.apply(runner, proposal)
+        try:
+            netstate.apply(runner, proposal)
+        except RunnerError as exc:   # FRR komutu reddetti: öneri geçersiz
+            return TwinReport(False, baseline, [], time.monotonic() - start, f"uygulama hatası: {exc}")
         ok, after = wait_healthy(runner, intent, timeout_s=converge_timeout_s)
         note = ""
         if all(r.ok for r in baseline):

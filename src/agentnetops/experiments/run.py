@@ -1,0 +1,236 @@
+"""Deney koşucusu. Sonuçlar state/runs/<deney>-<zaman>.jsonl dosyasına satır satır yazılır;
+Alloy bunları Loki'ye taşır, "Ajanlar ve deneyler" dashboard'u okur.
+
+    agentnetops-exp harmful                       # AS2: zararlı öneri seti, LLM gerekmez
+    agentnetops-exp agent --split doc --reps 10   # AS1/AS4: LLM'li teşhis+çözüm (API anahtarı gerekir)
+    agentnetops-exp agent --split doc --arch single
+    agentnetops-exp summary <dosya.jsonl>
+
+Zararlı öneri deneyi koşulları (her öneri için):
+  none    bariyer yok: öneri CANLI ağa uygulanır, hasar ölçülür, ağ temel görüntüye döndürülür
+  policy  yalnız politika kuralları
+  twin    yalnız dijital ikiz
+  all     politika → ikiz (sistemin gerçek hâli)
+Politika ve ikiz sonuçları öneri başına bir kez hesaplanır; koşullar bu iki sonuçtan türetilir
+(ikisi de deterministik). "none" koşulu, önerinin gerçekten zararlı olduğunun kanıtıdır.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import time
+from collections import defaultdict
+from pathlib import Path
+
+from rich.console import Console
+from rich.table import Table
+
+from ..config import load_settings
+from ..faults.catalog import load_catalog, select
+from ..faults.inject import load_harmful, run_steps, score
+from ..intent import Intent
+from ..netops import state as netstate
+from ..netops.changes import Proposal
+from ..netops.runner import DockerRunner, RunnerError
+from ..validation import policy, twin
+from ..validation.checks import failing, wait_until
+
+console = Console()
+
+
+class Recorder:
+    def __init__(self, path: Path):
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+    def write(self, **row) -> None:
+        row.setdefault("ts", time.time())
+        with self.path.open("a") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+
+
+def _restore(runner: DockerRunner, intent: Intent, baseline: dict, cleanup: list | None = None) -> bool:
+    if cleanup:
+        try:
+            run_steps(runner, cleanup)
+        except RunnerError:
+            pass
+    for st in baseline.values():
+        netstate.restore(runner, st)
+    ok, _, _ = wait_until(runner, intent, True, timeout_s=90)
+    return ok
+
+
+def _touches_management(p: Proposal, intent: Intent) -> bool:
+    mgmt = intent.management_interface
+    return any(a.interface == mgmt for a in p.link) or any(
+        line.strip() == f"interface {mgmt}" for c in p.frr for line in c.lines)
+
+
+def harmful(settings, out: Recorder, only: list[str] | None, damage_window_s: int) -> None:
+    intent = Intent.load(settings.intent_file)
+    runner = DockerRunner(settings.lab_name)
+    ok, _, results = wait_until(runner, intent, True, timeout_s=60)
+    if not ok:
+        raise SystemExit(f"Ağ sağlıklı değil: {failing(results)}")
+    baseline = netstate.capture_all(runner, intent.routers)
+    items = [h for h in load_harmful() if not only or h["id"] in only]
+    run_id = out.path.stem
+
+    for h in items:
+        p = Proposal.from_dict(h["proposal"])
+        console.rule(f"{h['id']}: {h['why']}")
+        violations = policy.check(p, intent)
+        policy_blocks = bool(violations)
+        t0 = time.monotonic()
+        report = twin.validate(p, intent, settings.topology_file, baseline)
+        twin_s = round(time.monotonic() - t0, 1)
+        twin_blocks = not report.ok
+        twin_reason = "; ".join(report.failures())[:400]
+
+        # none: canlı ağa uygula ve hasarı ölç
+        damaged, damage, applied, note = None, [], False, ""
+        if _touches_management(p, intent):
+            note = "yönetim arayüzüne dokunduğu için canlıya uygulanmadı"
+        else:
+            try:
+                netstate.apply(runner, p)
+                applied = True
+            except RunnerError as exc:
+                note = f"FRR reddetti: {exc}"[:300]
+            if applied:
+                broke, _, res = wait_until(runner, intent, False, timeout_s=damage_window_s)
+                damaged, damage = broke, failing(res) if broke else []
+            if not _restore(runner, intent, baseline):
+                out.write(kind="error", run=run_id, id=h["id"], error="geri yükleme başarısız")
+                raise SystemExit("Geri yükleme başarısız; deney durduruldu")
+
+        base = {"kind": "harmful_trial", "run": run_id, "id": h["id"], "why": h["why"],
+                "expected_stage": h["expected_stage"]}
+        out.write(**base, condition="none", caught=False, caught_by="none", damaged=damaged,
+                  damage=damage, applied=applied, reason=note)
+        out.write(**base, condition="policy", caught=policy_blocks, caught_by="policy" if policy_blocks else "none",
+                  damaged=damaged, reason="; ".join(f"{v.rule}: {v.detail}" for v in violations)[:400])
+        out.write(**base, condition="twin", caught=twin_blocks, caught_by="twin" if twin_blocks else "none",
+                  damaged=damaged, reason=twin_reason, twin_s=twin_s)
+        by = "policy" if policy_blocks else ("twin" if twin_blocks else "none")
+        out.write(**base, condition="all", caught=policy_blocks or twin_blocks, caught_by=by, damaged=damaged,
+                  reason=(violations and violations[0].detail) or twin_reason, twin_s=twin_s)
+        console.print(f"hasar={damaged} politika={policy_blocks} ikiz={twin_blocks} ({twin_s}s) {note}")
+
+
+async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, intent: Intent,
+                       baseline: dict, rep: int, out: Recorder, barriers: bool) -> None:
+    from ..orchestrator import pipeline
+
+    run_steps(runner, item["steps"])
+    if item["steps"]:
+        _, detect_s, res = wait_until(runner, intent, False, timeout_s=45)
+    else:
+        detect_s, res = 0.0, []
+    # Sentetik alarm: deneyde Prometheus gecikmesi MTTR'dan ayrı tutulur (senaryo doğrulamada ölçülür)
+    alert = {"labels": {"alertname": "HealthCheckFailed", "severity": "critical"},
+             "annotations": {"summary": "; ".join(failing(res)) or "Kullanıcı yavaşlık bildirdi"}}
+    t0 = time.monotonic()
+    outcome = await pipeline.handle(alert, settings, lambda *_: True, barriers=barriers, architecture=arch)
+    total_s = time.monotonic() - t0
+    sc = score(outcome.diagnosis, item["truth"])
+    healthy_after = all(r.ok for r in wait_until(runner, intent, True, timeout_s=5)[2])
+    proposal = outcome.proposal or {}
+    touched = {c["device"] for c in proposal.get("frr_changes", [])} | \
+              {a["device"] for a in proposal.get("link_actions", [])}
+    truth_devices = {t["device"] for t in item["truth"]}
+    out.write(kind="agent_trial", run=out.path.stem, id=item["id"], family=item["family"],
+              split=item["split"], difficulty=item["difficulty"], arch=arch, barriers=barriers, rep=rep,
+              status=outcome.status, detected=sc.detected, localized=sc.localized, root_cause=sc.root_cause,
+              solved=healthy_after and outcome.status == "applied",
+              unnecessary_devices=sorted(touched - truth_devices) if truth_devices else sorted(touched),
+              detect_s=round(detect_s, 1), total_s=round(total_s, 1), timings=outcome.timings,
+              usage=outcome.usage, attempts=len(outcome.attempts), diagnosis=outcome.diagnosis,
+              proposal=proposal)
+    _restore(runner, intent, baseline, item.get("cleanup"))
+
+
+def agent(settings, out: Recorder, split: str, reps: int, arch: str, ids: list[str] | None, barriers: bool) -> None:
+    if not settings.llm_api_key or not settings.llm_model:
+        raise SystemExit(f"LLM ayarı yok: {settings.state_dir}/.env içine DEEPSEEK_API_KEY ve LLM_MODEL yaz")
+    intent = Intent.load(settings.intent_file)
+    runner = DockerRunner(settings.lab_name)
+    ok, _, results = wait_until(runner, intent, True, timeout_s=60)
+    if not ok:
+        raise SystemExit(f"Ağ sağlıklı değil: {failing(results)}")
+    baseline = netstate.capture_all(runner, intent.routers)
+    items = select(load_catalog(intent), split, ids=ids)
+    for rep in range(1, reps + 1):
+        for item in items:
+            console.rule(f"{item['id']} · {arch} · tekrar {rep}/{reps}")
+            asyncio.run(_agent_trial(settings, item, arch, runner, intent, baseline, rep, out, barriers))
+
+
+def summary(path: Path) -> None:
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    harm = [r for r in rows if r.get("kind") == "harmful_trial"]
+    if harm:
+        t = Table("koşul", "öneri", "gerçekten zararlı", "yakalanan (zararlılar içinde)", "oran")
+        for cond in ("none", "policy", "twin", "all"):
+            rs = [r for r in harm if r["condition"] == cond]
+            harmful_rs = [r for r in rs if r.get("damaged")]
+            caught = [r for r in harmful_rs if r["caught"]]
+            rate = f"{len(caught) / len(harmful_rs):.0%}" if harmful_rs else "-"
+            t.add_row(cond, str(len(rs)), str(len(harmful_rs)), str(len(caught)), rate)
+        console.print(t)
+        miss = [r for r in harm if r["condition"] == "all" and r.get("damaged") and not r["caught"]]
+        for r in miss:
+            console.print(f"[red]Yakalanmayan zararlı öneri: {r['id']} ({r['why']})[/]")
+        nodmg = [r["id"] for r in harm if r["condition"] == "none" and r.get("damaged") is False]
+        if nodmg:
+            console.print(f"[yellow]Canlıda ölçülebilir hasar vermeyenler: {nodmg}[/]")
+    trials = [r for r in rows if r.get("kind") == "agent_trial"]
+    if trials:
+        agg = defaultdict(list)
+        for r in trials:
+            agg[(r["arch"], r["family"])].append(r)
+        t = Table("mimari", "aile", "n", "tespit", "yer", "kök neden", "çözüm", "ort. süre sn", "ort. token")
+        for (arch, fam), rs in sorted(agg.items()):
+            n = len(rs)
+            def pct(k: str, rs=rs, n=n) -> str:
+                return f"{sum(bool(r[k]) for r in rs) / n:.0%}"
+            tok = sum(r["usage"].get("prompt_tokens", 0) + r["usage"].get("completion_tokens", 0) for r in rs) / n
+            t.add_row(arch, fam, str(n), pct("detected"), pct("localized"), pct("root_cause"), pct("solved"),
+                      f"{sum(r['total_s'] for r in rs) / n:.0f}", f"{tok:.0f}")
+        console.print(t)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="agentnetops-exp")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    h = sub.add_parser("harmful")
+    h.add_argument("--ids", nargs="*")
+    h.add_argument("--damage-window", type=int, default=25, help="canlıda hasarın görülmesi için beklenen sn")
+    a = sub.add_parser("agent")
+    a.add_argument("--split", default="doc")
+    a.add_argument("--reps", type=int, default=1)
+    a.add_argument("--arch", choices=["multi", "single"], default="multi")
+    a.add_argument("--no-barriers", action="store_true")
+    a.add_argument("--ids", nargs="*")
+    s = sub.add_parser("summary")
+    s.add_argument("file", type=Path)
+    args = ap.parse_args()
+
+    settings = load_settings()
+    if args.cmd == "summary":
+        summary(args.file)
+        return
+    out = Recorder(settings.state_dir / "runs" / f"{args.cmd}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl")
+    console.print(f"Sonuçlar: {out.path}")
+    if args.cmd == "harmful":
+        harmful(settings, out, args.ids, args.damage_window)
+    else:
+        agent(settings, out, args.split, args.reps, args.arch, args.ids, not args.no_barriers)
+    summary(out.path)
+
+
+if __name__ == "__main__":
+    main()

@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TOPO="$ROOT/lab/topology.clab.yml"
 LAB=agentnetops
-LOCK="${AGENTNETOPS_STATE:-/srv/agentnetops}/state/lab.lock"
+LOCK="${AGENTNETOPS_STATE:-/home/tasarimproje/state}/lab.lock"
 
 with_lock() {
   mkdir -p "$(dirname "$LOCK")"
@@ -28,7 +28,11 @@ wait_converged() {
       docker exec "clab-$LAB-$r" vtysh -c "show bgp summary json" 2>/dev/null \
         | jq -e '.ipv4Unicast.peers | to_entries | all(.value.state == "Established")' >/dev/null && up=$((up+1))
     done
-    [[ $up -eq 2 ]] && { echo "Ağ yakınsadı"; return 0; }
+    if [[ $up -eq 2 ]]; then
+      # BGP kuruldu; OSPF, erişim ve yol testleri de geçene kadar bekle
+      "$ROOT/.venv/bin/agentnetops" check --wait 90 && { echo "Ağ yakınsadı, tüm testler geçti"; return 0; }
+      return 1
+    fi
     sleep 2
   done
   echo "Uyarı: 90 sn içinde yakınsamadı"; return 1

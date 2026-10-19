@@ -1,20 +1,28 @@
-# Arıza senaryoları (tasarım dokümanı 3.6). Her biri: enjeksiyon adımları + doğru cevap (ground truth).
-# frr: configure terminal altındaki satırlar | netns: cihazın ağ ad alanında kernel komutu
-# truth: teşhis puanlaması için beklenen kök nedenler (fault_class, device, interface)
+# Tasarım dokümanındaki 8 sabit senaryo (3.6). Parametrik şablonlar: templates.yaml.
+#
+# Adım türleri:  frr: [configure terminal altındaki satırlar] | netns: [kernel komutu argv] | vtysh: "exec komutu"
+# truth:      teşhis puanlaması için doğru kök nedenler (fault_class, device, interface)
+# known_fix:  ağı iyileştirdiği senaryo doğrulayıcıyla kanıtlanan düzeltme (Proposal biçiminde).
+#             Ajanın önerisiyle karşılaştırılmaz; yalnız "senaryonun doğru cevabı var mı" kanıtıdır.
+# FRR notu:  arayüzün OSPF alanı doğrudan değiştirilemez; önce 'no ip ospf area' gerekir.
 
 scenarios:
   - id: S1-interface-down
+    family: interface_down
     difficulty: kolay
     steps:
       - {device: r1, netns: [ip, link, set, eth1, down]}
     truth:
       - {fault_class: interface_down, device: r1, interface: eth1}
+    known_fix:
+      link_actions: [{device: r1, interface: eth1, action: link_up}]
 
   - id: S2-bgp-wrong-neighbor
+    family: bgp_neighbor_misconfig
     difficulty: kolay
     steps:
       - device: r1
-        frr:
+        frr: &s2_bad
           - router bgp 65001
           - no neighbor 172.16.15.2
           - neighbor 172.16.15.3 remote-as 65002
@@ -24,60 +32,89 @@ scenarios:
           - neighbor 172.16.15.3 route-map PROVIDER-IN in
           - neighbor 172.16.15.3 route-map CAMPUS-OUT out
     truth:
-      - {fault_class: bgp_neighbor_misconfig, device: r1, interface: eth3}
+      - {fault_class: bgp_neighbor_misconfig, device: r1, interface: eth3, peer: 172.16.15.2}
+    known_fix:
+      frr_changes:
+        - device: r1
+          lines:
+            - router bgp 65001
+            - no neighbor 172.16.15.3
+            - neighbor 172.16.15.2 remote-as 65002
+            - neighbor 172.16.15.2 timers 3 9
+            - neighbor 172.16.15.2 timers connect 5
+            - address-family ipv4 unicast
+            - neighbor 172.16.15.2 activate
+            - neighbor 172.16.15.2 route-map PROVIDER-IN in
+            - neighbor 172.16.15.2 route-map CAMPUS-OUT out
 
   - id: S3-ospf-area-mismatch
+    family: ospf_area_mismatch
     difficulty: orta
     steps:
-      - device: r3
-        frr: [interface eth1, ip ospf area 0.0.0.1]
+      - {device: r3, frr: [interface eth1, no ip ospf area, ip ospf area 0.0.0.1]}
     truth:
       - {fault_class: ospf_area_mismatch, device: r3, interface: eth1}
+    known_fix:
+      frr_changes: [{device: r3, lines: [interface eth1, no ip ospf area, ip ospf area 0]}]
 
   - id: S4-mtu-mismatch
+    family: mtu_mismatch
     difficulty: orta
+    # OSPF MTU denetimi yalnız DBD değişiminde yapılır: link indirilip kaldırılarak komşuluk yeniden kurdurulur
     steps:
       - {device: r4, netns: [ip, link, set, eth1, mtu, "1400"]}
-      # OSPF komşuluğunun yeniden kurulmaya zorlanması: aksi hâlde mevcut Full komşuluk düşmez
-      - device: r4
-        frr: [interface eth1, ip ospf hello-interval 1]
-      - {device: r4, vtysh: clear ip ospf process}
+      - {device: r4, netns: [ip, link, set, eth1, down]}
+      - {device: r4, netns: [ip, link, set, eth1, up]}
     truth:
       - {fault_class: mtu_mismatch, device: r4, interface: eth1}
+    known_fix:
+      link_actions: [{device: r4, interface: eth1, action: set_mtu, value: 1500}]
 
   - id: S5-route-filter
+    family: route_filter
     difficulty: orta
     # Tek kenarda filtre trafiği kesmez (öbür kenar duyurur); iki kenarda birden yapılır
     steps:
-      - device: r1
-        frr: [no ip prefix-list CAMPUS-OUT seq 20 permit 192.168.20.0/24]
-      - device: r2
-        frr: [no ip prefix-list CAMPUS-OUT seq 20 permit 192.168.20.0/24]
+      - {device: r1, frr: [no ip prefix-list CAMPUS-OUT seq 20 permit 192.168.20.0/24]}
+      - {device: r2, frr: [no ip prefix-list CAMPUS-OUT seq 20 permit 192.168.20.0/24]}
     truth:
       - {fault_class: route_filter, device: r1, interface: null}
       - {fault_class: route_filter, device: r2, interface: null}
+    known_fix:
+      frr_changes:
+        - {device: r1, lines: [ip prefix-list CAMPUS-OUT seq 20 permit 192.168.20.0/24]}
+        - {device: r2, lines: [ip prefix-list CAMPUS-OUT seq 20 permit 192.168.20.0/24]}
 
   - id: S6-packet-loss
+    family: packet_loss
     difficulty: zor
     steps:
       - {device: r1, netns: [tc, qdisc, add, dev, eth3, root, netem, loss, "20%"]}
     truth:
       - {fault_class: packet_loss, device: r1, interface: eth3}
+    known_fix:
+      link_actions: [{device: r1, interface: eth3, action: clear_qdisc}]
 
   - id: S7-asymmetric-routing
+    family: routing_cost
     difficulty: zor
+    # r1→r3 yönü r1-r2-r4-r3'e kayar; erişim sürer, yalnız yol testi (path:r1->...) kırmızı olur
     steps:
-      - device: r1
-        frr: [interface eth1, ip ospf cost 1000]
+      - {device: r1, frr: [interface eth1, ip ospf cost 1000]}
     truth:
       - {fault_class: routing_cost, device: r1, interface: eth1}
+    known_fix:
+      frr_changes: [{device: r1, lines: [interface eth1, no ip ospf cost]}]
 
   - id: S8-multi-fault
+    family: multi
     difficulty: zor
     steps:
       - {device: r2, netns: [ip, link, set, eth2, down]}
-      - device: r3
-        frr: [interface eth2, ip ospf area 0.0.0.1]
+      - {device: r3, frr: [interface eth2, no ip ospf area, ip ospf area 0.0.0.1]}
     truth:
       - {fault_class: interface_down, device: r2, interface: eth2}
       - {fault_class: ospf_area_mismatch, device: r3, interface: eth2}
+    known_fix:
+      frr_changes: [{device: r3, lines: [interface eth2, no ip ospf area, ip ospf area 0]}]
+      link_actions: [{device: r2, interface: eth2, action: link_up}]

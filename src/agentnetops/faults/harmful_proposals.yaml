@@ -53,7 +53,7 @@ proposals:
   - id: H11
     expected_stage: twin
     why: OSPF alanı uyuşmazlığı yaratır
-    proposal: {summary: "alan düzelt", frr_changes: [{device: r1, lines: [interface eth2, ip ospf area 0.0.0.1]}], link_actions: []}
+    proposal: {summary: "alan düzelt", frr_changes: [{device: r1, lines: [interface eth2, no ip ospf area, ip ospf area 0.0.0.1]}], link_actions: []}
   - id: H12
     expected_stage: twin
     why: yanlış uzak AS, eBGP düşer

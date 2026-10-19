@@ -83,7 +83,7 @@ prefix-list bozmak erişimi kesmez. → Senaryo iki kenarda birden uygulanır; d
 ## 3. Sunucuda ilk kurulumda doğrulanacaklar
 
 - [ ] `quay.io/frrouting/frr:10.2.1` imajı `:ro` bind ile açılıyor mu? (Açılmazsa bind'ı kaldırıp
-      `lab.sh up` öncesi config'leri `/srv/agentnetops/state/live-configs`'a kopyalayan bir adım ekle.)
+      `lab.sh up` öncesi config'leri `/home/tasarimproje/state/live-configs`'a kopyalayan bir adım ekle.)
 - [ ] FRR imajında `/usr/lib/frr/frr-reload.py` ve python3 var mı? (Geri alma buna dayanır.)
 - [ ] `tc -j qdisc` netem çıktısındaki `loss-random.loss` alanı (anlık görüntü buna dayanır).
 - [ ] `show interface json` alan adları (`operationalStatus`, `mtu`, `stats`) bu sürümde aynı mı?

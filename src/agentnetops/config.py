@@ -1,4 +1,4 @@
-"""Ortam ayarları. Gizli bilgiler depoda değil, sunucudaki /srv/agentnetops/.env içindedir."""
+"""Ortam ayarları. Gizli bilgiler depoda değil, sunucudaki /home/tasarimproje/state/.env içindedir."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    state_dir = Path(os.environ.get("AGENTNETOPS_STATE", "/srv/agentnetops"))
+    state_dir = Path(os.environ.get("AGENTNETOPS_STATE", "/home/tasarimproje/state"))
     _load_env_file(state_dir / ".env")
     _load_env_file(REPO_ROOT / ".env")  # yerel geliştirme için; git'e girmez
     return Settings(

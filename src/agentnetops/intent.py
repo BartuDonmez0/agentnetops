@@ -66,6 +66,16 @@ class Intent:
                     out.append(ep.interface)
         return sorted(out)
 
+    def ip_owners(self) -> dict[str, str]:
+        """IP → düğüm (traceroute sıçramalarını cihaza çevirmek için)."""
+        owners = {info["loopback"]: d for d, info in self.devices.items()}
+        for link in self.links:
+            owners[link.a.ip] = link.a.node
+            owners[link.b.ip] = link.b.node
+        for host, info in self.hosts.items():
+            owners.setdefault(info["address"], host)
+        return owners
+
     def links_of(self, node: str) -> list[Link]:
         return [l for l in self.links if node in (l.a.node, l.b.node)]
 

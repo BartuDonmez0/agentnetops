@@ -1,0 +1,90 @@
+"""Senaryo kataloğu: sabit doküman senaryoları + parametrik şablon örnekleri + kontrol senaryoları.
+
+Bölme (split):
+  doc      tasarım dokümanının 8 senaryosu (raporun ana tablosu)
+  dev      şablon örneklerinin ~%70'i; talimat (prompt) geliştirirken YALNIZ bunlar kullanılır
+  test     şablon örneklerinin ~%30'u; saklanan set, yalnız final deneyde açılır
+  control  arızasız, gürültülü ve komut enjeksiyonlu kontroller
+Bölme, örnek kimliğinin özetinden belirlenir: kod değişse de aynı örnek hep aynı bölmede kalır.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+from pathlib import Path
+
+import yaml
+
+from ..intent import Intent
+
+HERE = Path(__file__).parent
+TEST_FRACTION = 0.3
+
+
+def _split(instance_id: str) -> str:
+    h = int(hashlib.sha256(instance_id.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+    return "test" if h < TEST_FRACTION else "dev"
+
+
+def _fill(obj, values: dict):
+    if isinstance(obj, str):
+        return obj.format(**values)
+    if isinstance(obj, list):
+        return [_fill(x, values) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _fill(v, values) for k, v in obj.items()}
+    return obj
+
+
+def _route_maps(asn: int) -> tuple[str, str]:
+    return ("PROVIDER-IN", "CAMPUS-OUT") if asn == 65001 else ("FROM-CAMPUS", "TO-CAMPUS")
+
+
+def expand_templates(intent: Intent, templates: list[dict]) -> list[dict]:
+    out = []
+    for t in templates:
+        for link in intent.links:
+            if link.protocol not in t["select"]["protocols"]:
+                continue
+            for ep in (link.a, link.b):
+                if ep.node not in intent.devices:
+                    continue
+                other = link.other(ep.node)
+                asn = intent.devices[ep.node]["asn"]
+                route_in, route_out = _route_maps(asn)
+                values = {
+                    "device": ep.node, "iface": ep.interface, "local_ip": ep.ip, "peer_ip": other.ip,
+                    "asn": asn, "peer_asn": intent.devices.get(other.node, {}).get("asn", ""),
+                    "route_in": route_in, "route_out": route_out,
+                }
+                iid = f"T-{t['family']}-{ep.node}-{ep.interface}"
+                out.append({
+                    "id": iid, "family": t["family"], "difficulty": t["difficulty"], "split": _split(iid),
+                    "steps": [{"device": ep.node, **_fill(s, values)} for s in t["steps"]],
+                    "truth": [{**t["truth"], "device": ep.node, "interface": ep.interface}],
+                    "known_fix": _fill(copy.deepcopy(t["known_fix"]), values),
+                    "cleanup": [],
+                })
+    return out
+
+
+def load_catalog(intent: Intent) -> list[dict]:
+    fixed = yaml.safe_load((HERE / "scenarios.yaml").read_text())["scenarios"]
+    tpl = yaml.safe_load((HERE / "templates.yaml").read_text())
+    items = [{**s, "split": "doc", "cleanup": s.get("cleanup", [])} for s in fixed]
+    items += expand_templates(intent, tpl["templates"])
+    items += [{**c, "split": "control", "cleanup": c.get("cleanup", [])} for c in tpl.get("controls", [])]
+    return items
+
+
+def select(catalog: list[dict], split: str | None = None, family: str | None = None,
+           ids: list[str] | None = None) -> list[dict]:
+    out = catalog
+    if split:
+        out = [i for i in out if i["split"] in split.split(",")]
+    if family:
+        out = [i for i in out if i["family"] == family]
+    if ids:
+        out = [i for i in out if i["id"] in ids]
+    return out

@@ -1,5 +1,6 @@
 """Ağ sağlık testleri: intent.yaml'daki 'expected' bölümünü canlı ağa veya dijital ikize uygular.
-Hem doğrulama (ikizde) hem uygulama sonrası kontrol (canlı ağda) aynı fonksiyonu kullanır."""
+Hem doğrulama (ikizde) hem uygulama sonrası kontrol (canlı ağda) hem de senaryo doğrulama aynı
+fonksiyonları kullanır."""
 
 from __future__ import annotations
 
@@ -10,6 +11,10 @@ from dataclasses import dataclass
 
 from ..intent import Intent
 from ..netops.runner import DockerRunner, RunnerError
+
+# %20 kayıpta 15 paketin hiçbirinin kaybolmama olasılığı 0,8^15 ≈ %3,5: kayıp senaryosu güvenilir görünür
+PING_COUNT = 15
+PING_INTERVAL = "0.1"
 
 
 @dataclass
@@ -44,11 +49,28 @@ def _has_default(runner: DockerRunner, device: str) -> bool:
 _LOSS_RE = re.compile(r"(\d+(?:\.\d+)?)% packet loss")
 
 
-def _ping(runner: DockerRunner, source: str, target: str, count: int = 5) -> float:
-    """Kayıp oranı (0..1). Ping yapılamazsa 1.0."""
-    out = runner.exec(source, ["ping", "-c", str(count), "-i", "0.2", "-W", "1", target], check=False)
+def _ping(runner: DockerRunner, source: str, target: str, count: int = PING_COUNT) -> float:
+    """Kayıp oranı (0..1). Ping yapılamazsa 1.0. Ağ ad alanında çalışır: kaynak router da olabilir."""
+    out = runner.netns(source, ["ping", "-n", "-c", str(count), "-i", PING_INTERVAL, "-W", "1", target],
+                       check=False)
     m = _LOSS_RE.search(out)
     return float(m.group(1)) / 100 if m else 1.0
+
+
+_HOP_RE = re.compile(r"^\s*\d+\s+(\d+\.\d+\.\d+\.\d+)", re.M)
+
+
+def _trace(runner: DockerRunner, intent: Intent, source: str, target: str) -> list[str]:
+    """Hedefe giden yol üzerindeki yönlendiriciler (hedefin kendisi hariç)."""
+    out = runner.netns(source, ["traceroute", "-n", "-q", "1", "-w", "1", "-m", "8", target], check=False)
+    owners = intent.ip_owners()
+    hops = []
+    for ip in _HOP_RE.findall(out):
+        node = owners.get(ip, ip)
+        if ip == target or node not in intent.devices:
+            continue
+        hops.append(node)
+    return hops
 
 
 def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0) -> list[CheckResult]:
@@ -73,20 +95,44 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
         except (RunnerError, json.JSONDecodeError) as exc:
             results.append(CheckResult(f"default:{device}", False, str(exc)))
     for r in exp.get("reachability", []):
-        loss = _ping(runner, r["source"], r["target"])
+        try:
+            loss = _ping(runner, r["source"], r["target"])
+        except RunnerError as exc:
+            results.append(CheckResult(f"reach:{r['source']}->{r['target']}", False, str(exc)))
+            continue
         results.append(CheckResult(f"reach:{r['source']}->{r['target']}", loss <= loss_threshold,
                                    f"kayıp %{loss * 100:.0f}"))
+    for p in exp.get("paths", []):
+        try:
+            got = _trace(runner, intent, p["source"], p["target"])
+        except RunnerError as exc:
+            results.append(CheckResult(f"path:{p['source']}->{p['target']}", False, str(exc)))
+            continue
+        results.append(CheckResult(f"path:{p['source']}->{p['target']}", got == p["via"],
+                                   f"yol {got}, beklenen {p['via']}"))
     return results
 
 
-def wait_healthy(runner: DockerRunner, intent: Intent, timeout_s: int, interval_s: float = 3.0
-                 ) -> tuple[bool, list[CheckResult]]:
-    """Yakınsama zaman alır: testler zaman aşımına kadar tekrarlanır, son sonuç döner."""
-    deadline = time.monotonic() + timeout_s
+def wait_until(runner: DockerRunner, intent: Intent, healthy: bool, timeout_s: float, interval_s: float = 2.0
+               ) -> tuple[bool, float, list[CheckResult]]:
+    """Ağ istenen duruma (sağlıklı / sağlıksız) gelene kadar bekler. (ulaştı mı, süre, son sonuç)."""
+    start = time.monotonic()
+    deadline = start + timeout_s
     results: list[CheckResult] = []
-    while time.monotonic() < deadline:
+    while True:
         results = run_checks(runner, intent)
-        if all(r.ok for r in results):
-            return True, results
+        if all(r.ok for r in results) == healthy:
+            return True, time.monotonic() - start, results
+        if time.monotonic() >= deadline:
+            return False, time.monotonic() - start, results
         time.sleep(interval_s)
-    return False, results
+
+
+def wait_healthy(runner: DockerRunner, intent: Intent, timeout_s: int, interval_s: float = 2.0
+                 ) -> tuple[bool, list[CheckResult]]:
+    ok, _, results = wait_until(runner, intent, True, timeout_s, interval_s)
+    return ok, results
+
+
+def failing(results: list[CheckResult]) -> list[str]:
+    return [f"{r.name}: {r.detail}" for r in results if not r.ok]

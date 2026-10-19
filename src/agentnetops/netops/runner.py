@@ -36,6 +36,15 @@ class DockerRunner:
     def exec(self, node: str, argv: list[str], check: bool = True) -> str:
         return self._run(["docker", "exec", self.container(node), *argv], node, check)
 
+    def exec_rc(self, node: str, argv: list[str]) -> tuple[int, str, str]:
+        """(çıkış kodu, stdout, stderr): hata yorumunu çağırana bırakır."""
+        cmd = ["docker", "exec", self.container(node), *argv]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout_s * 3)
+        except subprocess.TimeoutExpired as exc:
+            raise RunnerError(f"{node}: zaman aşımı: {argv[:3]}") from exc
+        return proc.returncode, proc.stdout, proc.stderr
+
     def exec_stdin(self, node: str, argv: list[str], data: str) -> str:
         return self._run(["docker", "exec", "-i", self.container(node), *argv], node, True, stdin=data)
 
