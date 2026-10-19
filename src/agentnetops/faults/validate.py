@@ -54,6 +54,17 @@ def wait_alert(prometheus_url: str, timeout_s: float) -> tuple[float | None, lis
     return None, []
 
 
+def wait_alerts_clear(prometheus_url: str, timeout_s: float = 90) -> float | None:
+    """Önceki senaryonun alarmı sönmeden yeni arıza enjekte edilirse alarm süresi yanlış (0) ölçülür."""
+    start = time.monotonic()
+    while time.monotonic() - start < timeout_s:
+        alerts = firing_alerts(prometheus_url)
+        if alerts is None or not alerts:
+            return round(time.monotonic() - start, 1)
+        time.sleep(3)
+    return None
+
+
 def reset(runner: DockerRunner, intent: Intent, baseline: dict, item: dict) -> tuple[bool, list[str]]:
     try:
         run_steps(runner, item.get("cleanup") or [])
@@ -69,6 +80,7 @@ def validate_item(runner: DockerRunner, intent: Intent, baseline: dict, item: di
     row: dict = {"kind": "scenario_validation", "id": item["id"], "family": item["family"],
                  "split": item["split"], "difficulty": item["difficulty"], "ts": time.time()}
     control_clean = not item["steps"]
+    row["alerts_cleared_s"] = wait_alerts_clear(prom)
     try:
         run_steps(runner, item["steps"])
         row["inject_ok"] = True

@@ -33,6 +33,14 @@ groups:
         annotations:
           summary: "{{ $labels.source }} → {{ $labels.target }} erişilemiyor"
 
+      - alert: PathDeviation
+        # Erişim sürer ama trafik beklenmeyen yoldan gider (asimetrik yönlendirme, maliyet hatası)
+        expr: frr_path_expected == 0
+        for: 20s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.source }} → {{ $labels.target }} trafiği beklenen yoldan gitmiyor"
+
       - alert: ProbeLoss
         expr: frr_probe_loss_ratio > 0.05
         for: 20s

@@ -25,7 +25,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Canlı test ağı (lab `agentnetops`). Yeşil = intent.yaml'daki beklenen durum. Veri: `agentnetops-exporter` (5 sn), alarmlar: Prometheus kuralları."
+        "content": "Canlı test ağı (lab `agentnetops`). Yeşil = intent.yaml'daki beklenen durum. Veri: `agentnetops-exporter` (5 sn), alarmlar: Prometheus kuralları. **Deney partisi çalışırken (tmux `ano-exp`) arızalar bilinçli olarak üretilir; kırmızılar beklenen davranıştır.** Anlık tam kontrol: sunucuda `agentnetops check`."
       }
     },
     {
@@ -394,7 +394,7 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Arayüz hata/düşme sayacı",
+      "title": "Arayüz hata/düşme sayacı (yalnız sıfırdan büyükler)",
       "datasource": {
         "type": "prometheus",
         "uid": "prom"
@@ -415,7 +415,13 @@
           "expr": "frr_interface_errors_total > 0",
           "legendFormat": "{{device}} {{interface}}"
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Hata yok"
+        },
+        "overrides": []
+      }
     },
     {
       "id": 11,
@@ -464,7 +470,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{lab=\"agentnetops\"}"
+          "expr": "{lab=\"agentnetops\"} != \"configuration write completed\""
         }
       ],
       "options": {

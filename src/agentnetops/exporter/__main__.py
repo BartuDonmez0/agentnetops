@@ -15,7 +15,7 @@ from prometheus_client import Gauge, start_http_server
 from ..config import load_settings
 from ..intent import Intent
 from ..netops.runner import DockerRunner, RunnerError
-from ..validation.checks import _bgp_established, _ospf_full, _ping
+from ..validation.checks import _bgp_established, _ospf_full, _ping, _trace
 
 BGP_UP = Gauge("frr_bgp_peer_up", "BGP oturumu Established mi", ["device", "peer"])
 OSPF_FULL = Gauge("frr_ospf_neighbors_full", "Full durumdaki OSPF komşu sayısı", ["device"])
@@ -26,6 +26,7 @@ IF_ERR = Gauge("frr_interface_errors_total", "Giriş+çıkış hata/düşme saya
 PROBE_OK = Gauge("frr_probe_success", "Uçtan uca ping başarılı mı", ["source", "target"])
 PROBE_LOSS = Gauge("frr_probe_loss_ratio", "Uçtan uca paket kaybı oranı", ["source", "target"])
 SCRAPE_ERR = Gauge("frr_exporter_errors", "Son turda hata veren cihaz sayısı")
+PATH_OK = Gauge("frr_path_expected", "Trafik intent.yaml'daki beklenen yoldan mı gidiyor", ["source", "target"])
 
 
 def collect_routers(runner: DockerRunner, intent: Intent) -> None:
@@ -60,6 +61,16 @@ def collect_probes(runner: DockerRunner, intent: Intent) -> None:
         PROBE_OK.labels(r["source"], r["target"]).set(0 if loss >= 1.0 else 1)
 
 
+def collect_paths(runner: DockerRunner, intent: Intent) -> None:
+    """Asimetrik yönlendirme / maliyet arızaları erişimi bozmaz, yalnız yolu değiştirir."""
+    for p in intent.expected.get("paths", []):
+        try:
+            ok = _trace(runner, intent, p["source"], p["target"]) == p["via"]
+        except RunnerError:
+            continue
+        PATH_OK.labels(p["source"], p["target"]).set(1 if ok else 0)
+
+
 def main() -> None:
     s = load_settings()
     intent = Intent.load(s.intent_file)
@@ -77,6 +88,7 @@ def main() -> None:
             time.sleep(interval)
 
     threading.Thread(target=loop, args=(collect_probes, 5), daemon=True).start()
+    threading.Thread(target=loop, args=(collect_paths, 15), daemon=True).start()
     loop(collect_routers, 5)
 
 

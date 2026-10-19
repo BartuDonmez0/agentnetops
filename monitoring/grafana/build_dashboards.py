@@ -60,7 +60,9 @@ def network() -> dict:
     lay = Layout()
     ps = [
         text(lay, "Ağ sağlığı", "Canlı test ağı (lab `agentnetops`). Yeşil = intent.yaml'daki beklenen durum. "
-             "Veri: `agentnetops-exporter` (5 sn), alarmlar: Prometheus kuralları."),
+             "Veri: `agentnetops-exporter` (5 sn), alarmlar: Prometheus kuralları. **Deney partisi çalışırken "
+             "(tmux `ano-exp`) arızalar bilinçli olarak üretilir; kırmızılar beklenen davranıştır.** Anlık tam "
+             "kontrol: sunucuda `agentnetops check`."),
         panel(lay, "stat", "Ateşlenen alarm", [{"expr": 'count(ALERTS{alertstate="firing"}) or vector(0)'}],
               6, 5, PROM, fieldConfig=thresholds((None, "green"), (1, "red"))),
         panel(lay, "stat", "BGP oturumları (kurulu / beklenen)",
@@ -90,13 +92,14 @@ def network() -> dict:
               fieldConfig={"defaults": {"mappings": [{"type": "value", "options": {
                   "0": {"text": "düşük", "color": "red"}, "1": {"text": "kurulu", "color": "green"}}}]},
                   "overrides": []}),
-        panel(lay, "timeseries", "Arayüz hata/düşme sayacı",
+        panel(lay, "timeseries", "Arayüz hata/düşme sayacı (yalnız sıfırdan büyükler)",
               [{"expr": "frr_interface_errors_total > 0", "legendFormat": "{{device}} {{interface}}"}],
-              12, 7, PROM),
+              12, 7, PROM, fieldConfig={"defaults": {"noValue": "Hata yok"}, "overrides": []}),
         panel(lay, "timeseries", "Arayüz MTU",
               [{"expr": "frr_interface_mtu", "legendFormat": "{{device}} {{interface}}"}], 12, 7, PROM),
         panel(lay, "logs", "Yönlendirici logları (FRR)",
-              [{"expr": '{lab="agentnetops"}'}], 24, 10, LOKI, options={"showTime": True, "wrapLogMessage": True}),
+              [{"expr": '{lab="agentnetops"} != "configuration write completed"'}], 24, 10, LOKI,
+              options={"showTime": True, "wrapLogMessage": True}),
     ]
     return dashboard("agentnetops-network", "AgentNetOps · Ağ sağlığı", ps)
 
