@@ -13,4 +13,4 @@ build/
 lab/clab-*/
 .clab*
 *.bak
-runs/
+/runs/
