@@ -69,6 +69,7 @@ make lab-up | lab-reset | lab-down                                         # ort
 python3 monitoring/grafana/build_dashboards.py                             # pano JSON'larını üret
 scripts/export-results.sh                                                  # state/runs → results/
 .venv/bin/python docs/rapor/make_report.py                                 # 1 sayfalık PDF rapor
+.venv/bin/python docs/rapor/make_detailed_report.py                        # detaylı deney raporu (results/raporlar/)
 docker exec -it clab-agentnetops-r1 vtysh                                  # cihaz konsolu
 ```
 

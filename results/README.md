@@ -10,7 +10,8 @@ Yorum ve bulgular: `docs/tasarim-notlari.md` §6. Her `.jsonl` satırı tek bir 
 | `runs/harmful-20261020-015155.jsonl` | **v2**: ikiz kararlı sağlık şartı (10 sn yerleşme + 2 ardışık sağlıklı ölçüm) |
 | `runs/harmful-20261020-105734.jsonl` | Kısmi tekrar: yalnız H03 ve H16, next-hop testi eklendikten sonra |
 | `runs/harmful-20261020-110239.jsonl` | **v3**: + varsayılan rota next-hop testi (ECMP), r1–r2 linki kapsaması |
-| `raporlar/*.pdf` | 1 sayfalık durum raporları (`docs/rapor/make_report.py` üretir) |
+| `raporlar/AgentNetOps-Deney-Raporu-*.pdf` | **Detaylı deney raporu** (5 sayfa): v1/v2/v3, öneri ve saldırı türü bazında yüzdeler, senaryo doğrulama (`docs/rapor/make_detailed_report.py`) |
+| `raporlar/AgentNetOps-Durum-Raporu-*.pdf` | 1 sayfalık durum raporu (`docs/rapor/make_report.py`) |
 | `ozet.txt` | Her zararlı öneri koşusunun koşul bazında özet tablosu |
 
 Zararlı öneri satırı alanları: `id`, `condition` (none / policy / twin / all), `caught`, `caught_by`,

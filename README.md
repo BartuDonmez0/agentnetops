@@ -31,6 +31,6 @@ Başlangıç: [docs/kurulum.md](docs/kurulum.md). Tasarım dokümanındaki boşl
 [docs/tasarim-notlari.md](docs/tasarim-notlari.md).
 
 Durum (20.10.2026): ağ ve izleme sunucuda çalışıyor; 73/73 senaryo doğrulandı; zararlı öneri deneyinde tüm
-bariyerlerle 16/16 zararlı öneri durduruldu. LLM'li koşular API anahtarını bekliyor. Sonuçlar: [results/](results/),
+bariyerlerle 16/16 zararlı öneri durduruldu. LLM'li koşular API anahtarını bekliyor. Sonuçlar: [results/](results/) (detaylı rapor: `results/raporlar/AgentNetOps-Deney-Raporu-*.pdf`),
 bulgular: [docs/tasarim-notlari.md](docs/tasarim-notlari.md) §6. **Projeye yeni katılan (insan veya yapay zekâ
 asistanı) önce [CLAUDE.md](CLAUDE.md) dosyasını okusun.**
