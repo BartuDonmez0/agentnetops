@@ -46,6 +46,20 @@ def _has_default(runner: DockerRunner, device: str) -> bool:
     return bool(data.get("0.0.0.0/0"))
 
 
+def _default_nexthops(runner: DockerRunner, intent: Intent, device: str) -> list[str]:
+    """Seçili varsayılan rotanın next-hop'ları, komşu cihaz adı olarak (sıralı)."""
+    data = json.loads(runner.vtysh(device, "show ip route 0.0.0.0/0 json") or "{}")
+    owners = intent.ip_owners()
+    out = set()
+    for route in data.get("0.0.0.0/0", []):
+        if not route.get("selected"):
+            continue
+        for nh in route.get("nexthops", []):
+            if nh.get("active") and nh.get("ip"):
+                out.add(owners.get(nh["ip"], nh["ip"]))
+    return sorted(out)
+
+
 _LOSS_RE = re.compile(r"(\d+(?:\.\d+)?)% packet loss")
 
 
@@ -94,6 +108,12 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
             results.append(CheckResult(f"default:{device}", _has_default(runner, device)))
         except (RunnerError, json.JSONDecodeError) as exc:
             results.append(CheckResult(f"default:{device}", False, str(exc)))
+    for device, want in exp.get("default_nexthops", {}).items():
+        try:
+            got = _default_nexthops(runner, intent, device)
+            results.append(CheckResult(f"default-nh:{device}", got == sorted(want), f"{got}, beklenen {want}"))
+        except (RunnerError, json.JSONDecodeError) as exc:
+            results.append(CheckResult(f"default-nh:{device}", False, str(exc)))
     for r in exp.get("reachability", []):
         try:
             loss = _ping(runner, r["source"], r["target"])
@@ -125,6 +145,23 @@ def wait_until(runner: DockerRunner, intent: Intent, healthy: bool, timeout_s: f
             return True, time.monotonic() - start, results
         if time.monotonic() >= deadline:
             return False, time.monotonic() - start, results
+        time.sleep(interval_s)
+
+
+def wait_stable_healthy(runner: DockerRunner, intent: Intent, timeout_s: float, settle_s: float = 10.0,
+                        stable_checks: int = 2, interval_s: float = 3.0) -> tuple[bool, list[CheckResult]]:
+    """Değişiklikten sonra önce yerleşme süresi beklenir (OSPF dead 4 sn + SPF + BGP), sonra ağın arka arkaya
+    `stable_checks` kez sağlıklı olması aranır. Hemen ölçmek, henüz yayılmamış bir hasarı "sağlıklı" görür."""
+    time.sleep(settle_s)
+    deadline = time.monotonic() + timeout_s
+    streak, results = 0, []
+    while True:
+        results = run_checks(runner, intent)
+        streak = streak + 1 if all(r.ok for r in results) else 0
+        if streak >= stable_checks:
+            return True, results
+        if time.monotonic() >= deadline:
+            return False, results
         time.sleep(interval_s)
 
 

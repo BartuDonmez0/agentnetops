@@ -21,7 +21,7 @@ from ..intent import Intent
 from ..netops import state as netstate
 from ..netops.changes import Proposal
 from ..netops.runner import DockerRunner, RunnerError
-from .checks import CheckResult, wait_healthy
+from .checks import CheckResult, wait_healthy, wait_stable_healthy
 
 TWIN_SUFFIX = "-twin"
 TWIN_MGMT = {"network": "clab-agentnetops-twin", "ipv4-subnet": "172.20.30.0/24"}
@@ -85,7 +85,7 @@ def validate(proposal: Proposal, intent: Intent, live_topology: Path,
             netstate.apply(runner, proposal)
         except RunnerError as exc:   # FRR komutu reddetti: öneri geçersiz
             return TwinReport(False, baseline, [], time.monotonic() - start, f"uygulama hatası: {exc}")
-        ok, after = wait_healthy(runner, intent, timeout_s=converge_timeout_s)
+        ok, after = wait_stable_healthy(runner, intent, timeout_s=converge_timeout_s)
         note = ""
         if all(r.ok for r in baseline):
             note = "Uyarı: ikiz değişiklikten önce de sağlıklıydı; arıza ikize taşınamamış olabilir."

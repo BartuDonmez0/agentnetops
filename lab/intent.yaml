@@ -46,6 +46,8 @@ expected:
     - {source: client1, target: 203.0.113.10}
     - {source: client2, target: 203.0.113.10}
     - {source: client1, target: 192.168.20.10}
+    # r1–r2 linki (kenar yönlendiriciler arası) hiçbir istemci yolunda değil: doğrudan ölçülür
+    - {source: r1, target: 10.255.0.2}
   # Beklenen yollar (traceroute ile; hedef hariç sıçrayan yönlendiriciler). Asimetrik yönlendirme ve
   # maliyet arızaları erişimi bozmaz, yalnız yolu değiştirir: bunları ancak bu test görür.
   # Web yönündeki yollar istemciden ölçülür: sağlayıcı kampüsün iç link adreslerine dönüş rotası bilmez
@@ -57,3 +59,10 @@ expected:
     - {source: r4, target: 192.168.10.10, via: [r3]}
     - {source: client1, target: 203.0.113.10, via: [r3, r1, r5]}
     - {source: client2, target: 203.0.113.10, via: [r4, r2, r6]}
+    - {source: r1, target: 10.255.0.2, via: []}      # r1–r2 doğrudan
+    - {source: r2, target: 10.255.0.1, via: []}
+  # Varsayılan rotanın next-hop komşuları. Traceroute ECMP'de çekirdeğin rastgele hash'ine göre tek yol
+  # seçer; aynı hasar canlıda görünüp ikizde görünmeyebilir (H03 bulgusu). Tablo kontrolü deterministiktir.
+  default_nexthops:
+    r3: [r1]
+    r4: [r2]

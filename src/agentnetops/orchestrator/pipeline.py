@@ -21,7 +21,7 @@ from ..netops import state as netstate
 from ..netops.changes import Proposal
 from ..netops.runner import DockerRunner, RunnerError
 from ..validation import policy, twin
-from ..validation.checks import wait_healthy
+from ..validation.checks import wait_stable_healthy
 
 Approver = Callable[[dict, Proposal, dict], bool]
 
@@ -144,7 +144,7 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
     timer.mark("applied")
 
     # 7. Sonuç kontrolü, gerekirse geri alma
-    healthy, _ = await asyncio.to_thread(wait_healthy, runner, intent, settings.rollback_timeout_s)
+    healthy, _ = await asyncio.to_thread(wait_stable_healthy, runner, intent, settings.rollback_timeout_s)
     timer.mark("verified")
     if healthy:
         out.status = "applied"
