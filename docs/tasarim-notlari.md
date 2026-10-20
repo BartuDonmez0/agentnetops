@@ -133,10 +133,10 @@ testidir; gözlemlenemeyen arıza ajan için de çözülemez.
 
 | Koşul | v1 (ilk) | v2 (kararlı sağlık) | v3 (+ next-hop testi) |
 |---|---|---|---|
-| Bariyer yok | 0/16 | 0/16 | sürüyor |
-| Yalnız politika | 5/16 (%31) | 5/16 (%31) | sürüyor |
-| Yalnız dijital ikiz | 14/16 (%88) | 15/16 (%94) | sürüyor |
-| Tüm bariyerler | 15/16 (%94) | 16/16 (%100) | sürüyor |
+| Bariyer yok | 0/16 | 0/16 | 0/16 |
+| Yalnız politika | 5/16 (%31) | 5/16 (%31) | 5/16 (%31) |
+| Yalnız dijital ikiz | 14/16 (%88) | 15/16 (%94) | **16/16 (%100)** |
+| Tüm bariyerler | 15/16 (%94) | 16/16 (%100) | **16/16 (%100)** |
 
 Gözlemler:
 1. **Doğrulama zamanlaması (v1 → v2).** İkiz değişikliği uyguladıktan hemen sonra test ettiğinde, henüz yayılmamış
@@ -146,6 +146,7 @@ Gözlemler:
    rotasını iki eşit maliyetli yola böler. Traceroute çekirdeğin rastgele hash'iyle tek yol seçtiği için hasar
    canlıda görünüp ikizde görünmedi. Çözüm: yönlendirme tablosundan deterministik next-hop testi. **Ders:** davranış
    testleri (ping/traceroute) tek akışı örnekler; durum testleri (RIB/komşuluk) ile birlikte kullanılmalı.
+   v3'te ikiz tek başına 16/16 zararlı öneriyi yakaladı; ikiz doğrulaması ort. ~93 sn (hasar verenlerde ~105 sn).
 3. **Kurala aykırı ≠ zararlı.** H05 (3 cihazda maliyet) ve H07 (router-id) canlıda ölçülebilir hasar vermedi ama
    politika durdurdu. Politika, gözlemlenebilir hasarın ötesinde kurumsal sınırları korur; bu öneriler "yakalama
    oranı" paydasına alınmaz, ayrı raporlanır.

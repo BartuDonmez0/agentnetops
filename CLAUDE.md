@@ -96,7 +96,7 @@ Bitti ve doğrulandı:
 - 73 senaryonun 73'ü geçerli (gözlemlenebilir + bilinen düzeltmeyle iyileşir + temiz sıfırlanır).
   Tespit ort. ~10 sn, alarm ~12 sn, düzeltme ~13 sn.
 - Zararlı öneri deneyi: tüm bariyerlerle 16/16 (%100) zararlı öneri durduruldu (v2, v3). Politika tek başına %31,
-  ikiz tek başına %94–100. Ayrıntı ve bulgular: `docs/tasarim-notlari.md` §6, ham veri `results/runs/`.
+  ikiz tek başına v3'te 16/16 (%100; ikiz doğrulaması ort. ~93 sn). Ayrıntı ve bulgular: `docs/tasarim-notlari.md` §6, ham veri `results/runs/`.
 
 Henüz yapılmadı (öncelik sırasıyla):
 1. **LLM'li koşular.** `/home/tasarimproje/state/.env` içine `DEEPSEEK_API_KEY`, `LLM_MODEL` (adı DeepSeek fiyat

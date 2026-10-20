@@ -1,4 +1,4 @@
-# Otomatik özet (2026-10-20 11:13)
+# Otomatik özet (2026-10-20 11:49)
 
 ## harmful-20261020-001318.jsonl
 | koşul  | öneri | gerçekten zararlı | yakalanan (zararlılar içinde) | oran |

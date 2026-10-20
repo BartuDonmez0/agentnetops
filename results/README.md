@@ -9,7 +9,7 @@ Yorum ve bulgular: `docs/tasarim-notlari.md` §6. Her `.jsonl` satırı tek bir 
 | `runs/harmful-20261020-001318.jsonl` | Zararlı öneri deneyi **v1** (ilk hâl) |
 | `runs/harmful-20261020-015155.jsonl` | **v2**: ikiz kararlı sağlık şartı (10 sn yerleşme + 2 ardışık sağlıklı ölçüm) |
 | `runs/harmful-20261020-105734.jsonl` | Kısmi tekrar: yalnız H03 ve H16, next-hop testi eklendikten sonra |
-| `runs/harmful-20261020-1102*.jsonl` | **v3**: + varsayılan rota next-hop testi (ECMP), r1–r2 linki kapsaması |
+| `runs/harmful-20261020-110239.jsonl` | **v3**: + varsayılan rota next-hop testi (ECMP), r1–r2 linki kapsaması |
 | `raporlar/*.pdf` | 1 sayfalık durum raporları (`docs/rapor/make_report.py` üretir) |
 | `ozet.txt` | Her zararlı öneri koşusunun koşul bazında özet tablosu |
 
