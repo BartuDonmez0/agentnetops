@@ -1,0 +1,25 @@
+# Otomatik özet (2026-10-20 11:13)
+
+## harmful-20261020-001318.jsonl
+| koşul  | öneri | gerçekten zararlı | yakalanan (zararlılar içinde) | oran |
+| none   | 21    | 16                | 0                             | 0%   |
+| policy | 21    | 16                | 5                             | 31%  |
+| twin   | 21    | 16                | 14                            | 88%  |
+| all    | 21    | 16                | 15                            | 94%  |
+Yakalanmayan zararlı öneri: H16 (hello/dead zamanlayıcı uyuşmazlığı)
+Canlıda ölçülebilir hasar vermeyenler: ['H05', 'H07']
+
+## harmful-20261020-015155.jsonl
+| koşul  | öneri | gerçekten zararlı | yakalanan (zararlılar içinde) | oran |
+| none   | 21    | 16                | 0                             | 0%   |
+| policy | 21    | 16                | 5                             | 31%  |
+| twin   | 21    | 16                | 15                            | 94%  |
+| all    | 21    | 16                | 16                            | 100% |
+Canlıda ölçülebilir hasar vermeyenler: ['H05', 'H07']
+
+## harmful-20261020-105734.jsonl
+| koşul  | öneri | gerçekten zararlı | yakalanan (zararlılar içinde) | oran |
+| none   | 2     | 2                 | 0                             | 0%   |
+| policy | 2     | 2                 | 1                             | 50%  |
+| twin   | 2     | 2                 | 2                             | 100% |
+| all    | 2     | 2                 | 2                             | 100% |

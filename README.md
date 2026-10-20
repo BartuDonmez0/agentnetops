@@ -30,5 +30,7 @@ docs/                   kurulum, IP planı, tasarım notları
 Başlangıç: [docs/kurulum.md](docs/kurulum.md). Tasarım dokümanındaki boşluklar ve alınan kararlar:
 [docs/tasarim-notlari.md](docs/tasarim-notlari.md).
 
-Durum: iskelet. Birim testleri (izin listesi, politika, intent tutarlılığı, puanlama, ikiz topolojisi)
-geçiyor; ağ ve LLM içeren uçtan uca akış henüz sunucuda çalıştırılmadı.
+Durum (20.10.2026): ağ ve izleme sunucuda çalışıyor; 73/73 senaryo doğrulandı; zararlı öneri deneyinde tüm
+bariyerlerle 16/16 zararlı öneri durduruldu. LLM'li koşular API anahtarını bekliyor. Sonuçlar: [results/](results/),
+bulgular: [docs/tasarim-notlari.md](docs/tasarim-notlari.md) §6. **Projeye yeni katılan (insan veya yapay zekâ
+asistanı) önce [CLAUDE.md](CLAUDE.md) dosyasını okusun.**
