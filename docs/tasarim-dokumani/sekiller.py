@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import sys
+import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -87,17 +88,22 @@ def akis():
              ("Uygula", "yedek alınır", GREEN), ("Doğrula", "kararlı sağlık · gerekirse geri al", GREEN)]
     fig, ax = plt.subplots(figsize=(10, 2.6))
     ax.set_xlim(0, 10)
-    ax.set_ylim(0, 2.6)
+    ax.set_ylim(0.2, 2.6)
     ax.axis("off")
     w = 1.12
     for i, (t, s, c) in enumerate(steps):
         x = 0.1 + i * 1.24
         box(ax, x, 1.0, w, 1.0, t, "", fc="#ffffff", ec=c, lw=2)
-        ax.text(x + w / 2, 0.72, s, ha="center", va="top", fontsize=6.6, color=MUTED, wrap=True)
+        # alt yazı kutu genişliğinde satırlara bölünür (yan yana binmesin)
+        ax.text(x + w / 2, 0.88, "\n".join(textwrap.wrap(s, 17)), ha="center", va="top", fontsize=6.6,
+                color=MUTED, linespacing=1.25)
         if i:
             arrow(ax, (x - 0.11, 1.5), (x, 1.5), color=c)
-    arrow(ax, (0.1 + 4 * 1.24 + w / 2, 2.02), (0.1 + 2 * 1.24 + w / 2, 2.02), color=RED, style="-|>", ls="--")
-    ax.text(0.1 + 3.3 * 1.24 + w / 2, 2.32, "red: gerekçe ajana döner (≤ 3 deneme)", ha="center", fontsize=7.5,
+    # red yolu: ikizden yukarı çıkıp öneriye geri iner
+    x_twin, x_prop = 0.1 + 4 * 1.24 + w / 2, 0.1 + 2 * 1.24 + w / 2
+    ax.plot([x_twin, x_twin, x_prop], [2.02, 2.3, 2.3], color=RED, ls="--", lw=1.2)
+    arrow(ax, (x_prop, 2.3), (x_prop, 2.02), color=RED)
+    ax.text((x_twin + x_prop) / 2, 2.38, "red: gerekçe ajana döner (≤ 3 deneme)", ha="center", fontsize=7.5,
             color=RED)
     fig.savefig(OUT / "sekil-3-2-akis.png", dpi=170, bbox_inches="tight")
     plt.close(fig)

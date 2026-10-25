@@ -103,13 +103,16 @@ class Builder:
         self.flow.append(Paragraph(text, ST[style]))
 
     def image(self, src: str, alt: str):
+        # "sekil.png#60" → sayfa genişliğinin %60'ı (küçük görseller için)
+        src, _, pct = src.partition("#")
+        scale = int(pct) / 100 if pct.isdigit() else 1.0
         path = (self.base / src).resolve()
         if not path.is_file():
             self.para(f"<i>[şekil bulunamadı: {html.escape(src)}]</i>")
             return
         img = Image(str(path))
         ratio = img.imageHeight / img.imageWidth
-        w = min(self.W, img.imageWidth)
+        w = min(self.W * scale, img.imageWidth)
         img.drawWidth, img.drawHeight = w, w * ratio
         if img.drawHeight > 17 * cm:
             img.drawHeight, img.drawWidth = 17 * cm, 17 * cm / ratio

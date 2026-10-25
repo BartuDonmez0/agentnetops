@@ -4,6 +4,7 @@ Markdown ve PDF yazar. Elle yazılmış sonuç sayısı yoktur.
     .venv/bin/python docs/tasarim-dokumani/build.py
     → docs/tasarim-dokumani/tasarim-dokumani.md, AgentNetOps-Tasarim-Dokumani-v3.pdf
     → docs/RAPOR-REHBERI.md, results/raporlar/AgentNetOps-Devir-Raporu-Tunahan.pdf (aynı tokenlarla)
+    → results/raporlar/AgentNetOps-Ozet-Raporu.pdf (3–4 sayfalık özet: kapsam, testler, akademik ve yenilikçi yön)
 """
 
 from __future__ import annotations
@@ -172,6 +173,11 @@ def main() -> None:
     out = ROOT / "results" / "raporlar" / "AgentNetOps-Devir-Raporu-Tunahan.pdf"
     md2pdf.convert(md, docs, out, title="AgentNetOps devir ve rapor rehberi",
                    header=f"AgentNetOps · Tunahan için devir rehberi · {t['tarih']}")
+    print(out)
+    md = render(HERE / "ozet-raporu.sablon.md", t)
+    out = ROOT / "results" / "raporlar" / "AgentNetOps-Ozet-Raporu.pdf"
+    md2pdf.convert(md, HERE, out, title="AgentNetOps Proje Özet Raporu",
+                   header=f"AgentNetOps · Proje özet raporu · {t['tarih']}")
     print(out)
 
 

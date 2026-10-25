@@ -329,10 +329,10 @@ deposundadır; API anahtarı depoya girmez, sunucuda yalnız ekip grubunun okuya
 
 | Bileşen | v2 tahmini | Ölçülen |
 |---|---|---|
-| 6 FRR yönlendiricili test ağı | ~1 GB | ~176 MB (6 yönlendirici) |
-| Prometheus, Grafana, Loki, Alloy, Alertmanager | 1–2 GB | ~539 MB |
-| Exporter, konsol, webhook (Python) | 0,5 GB altı | ~180 MB |
-| Sunucunun toplam kullanılan belleği | 6–8 GB | 3,0 GB |
+| 6 FRR yönlendiricili test ağı | ~1 GB | ~177 MB (6 yönlendirici) |
+| Prometheus, Grafana, Loki, Alloy, Alertmanager | 1–2 GB | ~538 MB |
+| Exporter, konsol, webhook (Python) | 0,5 GB altı | ~267 MB |
+| Sunucunun toplam kullanılan belleği | 6–8 GB | 2,9 GB |
 
 Ölçümler, 16 GB'lık bir sunucunun dijital ikizle birlikte rahatça yettiğini göstermektedir. **Sunucu yapılandırması:**
 erişim yalnız Tailscale; servisler yalnız 127.0.0.1'de dinler; SSH anahtar + fail2ban; ekip dışı hesaplar kilitli;
