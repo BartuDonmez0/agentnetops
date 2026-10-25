@@ -6,6 +6,9 @@
 lab: agentnetops
 management_interface: eth0      # politika: hiçbir öneri buna dokunamaz
 
+# Tüm linklerde ortak beyan. Politika v2 bu değerlerle çelişen öneriyi ikize gitmeden reddeder.
+defaults: {ospf_area: 0, mtu: 1500, ospf_hello: 1, ospf_dead: 4}
+
 devices:
   r1: {asn: 65001, role: campus-edge, loopback: 10.255.0.1}
   r2: {asn: 65001, role: campus-edge, loopback: 10.255.0.2}

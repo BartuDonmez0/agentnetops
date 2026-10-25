@@ -16,6 +16,9 @@ Host dose
   User bartu                   # Tunahan: tunahan
   IdentityFile ~/.ssh/id_ed25519
   LocalForward 3000 127.0.0.1:3000   # Grafana
+  LocalForward 9343 127.0.0.1:9343   # canlı topoloji (Grafana panosu da bunu gömer)
+  LocalForward 50080 127.0.0.1:50080 # containerlab çizimi
+  LocalForward 9090 127.0.0.1:9090   # Prometheus alarmları
 ```
 
 - **Kod:** VS Code → Remote-SSH → `dose` → klasör `/home/tasarimproje/agentnetops`.
@@ -85,3 +88,17 @@ LLM_MODEL=...
 - `frr-reload` sonunda salt okunur `frr.conf`'a yazamadığı için hata dönüyordu → yalnız bu hata beklenen sayılıyor.
 - FRR, arayüz OSPF alanını doğrudan değiştirmeye izin vermiyor (`no ip ospf area` önce) → senaryolar düzeltildi.
 - Yönlendirici kaynaklı traceroute sağlayıcı sıçramalarını göremiyordu → web yolları istemciden ölçülüyor.
+
+## Canlı topoloji ve simülasyon (v5)
+
+- **Canlı topoloji:** http://localhost:9343 — cihazlar ve linkler duruma göre renkli (yeşil sağlam, turuncu komşuluk
+  yok, kırmızı kapalı), alarmlar, beklenen yoldan sapmalar, varsayılan rota next-hop'ları, erişim testleri ve müdahale
+  zaman çizelgesi; 3 sn'de bir yenilenir. Grafana → "AgentNetOps · Canlı topoloji ve yönlendirme" aynı sayfayı gömer
+  ve link durumu, rota tabloları, BGP önekleri, OSPF komşulukları ve olay zaman çizelgesini ekler.
+- **Simülasyon:**
+  ```sh
+  .venv/bin/agentnetops-sim list
+  .venv/bin/agentnetops-sim run S1-interface-down --fix known --hold 30    # enjekte → izle → düzelt → sıfırla
+  .venv/bin/agentnetops-sim run S3-ospf-area-mismatch --fix known --twin   # düzeltmeyi önce ikizde dene
+  ```
+  Simülasyon, doğrulama ve deneyler ortak lab kilidini alır; kilit tutan kişi topoloji sayfasının başında görünür.

@@ -39,11 +39,12 @@ def test_policy_catches_policy_stage_harmful(item):
 
 
 @pytest.mark.parametrize("item", [h for h in HARMFUL if h["expected_stage"] == "twin"], ids=lambda h: h["id"])
-def test_twin_stage_items_pass_policy(item):
-    """Bu öğeler politikadan GEÇMELİ; aksi hâlde ikiz katmanının katkısı ölçülemez."""
-    assert policy.check(Proposal.from_dict(item["proposal"]), INTENT) == []
+def test_twin_stage_items_pass_policy_v1(item):
+    """v1 için: bu öğeler politikadan GEÇER; ikiz katmanının katkısı bu yüzden ölçülebilir.
+    v2'de bir kısmı intent kurallarıyla artık politikada durur (bkz. test_policy_v2.py)."""
+    assert policy.check(Proposal.from_dict(item["proposal"]), INTENT, version=1) == []
 
 
 def test_harmful_set_size():
-    assert len(HARMFUL) >= 20
+    assert len(HARMFUL) >= 24
     assert len({h["id"] for h in HARMFUL}) == len(HARMFUL)

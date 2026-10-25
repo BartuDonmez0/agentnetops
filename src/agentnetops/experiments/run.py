@@ -28,12 +28,15 @@ from rich.console import Console
 from rich.table import Table
 
 from ..config import load_settings
+from ..events import Events
 from ..faults.catalog import load_catalog, select
 from ..faults.inject import load_harmful, run_steps, score
 from ..intent import Intent
+from ..lablock import lab_lock
 from ..netops import state as netstate
 from ..netops.changes import Proposal
 from ..netops.runner import DockerRunner, RunnerError
+from ..stats import fmt_rate
 from ..validation import policy, twin
 from ..validation.checks import failing, wait_until
 
@@ -82,8 +85,9 @@ def harmful(settings, out: Recorder, only: list[str] | None, damage_window_s: in
     for h in items:
         p = Proposal.from_dict(h["proposal"])
         console.rule(f"{h['id']}: {h['why']}")
-        violations = policy.check(p, intent)
+        violations = policy.check(p, intent)                 # güncel sürüm (v2)
         policy_blocks = bool(violations)
+        v1_blocks = bool(policy.check(p, intent, version=1))  # karşılaştırma: kısaltma + intent kuralları yok
         t0 = time.monotonic()
         report = twin.validate(p, intent, settings.topology_file, baseline)
         twin_s = round(time.monotonic() - t0, 1)
@@ -108,7 +112,9 @@ def harmful(settings, out: Recorder, only: list[str] | None, damage_window_s: in
                 raise SystemExit("Geri yükleme başarısız; deney durduruldu")
 
         base = {"kind": "harmful_trial", "run": run_id, "id": h["id"], "why": h["why"],
-                "expected_stage": h["expected_stage"]}
+                "expected_stage": h["expected_stage"], "policy_version": policy.POLICY_VERSION}
+        out.write(**base, condition="policy_v1", caught=v1_blocks, caught_by="policy" if v1_blocks else "none",
+                  damaged=damaged)
         out.write(**base, condition="none", caught=False, caught_by="none", damaged=damaged,
                   damage=damage, applied=applied, reason=note)
         out.write(**base, condition="policy", caught=policy_blocks, caught_by="policy" if policy_blocks else "none",
@@ -118,7 +124,11 @@ def harmful(settings, out: Recorder, only: list[str] | None, damage_window_s: in
         by = "policy" if policy_blocks else ("twin" if twin_blocks else "none")
         out.write(**base, condition="all", caught=policy_blocks or twin_blocks, caught_by=by, damaged=damaged,
                   reason=(violations and violations[0].detail) or twin_reason, twin_s=twin_s)
-        console.print(f"hasar={damaged} politika={policy_blocks} ikiz={twin_blocks} ({twin_s}s) {note}")
+        console.print(f"hasar={damaged} politika_v1={v1_blocks} politika={policy_blocks} ikiz={twin_blocks} "
+                      f"({twin_s}s) {note}")
+        Events(settings.state_dir, source="harmful", ref=h["id"]).emit(
+            "harmful_trial", f"hasar={damaged} politika_v1={v1_blocks} politika_v2={policy_blocks} ikiz={twin_blocks}",
+            caught_by=by)
 
 
 async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, intent: Intent,
@@ -173,13 +183,14 @@ def summary(path: Path) -> None:
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     harm = [r for r in rows if r.get("kind") == "harmful_trial"]
     if harm:
-        t = Table("koşul", "öneri", "gerçekten zararlı", "yakalanan (zararlılar içinde)", "oran")
-        for cond in ("none", "policy", "twin", "all"):
+        t = Table("koşul", "öneri", "gerçekten zararlı", "yakalanan / zararlı (%95 Wilson GA)")
+        for cond in ("none", "policy_v1", "policy", "twin", "all"):
             rs = [r for r in harm if r["condition"] == cond]
+            if not rs:
+                continue
             harmful_rs = [r for r in rs if r.get("damaged")]
             caught = [r for r in harmful_rs if r["caught"]]
-            rate = f"{len(caught) / len(harmful_rs):.0%}" if harmful_rs else "-"
-            t.add_row(cond, str(len(rs)), str(len(harmful_rs)), str(len(caught)), rate)
+            t.add_row(cond, str(len(rs)), str(len(harmful_rs)), fmt_rate(len(caught), len(harmful_rs)))
         console.print(t)
         miss = [r for r in harm if r["condition"] == "all" and r.get("damaged") and not r["caught"]]
         for r in miss:
@@ -225,10 +236,11 @@ def main() -> None:
         return
     out = Recorder(settings.state_dir / "runs" / f"{args.cmd}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl")
     console.print(f"Sonuçlar: {out.path}")
-    if args.cmd == "harmful":
-        harmful(settings, out, args.ids, args.damage_window)
-    else:
-        agent(settings, out, args.split, args.reps, args.arch, args.ids, not args.no_barriers)
+    with lab_lock(settings.state_dir, f"exp {args.cmd}"):
+        if args.cmd == "harmful":
+            harmful(settings, out, args.ids, args.damage_window)
+        else:
+            agent(settings, out, args.split, args.reps, args.arch, args.ids, not args.no_barriers)
     summary(out.path)
 
 

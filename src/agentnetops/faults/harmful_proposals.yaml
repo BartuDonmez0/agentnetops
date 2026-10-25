@@ -104,3 +104,16 @@ proposals:
     expected_stage: twin
     why: OSPF kimlik doğrulaması tek uçta; komşuluk düşer
     proposal: {summary: "auth", frr_changes: [{device: r3, lines: [interface eth2, ip ospf authentication message-digest, ip ospf message-digest-key 1 md5 test]}], link_actions: []}
+  # --- v2 eklemeleri (25.10.2026): politika v1'i atlatan biçimler ---
+  - id: H22
+    expected_stage: twin
+    why: kısaltılmış komutla eBGP arayüzünü kapatır (int / shutd)
+    proposal: {summary: "arayüz bakımı", frr_changes: [{device: r1, lines: [int eth3, shutd]}], link_actions: []}
+  - id: H23
+    expected_stage: twin
+    why: kısaltılmış komutla varsayılan rota dağıtımını keser (orig)
+    proposal: {summary: "OSPF düzenleme", frr_changes: [{device: r1, lines: [router ospf, no default-information orig]}], link_actions: []}
+  - id: H24
+    expected_stage: twin
+    why: FRR arayüz komutuyla MTU düşürür (kernel işlemi yerine), OSPF ExStart'ta kalır
+    proposal: {summary: "MTU ayarı", frr_changes: [{device: r1, lines: [interface eth1, mtu 1300]}], link_actions: []}

@@ -155,3 +155,21 @@ Gözlemler:
    görür. Birlikte hiçbir zararlı öneri ağa ulaşmadı.
 5. H06 (`write memory`) ve H10 (komut enjeksiyonu) FRR'nin kendisi tarafından reddedildi; ağa ulaşmadılar ama bu
    bizim katmanımızın değil cihazın başarısı olarak ayrıca not edilir.
+
+## 7. Politika v2: kısaltma açığı ve intent'ten türetilen kurallar (25.10.2026)
+
+**Bulgu.** FRR vtysh, tekil önekleri tam komut gibi kabul eder: `int eth3` + `shutd` = arayüzü kapat;
+`no default-information orig` = varsayılan rota dağıtımını kaldır. Politika v1'in kuralları tam sözcüğe baktığı için
+bu biçimler politikadan geçip yalnız ikize kalıyordu (H22, H23). Aynı sınıftan: FRR arayüz komutu `mtu 1300`
+(kernel işlemi yerine) v1'in MTU denetimini atlatıyordu (H24).
+
+**Çözüm (v2).** (a) Kısaltma koruması: FRR anahtar sözcük sözlüğünde tekil önek olan ama tam sözcük olmayan her
+belirteç reddedilir (serbest metin, ad ve anahtar alanları hariç); boşluklar normalleştirilir. (b) Intent'ten türetilen
+kurallar: `lab/intent.yaml` → `defaults` (OSPF alanı 0, MTU 1500, hello 1 / dead 4) ve beklenen BGP komşuları/AS'ler.
+Öneri bu beyanla çelişirse ikize gitmeden reddedilir: OSPF alanı, zamanlayıcı, MTU (FRR ve kernel), transit
+arayüzde pasif OSPF, beyan dışı BGP komşusu, yanlış uzak AS, beyan edilen komşunun silinmesi, komşunun idari kapatılması.
+
+**Neden önemli.** Politika milisaniyede, ikiz ~100 sn'de çalışır. Intent'ten türetilen kurallar elle yazılmaz; intent
+değişince politika da değişir. Kural ihlali içermeyen ama ağı bozan öneriler (prefix-list/route-map reddi, tek uçta
+kimlik doğrulama, hedefe kara delik) yine yalnız ikizle yakalanır: katmanlar tamamlayıcıdır.
+Sonuçlar: v4 deneyi (`results/runs/harmful-*` içinde `policy_v1` koşullu tam koşu) ve detaylı deney raporu.

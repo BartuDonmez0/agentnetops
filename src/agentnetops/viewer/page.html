@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentNetOps canlı topoloji</title>
+<style>
+  :root { --bg:#f8fafc; --panel:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#d1d5db;
+          --up:#16a34a; --deg:#f59e0b; --down:#dc2626; --unk:#9ca3af; --grp:#eef2ff; --accent:#1d4ed8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f172a; --panel:#111827; --ink:#e5e7eb; --muted:#9ca3af; --line:#374151; --grp:#1e293b; --accent:#60a5fa; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0; }
+  .pill { padding:2px 10px; border-radius:999px; font-weight:600; font-size:12px; color:#fff; }
+  .muted { color:var(--muted); }
+  main { display:grid; grid-template-columns: minmax(0, 1fr) 340px; gap:12px; padding:12px 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .card h2 { font-size:13px; margin:0 0 6px; color:var(--accent); }
+  svg { width:100%; height:auto; display:block; }
+  .lbl { font-size:11px; fill:var(--ink); }
+  .ifl { font-size:9px; fill:var(--muted); }
+  .grpl { font-size:11px; fill:var(--muted); font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  td, th { padding:3px 4px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  .ok { color:var(--up); font-weight:600; } .bad { color:var(--down); font-weight:600; } .warn { color:var(--deg); font-weight:600; }
+  .legend span { display:inline-flex; align-items:center; gap:4px; margin-right:12px; }
+  .sw { width:18px; height:4px; border-radius:2px; display:inline-block; }
+  .ev { font-size:12px; padding:3px 0; border-bottom:1px dashed var(--line); }
+  .ev b { font-weight:600; }
+  .side { display:flex; flex-direction:column; gap:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AgentNetOps · canlı topoloji</h1>
+  <span id="health" class="pill" style="background:var(--unk)">…</span>
+  <span id="sum" class="muted"></span>
+  <span id="lock" class="muted"></span>
+  <span id="age" class="muted" style="margin-left:auto"></span>
+</header>
+<main>
+  <div class="card">
+    <svg id="topo" viewBox="0 0 900 420" role="img" aria-label="Ağ topolojisi"></svg>
+    <div class="legend muted" style="margin-top:6px">
+      <span><i class="sw" style="background:var(--up)"></i>sağlam</span>
+      <span><i class="sw" style="background:var(--deg)"></i>link açık, komşuluk yok</span>
+      <span><i class="sw" style="background:var(--down)"></i>kapalı</span>
+      <span><i class="sw" style="background:var(--unk)"></i>veri yok</span>
+      <span>— OSPF &nbsp; ═ BGP &nbsp; ┄ erişim</span>
+    </div>
+  </div>
+  <div class="side">
+    <div class="card"><h2>Alarmlar</h2><div id="alerts" class="muted">—</div></div>
+    <div class="card"><h2>Beklenen yollar</h2><table id="paths"></table></div>
+    <div class="card"><h2>Varsayılan rota next-hop</h2><table id="nh"></table></div>
+    <div class="card"><h2>Erişim testleri</h2><table id="probes"></table></div>
+  </div>
+  <div class="card" style="grid-column: 1 / -1"><h2>Müdahale zaman çizelgesi (son olaylar)</h2><div id="events" class="muted">—</div></div>
+</main>
+<script>
+const COLOR = {up:'var(--up)', degraded:'var(--deg)', down:'var(--down)', unknown:'var(--unk)'};
+const STATE_TR = {up:'sağlam', degraded:'sorunlu', down:'kapalı', unknown:'veri yok'};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtLoss = v => v == null ? '–' : `%${Math.round(v*100)}`;
+
+function render(d) {
+  const s = d.summary || {};
+  const h = document.getElementById('health');
+  h.textContent = d.error ? 'veri yok' : (s.healthy ? 'AĞ SAĞLIKLI' : 'SORUN VAR');
+  h.style.background = d.error ? 'var(--unk)' : (s.healthy ? 'var(--up)' : 'var(--down)');
+  document.getElementById('sum').textContent = d.error ? d.error :
+    `link ${s.links_up}/${s.links_total} · yol ${s.paths_ok}/${s.paths_total} · erişim ${s.probes_ok}/${s.probes_total}`;
+  document.getElementById('age').textContent = d.age_s == null ? '' : `veri ${d.age_s} sn önce`;
+  document.getElementById('lock').textContent = d.lock ? `kilit: ${d.lock}` : '';
+
+  const pos = Object.fromEntries((d.nodes || []).map(n => [n.id, n]));
+  const svg = [];
+  for (const g of (d.layout?.groups || []))
+    svg.push(`<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="12" style="fill:var(--grp)"/>` +
+             `<text class="grpl" x="${g.x + 12}" y="${g.y + 18}">${esc(g.label)}</text>`);
+  for (const l of (d.links || [])) {
+    const a = pos[l.a], b = pos[l.b];
+    if (!a || a.x == null || !b || b.x == null) continue;
+    const dash = l.protocol === 'access' ? '6 4' : '';
+    const w = (l.protocol === 'ebgp' || l.protocol === 'ibgp') ? 5 : 3;
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    svg.push(`<g><title>${esc(l.a)}:${esc(l.a_if)} ${esc(l.a_ip)} ↔ ${esc(l.b)}:${esc(l.b_if)} ${esc(l.b_ip)}
+${esc(l.subnet)} · ${esc(l.protocol)} · ${esc(STATE_TR[l.state])}: ${esc(l.reason)}</title>` +
+      `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="stroke:${COLOR[l.state]};stroke-width:${w};stroke-dasharray:${dash || 'none'}"/>` +
+      `<text class="ifl" x="${a.x + (b.x - a.x) * 0.22}" y="${a.y + (b.y - a.y) * 0.22 - 4}">${esc(l.a_if)}</text>` +
+      `<text class="ifl" x="${a.x + (b.x - a.x) * 0.78}" y="${a.y + (b.y - a.y) * 0.78 - 4}">${esc(l.b_if)}</text>` +
+      (l.state !== 'up' ? `<text class="ifl" x="${mx}" y="${my + 12}" text-anchor="middle" style="fill:${COLOR[l.state]}">${esc(l.reason)}</text>` : '') +
+      `</g>`);
+  }
+  for (const n of (d.nodes || [])) {
+    if (n.x == null) continue;
+    const r = n.kind === 'router' ? 22 : 16;
+    const shape = n.kind === 'router'
+      ? `<circle cx="${n.x}" cy="${n.y}" r="${r}" style="fill:var(--panel);stroke:${COLOR[n.state]};stroke-width:4"/>`
+      : `<rect x="${n.x - r}" y="${n.y - r}" width="${2 * r}" height="${2 * r}" rx="5" style="fill:var(--panel);stroke:${COLOR[n.state]};stroke-width:4"/>`;
+    const routes = Object.entries(n.routes || {}).map(([k, v]) => `${k} ${v}`).join(', ');
+    svg.push(`<g><title>${esc(n.id)} · ${esc(n.role || n.kind)}${n.asn ? ' · AS ' + n.asn : ''}
+${esc(n.loopback || '')}${routes ? '\nrotalar: ' + esc(routes) : ''}${n.default_nh ? '\nvarsayılan: ' + esc(n.default_nh.join(', ')) : ''}${(n.notes || []).length ? '\n' + esc(n.notes.join('\n')) : ''}</title>` +
+      shape + `<text class="lbl" x="${n.x}" y="${n.y + 4}" text-anchor="middle" font-weight="700">${esc(n.id)}</text></g>`);
+  }
+  document.getElementById('topo').innerHTML = svg.join('');
+
+  const al = document.getElementById('alerts');
+  if (d.alerts == null) al.innerHTML = '<span class="warn">Prometheus erişilemedi</span>';
+  else if (!d.alerts.length) al.innerHTML = '<span class="ok">Ateşlenen alarm yok</span>';
+  else al.innerHTML = d.alerts.map(a => `<div class="${a.state === 'firing' ? 'bad' : 'warn'}">${esc(a.name)} <span class="muted">${esc(a.summary)}</span></div>`).join('');
+
+  document.getElementById('paths').innerHTML = '<tr><th>yol</th><th>gözlenen</th></tr>' + (d.paths || []).map(p =>
+    `<tr><td>${esc(p.source)}→${esc(p.target)}</td><td class="${p.ok === false ? 'bad' : p.ok ? 'ok' : 'muted'}">${p.observed ? esc(p.observed.join(' › ') || 'doğrudan') : '–'}${p.ok === false ? '<br><span class="muted">beklenen ' + esc(p.expected.join(' › ') || 'doğrudan') + '</span>' : ''}</td></tr>`).join('');
+  const nh = d.nodes.filter(n => n.kind === 'router');
+  document.getElementById('nh').innerHTML = '<tr><th>cihaz</th><th>next-hop</th></tr>' + nh.map(n => {
+    const exp = (d.default_nh_expected || {})[n.id];
+    const got = n.default_nh || [];
+    const bad = exp && JSON.stringify([...got].sort()) !== JSON.stringify([...exp].sort());
+    return `<tr><td>${esc(n.id)}</td><td class="${bad ? 'bad' : ''}">${esc(got.join(', ') || '–')}${bad ? ' <span class="muted">(beklenen ' + esc(exp.join(', ')) + ')</span>' : ''}</td></tr>`;
+  }).join('');
+  document.getElementById('probes').innerHTML = '<tr><th>kaynak→hedef</th><th>kayıp</th></tr>' + (d.probes || []).map(p =>
+    `<tr><td>${esc(p.source)}→${esc(p.target)}</td><td class="${p.loss == null ? 'muted' : p.loss > 0 ? 'bad' : 'ok'}">${fmtLoss(p.loss)}</td></tr>`).join('');
+
+  const ev = (d.events || []).slice().reverse();
+  document.getElementById('events').innerHTML = ev.length ? ev.map(e =>
+    `<div class="ev"><span class="muted">${new Date(e.ts * 1000).toLocaleTimeString('tr-TR')}</span> · <b>${esc(e.source)}</b> ${esc(e.ref)} · <b>${esc(e.stage)}</b> <span class="muted">(+${e.elapsed_s} sn)</span> ${esc(e.detail)}</div>`).join('')
+    : 'Henüz olay yok. Bir senaryo çalıştır: <code>agentnetops-sim run S1-interface-down --fix known</code>';
+}
+
+async function tick() {
+  try { render(await (await fetch('state.json', {cache: 'no-store'})).json()); }
+  catch (e) { document.getElementById('sum').textContent = 'görüntüleyiciye ulaşılamadı'; }
+}
+tick(); setInterval(tick, 3000);
+</script>
+</body>
+</html>

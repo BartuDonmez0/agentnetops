@@ -12,6 +12,23 @@
   "tags": [
     "agentnetops"
   ],
+  "annotations": {
+    "list": [
+      {
+        "name": "Müdahale olayları",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "enable": true,
+        "iconColor": "#f59e0b",
+        "expr": "{job=\"runs\"} | json | kind=\"event\" | stage=~\"injected|detected|applied|healed|not_healed|rolled_back|reset\"",
+        "instant": false,
+        "titleFormat": "{{source}} · {{stage}}",
+        "textFormat": "{{ref}} {{detail}}"
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
@@ -32,10 +49,6 @@
       "id": 2,
       "type": "stat",
       "title": "Ateşlenen alarm",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
       "gridPos": {
         "x": 0,
         "y": 3,
@@ -52,6 +65,10 @@
           "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)"
         }
       ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -78,10 +95,6 @@
       "id": 3,
       "type": "stat",
       "title": "BGP oturumları (kurulu / beklenen)",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
       "gridPos": {
         "x": 6,
         "y": 3,
@@ -107,16 +120,16 @@
           "expr": "count(frr_bgp_peer_up)",
           "legendFormat": "beklenen"
         }
-      ]
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      }
     },
     {
       "id": 4,
       "type": "stat",
       "title": "Uçtan uca erişim",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
       "gridPos": {
         "x": 12,
         "y": 3,
@@ -133,6 +146,10 @@
           "expr": "min(frr_probe_success)"
         }
       ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -172,10 +189,6 @@
       "id": 5,
       "type": "stat",
       "title": "Exporter hata",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
       "gridPos": {
         "x": 18,
         "y": 3,
@@ -192,6 +205,10 @@
           "expr": "frr_exporter_errors"
         }
       ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -218,10 +235,6 @@
       "id": 6,
       "type": "bargauge",
       "title": "OSPF Full komşu / beklenen",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
       "gridPos": {
         "x": 0,
         "y": 8,
@@ -239,6 +252,10 @@
           "legendFormat": "{{device}}"
         }
       ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
       "options": {
         "orientation": "horizontal",
         "displayMode": "basic"
@@ -269,10 +286,6 @@
       "id": 7,
       "type": "state-timeline",
       "title": "Arayüz durumu",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
       "gridPos": {
         "x": 12,
         "y": 8,
@@ -290,6 +303,10 @@
           "legendFormat": "{{device}} {{interface}}"
         }
       ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
       "fieldConfig": {
         "defaults": {
           "mappings": [
@@ -315,10 +332,6 @@
       "id": 8,
       "type": "timeseries",
       "title": "Uçtan uca paket kaybı",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
       "gridPos": {
         "x": 0,
         "y": 15,
@@ -336,6 +349,10 @@
           "legendFormat": "{{source}} → {{target}}"
         }
       ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
@@ -349,10 +366,6 @@
       "id": 9,
       "type": "state-timeline",
       "title": "BGP oturumları",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
       "gridPos": {
         "x": 12,
         "y": 15,
@@ -370,6 +383,10 @@
           "legendFormat": "{{device}} → {{peer}}"
         }
       ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
       "fieldConfig": {
         "defaults": {
           "mappings": [
@@ -395,10 +412,6 @@
       "id": 10,
       "type": "timeseries",
       "title": "Arayüz hata/düşme sayacı (yalnız sıfırdan büyükler)",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
       "gridPos": {
         "x": 0,
         "y": 22,
@@ -416,6 +429,10 @@
           "legendFormat": "{{device}} {{interface}}"
         }
       ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      },
       "fieldConfig": {
         "defaults": {
           "noValue": "Hata yok"
@@ -427,10 +444,6 @@
       "id": 11,
       "type": "timeseries",
       "title": "Arayüz MTU",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prom"
-      },
       "gridPos": {
         "x": 12,
         "y": 22,
@@ -447,16 +460,16 @@
           "expr": "frr_interface_mtu",
           "legendFormat": "{{device}} {{interface}}"
         }
-      ]
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prom"
+      }
     },
     {
       "id": 12,
       "type": "logs",
       "title": "Yönlendirici logları (FRR)",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 0,
         "y": 29,
@@ -473,6 +486,10 @@
           "expr": "{lab=\"agentnetops\"} != \"configuration write completed\""
         }
       ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "options": {
         "showTime": true,
         "wrapLogMessage": true

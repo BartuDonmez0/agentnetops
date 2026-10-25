@@ -12,6 +12,23 @@
   "tags": [
     "agentnetops"
   ],
+  "annotations": {
+    "list": [
+      {
+        "name": "Müdahale olayları",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "enable": true,
+        "iconColor": "#f59e0b",
+        "expr": "{job=\"runs\"} | json | kind=\"event\" | stage=~\"injected|detected|applied|healed|not_healed|rolled_back|reset\"",
+        "instant": false,
+        "titleFormat": "{{source}} · {{stage}}",
+        "textFormat": "{{ref}} {{detail}}"
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
@@ -32,10 +49,6 @@
       "id": 2,
       "type": "stat",
       "title": "Zararlı öneri yakalama (tüm bariyerler)",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 0,
         "y": 3,
@@ -53,6 +66,10 @@
           "queryType": "instant"
         }
       ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -80,10 +97,6 @@
       "id": 3,
       "type": "stat",
       "title": "Bariyersiz: ağa ulaşan zararlı öneri",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 6,
         "y": 3,
@@ -101,6 +114,10 @@
           "queryType": "instant"
         }
       ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -127,10 +144,6 @@
       "id": 4,
       "type": "stat",
       "title": "Geçerli senaryo",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 12,
         "y": 3,
@@ -147,16 +160,16 @@
           "expr": "sum(count_over_time({job=\"runs\"} | json | kind=\"scenario_validation\" | valid=\"true\" [$__range]))",
           "queryType": "instant"
         }
-      ]
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      }
     },
     {
       "id": 5,
       "type": "stat",
       "title": "Reddedilen araç çağrısı",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 18,
         "y": 3,
@@ -174,6 +187,10 @@
           "queryType": "instant"
         }
       ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -200,10 +217,6 @@
       "id": 6,
       "type": "barchart",
       "title": "Zararlı öneriler: yakalayan katman",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 0,
         "y": 8,
@@ -221,16 +234,16 @@
           "queryType": "instant",
           "legendFormat": "{{caught_by}}"
         }
-      ]
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      }
     },
     {
       "id": 7,
       "type": "timeseries",
       "title": "Araç çağrıları (rol bazında)",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 12,
         "y": 8,
@@ -247,16 +260,16 @@
           "expr": "sum by (role) (count_over_time({job=\"audit\"} | json [1m]))",
           "legendFormat": "{{role}}"
         }
-      ]
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      }
     },
     {
       "id": 8,
       "type": "logs",
       "title": "Zararlı öneri denemeleri",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 0,
         "y": 16,
@@ -273,6 +286,10 @@
           "expr": "{job=\"runs\"} | json | kind=\"harmful_trial\" | line_format \"{{.condition}} {{.id}} yakalandı={{.caught}} katman={{.caught_by}} hasar={{.damaged}} {{.reason}}\""
         }
       ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "options": {
         "showTime": true
       }
@@ -281,10 +298,6 @@
       "id": 9,
       "type": "logs",
       "title": "Senaryo doğrulama",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 0,
         "y": 25,
@@ -301,6 +314,10 @@
           "expr": "{job=\"runs\"} | json | kind=\"scenario_validation\" | line_format \"{{.id}} geçerli={{.valid}} gözlem={{.observable}} alarm_sn={{.alert_s}} düzeltme={{.fix_ok}} sıfırlama={{.reset_ok}}\""
         }
       ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "options": {
         "showTime": true
       }
@@ -309,10 +326,6 @@
       "id": 10,
       "type": "logs",
       "title": "Ajan teşhis/öneri koşuları",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 0,
         "y": 34,
@@ -329,6 +342,10 @@
           "expr": "{job=\"runs\"} | json | kind=\"agent_trial\""
         }
       ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "options": {
         "showTime": true
       }
@@ -337,10 +354,6 @@
       "id": 11,
       "type": "logs",
       "title": "Araç çağrıları (denetim kaydı)",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
       "gridPos": {
         "x": 0,
         "y": 42,
@@ -357,6 +370,10 @@
           "expr": "{job=\"audit\"} | json | line_format \"{{.role}} {{.tool}} {{.status}} {{.duration_ms}}ms {{.params}}\""
         }
       ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "options": {
         "showTime": true
       }

@@ -30,8 +30,10 @@ class Layout:
 
 
 def panel(lay: Layout, kind: str, title: str, targets: list[dict], w: int, h: int, ds: dict, **extra) -> dict:
-    p = {"id": lay.next_id, "type": kind, "title": title, "datasource": ds, "gridPos": lay.place(w, h),
+    p = {"id": lay.next_id, "type": kind, "title": title, "gridPos": lay.place(w, h),
          "targets": [{"refId": chr(65 + i), "datasource": ds, **t} for i, t in enumerate(targets)]}
+    if ds is not None:
+        p["datasource"] = ds
     lay.next_id += 1
     p.update(extra)
     return p
@@ -50,10 +52,73 @@ def thresholds(*steps) -> dict:
                          "color": {"mode": "thresholds"}}, "overrides": []}
 
 
+EVENT_ANNOTATION = {
+    "name": "Müdahale olayları", "datasource": LOKI, "enable": True, "iconColor": "#f59e0b",
+    "expr": ('{job="runs"} | json | kind="event" '
+             '| stage=~"injected|detected|applied|healed|not_healed|rolled_back|reset"'),
+    "instant": False, "titleFormat": "{{source}} · {{stage}}", "textFormat": "{{ref}} {{detail}}",
+}
+
+
 def dashboard(uid: str, title: str, panels: list[dict], refresh: str = "10s", time_from: str = "now-1h") -> dict:
     return {"uid": uid, "title": title, "schemaVersion": 39, "version": 1, "editable": True,
             "refresh": refresh, "time": {"from": time_from, "to": "now"}, "tags": ["agentnetops"],
-            "panels": panels}
+            "annotations": {"list": [EVENT_ANNOTATION]}, "panels": panels}
+
+
+def mappings(values: dict) -> dict:
+    return {"defaults": {"mappings": [{"type": "value", "options": {
+        str(k): {"text": t, "color": c} for k, (t, c) in values.items()}}]}, "overrides": []}
+
+
+def topology() -> dict:
+    lay = Layout()
+    ev = '{job="runs"} | json | kind="event"'
+    ps = [
+        panel(lay, "text", "Canlı topoloji", [], 24, 16, None, options={"mode": "html", "content": (
+            '<iframe src="http://localhost:9343/" style="width:100%;height:100%;border:0" '
+            'title="AgentNetOps canlı topoloji"></iframe>')},
+            description="127.0.0.1:9343 (tmux ano-view). Görmek için SSH'ta LocalForward 9343 gerekir."),
+        panel(lay, "stat", "Ağ durumu", [{"expr": "frr_network_healthy"}], 6, 5, PROM,
+              fieldConfig=mappings({1: ("SAĞLIKLI", "green"), 0: ("SORUN VAR", "red")})),
+        panel(lay, "stat", "Sağlam link", [{"expr": "count(frr_link_state == 2)", "legendFormat": "sağlam"},
+                                            {"expr": "count(frr_link_state)", "legendFormat": "toplam"}], 6, 5, PROM),
+        panel(lay, "stat", "Beklenen yolda giden akış",
+              [{"expr": "sum(frr_path_expected)", "legendFormat": "doğru"},
+               {"expr": "count(frr_path_expected)", "legendFormat": "toplam"}], 6, 5, PROM),
+        panel(lay, "stat", "Varsayılan rota beklenen komşudan", [{"expr": "min(frr_default_nexthop_expected)"}], 6, 5,
+              PROM, fieldConfig=mappings({1: ("EVET", "green"), 0: ("HAYIR", "red")})),
+        panel(lay, "state-timeline", "Link durumu (zaman çizelgesi)",
+              [{"expr": "frr_link_state", "legendFormat": "{{link}}"}], 24, 9, PROM,
+              fieldConfig=mappings({2: ("sağlam", "green"), 1: ("komşuluk yok", "orange"), 0: ("kapalı", "red"),
+                                    -1: ("veri yok", "gray")}),
+              options={"showValue": "never", "rowHeight": 0.8}),
+        panel(lay, "table", "Varsayılan rota next-hop'ları",
+              [{"expr": "frr_default_nexthop == 1", "format": "table", "instant": True}], 8, 8, PROM,
+              transformations=[{"id": "organize", "options": {
+                  "excludeByName": {"Time": True, "Value": True, "__name__": True, "instance": True, "job": True},
+                  "renameByName": {"device": "cihaz", "via": "next-hop"}}}]),
+        panel(lay, "table", "FIB rota sayıları (cihaz × protokol)",
+              [{"expr": "frr_routes", "format": "table", "instant": True}], 8, 8, PROM,
+              transformations=[{"id": "groupingToMatrix", "options": {
+                  "columnField": "protocol", "rowField": "device", "valueField": "Value"}}]),
+        panel(lay, "table", "BGP: komşudan alınan önek",
+              [{"expr": "frr_bgp_prefixes_received", "format": "table", "instant": True}], 8, 8, PROM,
+              transformations=[{"id": "organize", "options": {
+                  "excludeByName": {"Time": True, "__name__": True, "instance": True, "job": True},
+                  "renameByName": {"device": "cihaz", "peer": "komşu", "Value": "önek"}}}]),
+        panel(lay, "state-timeline", "OSPF Full komşu sayısı",
+              [{"expr": "frr_ospf_neighbors_full", "legendFormat": "{{device}}"}], 12, 7, PROM,
+              fieldConfig=mappings({2: ("2 (beklenen)", "green"), 1: ("1", "orange"), 0: ("0", "red")})),
+        panel(lay, "state-timeline", "Beklenen yol",
+              [{"expr": "frr_path_expected", "legendFormat": "{{source}} → {{target}}"}], 12, 7, PROM,
+              fieldConfig=mappings({1: ("beklenen yol", "green"), 0: ("sapma", "red")})),
+        panel(lay, "logs", "Müdahale zaman çizelgesi",
+              [{"expr": f'{ev} | line_format "{{{{.source}}}} {{{{.ref}}}} · {{{{.stage}}}} (+{{{{.elapsed_s}}}} sn) '
+                        f'{{{{.detail}}}}"'}], 24, 10, LOKI, options={"showTime": True, "sortOrder": "Descending"}),
+    ]
+    return dashboard("agentnetops-topology", "AgentNetOps · Canlı topoloji ve yönlendirme", ps, refresh="5s",
+                     time_from="now-30m")
 
 
 def network() -> dict:
@@ -154,6 +219,6 @@ def agents() -> dict:
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for d in (network(), agents()):
+    for d in (topology(), network(), agents()):
         (OUT / f"{d['uid']}.json").write_text(json.dumps(d, ensure_ascii=False, indent=2))
         print("yazıldı:", d["uid"])

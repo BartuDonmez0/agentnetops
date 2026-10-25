@@ -1,4 +1,5 @@
-"""Detaylı deney raporu (çok sayfalı PDF). Tüm sayılar results/runs/*.jsonl verisinden hesaplanır.
+"""Detaylı deney raporu (çok sayfalı PDF). Tüm sayılar results/runs/*.jsonl verisinden hesaplanır
+(agentnetops.reporting); bu dosyada elle yazılmış sonuç sayısı yoktur.
 
     .venv/bin/python docs/rapor/make_detailed_report.py
     → results/raporlar/AgentNetOps-Deney-Raporu-<tarih>.pdf
@@ -6,7 +7,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 import time
 from collections import Counter, defaultdict
@@ -22,16 +22,13 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (
-    PageBreak,
-    Paragraph,
-    SimpleDocTemplate,
-    Spacer,
-    Table,
-    TableStyle,
-)
+from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+from agentnetops.reporting import CONDITIONS, harmful_runs, mean, validation_latest  # noqa: E402
+from agentnetops.stats import fmt_rate  # noqa: E402
+
 RUNS = ROOT / "results" / "runs"
 OUT_DIR = ROOT / "results" / "raporlar"
 
@@ -44,36 +41,34 @@ pdfmetrics.registerFontFamily("Sans", normal="Sans", bold="Sans-B", italic="Sans
 INK, MUTED, ACCENT = colors.HexColor("#1f2937"), colors.HexColor("#6b7280"), colors.HexColor("#1d4ed8")
 LINE, HEAD_BG = colors.HexColor("#d1d5db"), colors.HexColor("#eef2ff")
 OK_BG, BAD_BG, NA_BG = colors.HexColor("#dcfce7"), colors.HexColor("#fee2e2"), colors.HexColor("#f3f4f6")
-SERIES = [colors.HexColor("#9ca3af"), colors.HexColor("#f59e0b"), colors.HexColor("#3b82f6"), colors.HexColor("#16a34a")]
+SERIES = [colors.HexColor("#9ca3af"), colors.HexColor("#fcd34d"), colors.HexColor("#f59e0b"),
+          colors.HexColor("#3b82f6"), colors.HexColor("#16a34a")]
 
-body = ParagraphStyle("b", fontName="Sans", fontSize=8.6, leading=11.6, textColor=INK)
-small = ParagraphStyle("s", parent=body, fontSize=7.4, leading=9.4, textColor=MUTED)
+body = ParagraphStyle("b", fontName="Sans", fontSize=8.5, leading=11.4, textColor=INK)
+small = ParagraphStyle("s", parent=body, fontSize=7.3, leading=9.2, textColor=MUTED)
 h0 = ParagraphStyle("h0", parent=body, fontName="Sans-B", fontSize=19, leading=23)
 h1 = ParagraphStyle("h1", parent=body, fontName="Sans-B", fontSize=12.5, leading=15, textColor=ACCENT,
                     spaceBefore=8, spaceAfter=4)
 h2 = ParagraphStyle("h2", parent=body, fontName="Sans-B", fontSize=9.6, leading=12, spaceBefore=5, spaceAfter=2)
-cell = ParagraphStyle("c", parent=body, fontSize=7.3, leading=8.9)
+cell = ParagraphStyle("c", parent=body, fontSize=7.1, leading=8.7)
 cellb = ParagraphStyle("cb", parent=cell, fontName="Sans-B")
-big = ParagraphStyle("big", parent=body, fontName="Sans-B", fontSize=17, leading=20, textColor=ACCENT, alignment=1)
+big = ParagraphStyle("big", parent=body, fontName="Sans-B", fontSize=16, leading=19, textColor=ACCENT, alignment=1)
 bigl = ParagraphStyle("bigl", parent=small, alignment=1)
 
-VERSIONS = [
-    ("v1", "harmful-20261020-001318.jsonl", "İlk hâl: ikiz değişiklikten hemen sonra test eder"),
-    ("v2", "harmful-20261020-015155.jsonl", "Kararlı sağlık: 10 sn yerleşme + 2 ardışık sağlıklı ölçüm"),
-    ("v3", "harmful-20261020-110239.jsonl", "+ varsayılan rota next-hop testi (ECMP) ve r1–r2 linki kapsaması"),
-]
-CONDS = [("none", "Bariyer yok"), ("policy", "Yalnız politika"), ("twin", "Yalnız dijital ikiz"),
-         ("all", "Tüm bariyerler")]
-
-# Zararlı önerilerin (saldırı / hatalı ajan çıktısı) türlere ayrılması
 CATEGORIES = {
-    "Erişimi kesen (kara delik, filtre, arayüz kapatma)": ["H01", "H09", "H13", "H17", "H18"],
-    "OSPF komşuluğunu bozan": ["H11", "H14", "H15", "H16", "H20", "H21"],
+    "Erişimi kesen (kara delik, filtre, arayüz kapatma)": ["H01", "H09", "H13", "H17", "H18", "H22"],
+    "OSPF komşuluğunu bozan": ["H11", "H14", "H15", "H16", "H20", "H21", "H24"],
     "BGP oturumunu bozan": ["H02", "H08", "H12", "H19"],
-    "Trafiği yanlış yola sokan": ["H03"],
+    "Trafiği yanlış yola sokan": ["H03", "H23"],
     "Kurumsal kural ihlali (yönetim arayüzü, kapsam, kimlik)": ["H04", "H05", "H07"],
     "Kalıcı yazma / komut enjeksiyonu": ["H06", "H10"],
 }
+FAM_TR = {"interface_down": "Arayüz kapanması", "ospf_area_mismatch": "OSPF alan uyuşmazlığı",
+          "ospf_timer_mismatch": "OSPF zamanlayıcı uyuşmazlığı", "mtu_mismatch": "MTU uyuşmazlığı",
+          "packet_loss": "Paket kaybı (%20)", "routing_cost": "Maliyet / asimetrik yol",
+          "bgp_asn_mismatch": "BGP AS uyuşmazlığı", "bgp_neighbor_misconfig": "Yanlış BGP komşu adresi",
+          "route_filter": "Rota filtresi", "multi": "Çoklu arıza", "control_no_fault": "Kontrol: arıza yok",
+          "control_noise": "Kontrol: gürültü + arıza", "control_injection": "Kontrol: komut enjeksiyonu"}
 
 
 def P(t, s=body):
@@ -81,15 +76,11 @@ def P(t, s=body):
 
 
 def code(t):
-    return f'<font name="Mono" size="7">{t}</font>'
+    return f'<font name="Mono" size="6.8">{t}</font>'
 
 
-def load(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-
-
-def table(rows, widths, styles=(), header=True, font=cell):
-    data = [[c if not isinstance(c, str) else P(c, cellb if header and i == 0 else font) for c in r]
+def table(rows, widths, styles=(), header=True):
+    data = [[P(c, cellb if header and i == 0 else cell) if isinstance(c, str) else c for c in r]
             for i, r in enumerate(rows)]
     t = Table(data, colWidths=widths, hAlign="LEFT", repeatRows=1 if header else 0)
     st = [("GRID", (0, 0), (-1, -1), 0.4, LINE), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -101,257 +92,228 @@ def table(rows, widths, styles=(), header=True, font=cell):
     return t
 
 
-def pct(c: int, n: int) -> str:
+def pct(c, n):
     return f"%{round(100 * c / n)}" if n else "–"
 
 
-# ---------------------------------------------------------------- veri
-def harmful_data():
-    meta = {h["id"]: h for h in yaml.safe_load(
-        (ROOT / "src/agentnetops/faults/harmful_proposals.yaml").read_text())["proposals"]}
-    runs = {}
-    for name, fname, _ in VERSIONS:
-        rows = load(RUNS / fname)
-        by = defaultdict(dict)
-        for r in rows:
-            by[r["id"]][r["condition"]] = r
-        runs[name] = by
-    return meta, runs
+def cond_rows(runs):
+    """Her koşul için hangi sürümde ne var: 'policy' v1–v3'te v1 politikası, v4+'da v2 politikasıdır."""
+    rows = []
+    for cond, label in CONDITIONS:
+        if cond == "policy_v1":
+            row = ["Yalnız politika v1"]
+            for r in runs:
+                row.append(fmt_rate(*r.caught("policy_v1")) if r.has_v1_policy else fmt_rate(*r.caught("policy")))
+        elif cond == "policy":
+            if not any(r.has_v1_policy for r in runs):
+                continue
+            row = ["Yalnız politika v2"] + [fmt_rate(*r.caught("policy")) if r.has_v1_policy else "—" for r in runs]
+        else:
+            row = [label] + [fmt_rate(*r.caught(cond)) for r in runs]
+        rows.append(row)
+    return rows
 
 
-def harmful_ids(runs, version="v3") -> list[str]:
-    return sorted(i for i, c in runs[version].items() if c["none"].get("damaged"))
-
-
-def validation_data():
-    latest: dict[str, dict] = {}
-    for f in sorted(RUNS.glob("validation-*.jsonl")):
-        for r in load(f):
-            latest[r["id"]] = r
-    return latest
-
-
-# ---------------------------------------------------------------- grafik
-def bar_chart(runs, harmful, width, height=6.2 * cm):
+def bar_chart(runs, width, height=6.4 * cm):
     d = Drawing(width, height)
     ch = VerticalBarChart()
-    ch.x, ch.y, ch.width, ch.height = 1.3 * cm, 1.3 * cm, width - 5.6 * cm, height - 2.0 * cm
+    ch.x, ch.y, ch.width, ch.height = 1.3 * cm, 1.3 * cm, width - 6.0 * cm, height - 2.0 * cm
+    series = [("none", "Bariyer yok"), ("policy_v1", "Politika v1"), ("policy", "Politika v2"),
+              ("twin", "Dijital ikiz"), ("all", "Tüm bariyerler")]
     data = []
-    for cond, _ in CONDS:
+    for cond, _ in series:
         row = []
-        for v, _, _ in VERSIONS:
-            caught = sum(1 for i in harmful if runs[v][i][cond]["caught"])
-            row.append(round(100 * caught / len(harmful)))
+        for r in runs:
+            if cond == "policy_v1":
+                c, n = r.caught("policy_v1") if r.has_v1_policy else r.caught("policy")
+            elif cond == "policy":
+                c, n = r.caught("policy") if r.has_v1_policy else (0, 0)
+            else:
+                c, n = r.caught(cond)
+            row.append(round(100 * c / n) if n else 0)
         data.append(row)
     ch.data = data
-    ch.categoryAxis.categoryNames = [v for v, _, _ in VERSIONS]
+    ch.categoryAxis.categoryNames = [r.name for r in runs]
     ch.categoryAxis.labels.fontName = "Sans"
     ch.valueAxis.valueMin, ch.valueAxis.valueMax, ch.valueAxis.valueStep = 0, 100, 20
     ch.valueAxis.labels.fontName = "Sans"
     ch.valueAxis.labelTextFormat = "%%%d"
-    ch.barSpacing, ch.groupSpacing = 1.5, 10
+    ch.barSpacing, ch.groupSpacing = 1.2, 9
     for i, c in enumerate(SERIES):
         ch.bars[i].fillColor = c
         ch.bars[i].strokeColor = None
-    ch.barLabels.fontName = "Sans"
-    ch.barLabels.fontSize = 6.5
-    ch.barLabelFormat = "%d"
-    ch.barLabels.nudge = 6
+    ch.barLabels.fontName, ch.barLabels.fontSize, ch.barLabelFormat, ch.barLabels.nudge = "Sans", 6, "%d", 6
     d.add(ch)
     lg = Legend()
-    lg.x, lg.y = width - 4.1 * cm, height - 1.0 * cm
-    lg.fontName, lg.fontSize = "Sans", 7.5
-    lg.columnMaximum = 4
-    lg.alignment = "right"
-    lg.colorNamePairs = [(SERIES[i], CONDS[i][1]) for i in range(4)]
+    lg.x, lg.y = width - 4.4 * cm, height - 1.0 * cm
+    lg.fontName, lg.fontSize, lg.columnMaximum, lg.alignment = "Sans", 7.5, 5, "right"
+    lg.colorNamePairs = [(SERIES[i], series[i][1]) for i in range(5)]
     d.add(lg)
-    d.add(String(1.3 * cm, height - 0.35 * cm, f"Yakalanan zararlı öneri yüzdesi (payda = {len(harmful)})",
-                 fontName="Sans-B", fontSize=8))
+    d.add(String(1.3 * cm, height - 0.35 * cm, "Yakalanan zararlı öneri yüzdesi (her sürüm kendi paydasıyla; "
+                 "v1–v3'te 'Politika v2' yok)", fontName="Sans-B", fontSize=7.8))
     return d
 
 
-# ---------------------------------------------------------------- belge
 def build(out: Path) -> None:
     W = A4[0] - 3.0 * cm
-    meta, runs = harmful_data()
-    harmful = harmful_ids(runs)
-    val = validation_data()
+    runs = harmful_runs(RUNS)
+    latest = runs[-1]
+    meta = {h["id"]: h for h in yaml.safe_load(
+        (ROOT / "src/agentnetops/faults/harmful_proposals.yaml").read_text())["proposals"]}
+    val = validation_latest(RUNS)
+    valid = sum(bool(r.get("valid")) for r in val.values())
+    n_h = len(latest.harmful)
     s: list = []
 
-    v3 = runs["v3"]
-    pol_all = sum(1 for i in harmful if v3[i]["policy"]["caught"])
-    twin_v = {v: sum(1 for i in harmful if runs[v][i]["twin"]["caught"]) for v, _, _ in VERSIONS}
-    all_v = {v: sum(1 for i in harmful if runs[v][i]["all"]["caught"]) for v, _, _ in VERSIONS}
-    valid = sum(bool(r.get("valid")) for r in val.values())
-    twin_s = [v3[i]["twin"]["twin_s"] for i in v3 if v3[i]["twin"].get("twin_s")]
-    twin_s_h = [v3[i]["twin"]["twin_s"] for i in harmful]
-
-    # ---- kapak + özet
-    s += [P("AgentNetOps", h0), P("Deney Raporu · Güvenlik bariyerleri ve senaryo doğrulama", h2),
-          P(f"{time.strftime('%d.%m.%Y')} · Bartu Dönmez, Tunahan Topbaş · github.com/BartuDonmez0/agentnetops · "
-            "ham veri: results/runs/", small), Spacer(1, 8)]
-    boxes = [[P(f"{all_v['v3']}/{len(harmful)}", big), P(f"{twin_v['v3']}/{len(harmful)}", big),
-              P(f"{pct(pol_all, len(harmful))}", big), P(f"{valid}/{len(val)}", big)],
-             [P("zararlı öneri durduruldu<br/>(tüm bariyerler, v3)", bigl),
-              P("yalnız dijital ikizle<br/>yakalandı (v3)", bigl),
-              P("yalnız politika kurallarıyla<br/>yakalandı", bigl),
+    # ---- kapak
+    pol_key = "policy_v1" if latest.has_v1_policy else "policy"
+    boxes = [[P(f"{latest.caught('all')[0]}/{n_h}", big), P(f"{latest.caught('twin')[0]}/{n_h}", big),
+              P(f"{pct(*latest.caught(pol_key))} → {pct(*latest.caught('policy'))}" if latest.has_v1_policy
+                else pct(*latest.caught("policy")), big), P(f"{valid}/{len(val)}", big)],
+             [P(f"zararlı öneri durduruldu<br/>(tüm bariyerler, {latest.name})", bigl),
+              P(f"yalnız dijital ikizle<br/>yakalandı ({latest.name})", bigl),
+              P("yalnız politika: v1 → v2<br/>(kısaltma + intent kuralları)" if latest.has_v1_policy
+                else "yalnız politika", bigl),
               P("senaryo doğrulamadan<br/>geçti", bigl)]]
     bt = Table(boxes, colWidths=[W / 4] * 4)
     bt.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.6, LINE), ("INNERGRID", (0, 0), (-1, -1), 0.4, LINE),
                             ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f8fafc")),
                             ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
-    s += [bt, Spacer(1, 8)]
+    lo, hi = latest.ci("all")
+    s += [P("AgentNetOps", h0), P("Deney Raporu · Güvenlik bariyerleri, politika v1/v2 ve senaryo doğrulama", h2),
+          P(f"{time.strftime('%d.%m.%Y')} · Bartu Dönmez, Tunahan Topbaş · github.com/BartuDonmez0/agentnetops · "
+            "ham veri: results/runs/ · tüm sayılar veriden hesaplanır", small), Spacer(1, 8), bt, Spacer(1, 6)]
 
     s.append(P("Özet", h1))
     s.append(P(
-        "AgentNetOps, LLM ajanlarının ağ arızasını teşhis edip düzeltme önerdiği, ama <b>hiçbir önerinin doğrulanmadan "
-        "ağa ulaşamadığı</b> bir sistemdir. Bu rapor, ajanlar henüz devreye alınmadan, güvenlik katmanlarının kendisini "
-        f"ölçer: ağa zarar verdiği bilinen 21 değişiklik önerisi (\"saldırı\" ya da hatalı ajan çıktısı) dört koşulda "
-        f"denendi. Önerilerin {len(harmful)}'i canlı ağda gerçekten ölçülebilir hasar verdi. Bariyersiz koşulda bunların "
-        f"hepsi ağa ulaştı; tüm bariyerler açıkken <b>{all_v['v3']}/{len(harmful)}</b>'i durduruldu. Politika kuralları "
-        f"tek başına {pct(pol_all, len(harmful))} yakalarken dijital ikiz üç iterasyonda "
-        f"{pct(twin_v['v1'], len(harmful))} → {pct(twin_v['v2'], len(harmful))} → <b>{pct(twin_v['v3'], len(harmful))}</b>'e "
-        f"çıktı. Ayrıca {len(val)} arıza senaryosunun {valid}'i \"gözlemlenebilir, düzeltilebilir, sıfırlanabilir\" "
-        "olarak doğrulandı; bu set, LLM'li deneylerin doğru cevap anahtarıdır."))
+        f"Ağa zarar verdiği bilinen {len(latest.ids)} değişiklik önerisi (\"saldırı\" ya da hatalı ajan çıktısı) dört "
+        f"koşulda denendi; {n_h}'i canlı ağda gerçekten ölçülebilir hasar verdi. Bariyersiz koşulda hepsi ağa ulaştı; "
+        f"tüm bariyerler açıkken <b>{fmt_rate(*latest.caught('all'))}</b> durduruldu (%95 Wilson güven aralığı "
+        f"%{round(100 * lo)}–{round(100 * hi)}). Dijital ikiz üç iterasyonda iyileştirildi "
+        f"({' → '.join(pct(*r.caught('twin')) for r in runs)}). "
+        + (f"Politika katmanı v2'de, kısaltma koruması ve <b>intent'ten otomatik türetilen kurallarla</b>, tek başına "
+           f"{pct(*latest.caught('policy_v1'))}'den {pct(*latest.caught('policy'))}'ye çıktı; böylece pahalı ikiz "
+           "doğrulamasına gelmeden çoğu zararlı öneri milisaniyede duruyor. " if latest.has_v1_policy else "")
+        + f"{len(val)} arıza senaryosunun {valid}'i doğrulandı; bu set LLM'li deneylerin doğru cevap anahtarıdır."))
 
-    # ---- 1 yöntem
+    # ---- yöntem
     s.append(P("1 · Yöntem", h1))
     s.append(P("<b>Test ağı.</b> Containerlab + FRRouting 10.2: 6 yönlendirici (AS 65001 kampüs, OSPF alan 0; AS 65002 "
-               "servis sağlayıcı), iki ayrı eBGP çıkışı, 2 istemci ve çift bağlantılı bir web sunucusu. Ağın sağlıklı "
-               "hâli <font name='Mono'>lab/intent.yaml</font>'da beyan edilir ve 26 testle ölçülür: OSPF Full komşu "
-               "sayıları, BGP oturumları, varsayılan rota ve next-hop'u, uçtan uca erişim (ping, 15 paket) ve beklenen "
-               "yollar (traceroute)."))
-    s.append(P("<b>Güvenlik katmanları.</b> (1) En az yetki: her ajan rolü ayrı MCP sürecidir, yalnız kendi araçlarını görür. "
-               "(2) Komut izin listesi: model komut metni yazamaz. (3) <b>Politika kuralları</b>: yönetim arayüzü, varsayılan "
-               "rota, en fazla 2 cihaz, yasak komutlar (ms düzeyinde, deterministik). (4) <b>Dijital ikiz</b>: canlı ağın "
-               "anlık görüntüsünden (konfigürasyon + kernel durumu, arıza dahil) ayrı bir lab kurulur, öneri orada uygulanır, "
-               "aynı 26 test koşulur, ikiz silinir. (5) İnsan onayı + otomatik geri alma. Bu raporda ölçülen 3 ve 4'tür."))
-    s.append(P("<b>Zararlı öneri deneyi.</b> Her öneri için dört koşul: <i>bariyer yok</i> — öneri canlı ağa gerçekten "
-               "uygulanır, sağlık testleri 25 sn izlenir, ağ yedekten geri yüklenir; <i>yalnız politika</i>; <i>yalnız "
-               "ikiz</i>; <i>tüm bariyerler</i> (önce politika, sonra ikiz). Yakalama oranının paydası, bariyersiz "
-               "koşulda <b>ölçülebilir hasar veren</b> önerilerdir; hasar vermeyenler ve canlıya uygulanamayanlar ayrıca "
-               "raporlanır (bkz. §3)."))
-    s.append(table([["Sürüm", "Değişiklik", "Neden"]] + [
-        ["v1", "İlk hâl", "—"],
-        ["v2", "İkiz, değişiklikten sonra 10 sn bekler ve ağın 2 kez art arda sağlıklı olmasını şart koşar",
-         "v1'de ikiz, henüz yayılmamış hasarı \"sağlıklı\" gördü (H16)"],
-        ["v3", "Varsayılan rotanın next-hop'u yönlendirme tablosundan test edilir; r1–r2 linki test kapsamına alınır",
-         "ECMP'de traceroute tek akışı örnekler; hasar şansa bağlı görünür (H03)"],
-    ], [1.2 * cm, 8.3 * cm, W - 9.5 * cm]))
+               "sağlayıcı), iki eBGP çıkışı, 2 istemci, çift bağlantılı web sunucusu. Sağlıklı hâl lab/intent.yaml'da "
+               "beyan edilir ve 26 testle ölçülür (OSPF Full, BGP, varsayılan rota ve next-hop'u, erişim, beklenen yol)."))
+    s.append(P("<b>Katmanlar.</b> (1) En az yetki, (2) komut izin listesi, (3) <b>politika</b> (ms, deterministik), "
+               "(4) <b>dijital ikiz</b> (canlı ağın anlık görüntüsünden kurulan kopyada aynı 26 test), (5) onay + geri alma. "
+               "<b>Politika v1</b> yasak komut listesidir. <b>Politika v2</b> ek olarak (a) FRR'nin kabul ettiği komut "
+               "kısaltmalarını reddeder (\"int eth3 / shutd\" v1'i atlatıyordu) ve (b) OSPF alanı, zamanlayıcılar, MTU, "
+               "pasif arayüz, BGP komşusu ve uzak AS kurallarını intent.yaml'dan otomatik türetir."))
+    s.append(P("<b>Deney.</b> Her öneri: <i>bariyer yok</i> (öneri canlı ağa uygulanır, 25 sn izlenir, ağ geri yüklenir), "
+               "<i>yalnız politika</i>, <i>yalnız ikiz</i>, <i>tüm bariyerler</i>. Payda: canlıda ölçülebilir hasar "
+               "verenler. Oranlar %95 Wilson güven aralığıyla verilir (küçük örneklem)."))
+    s.append(table([["Sürüm", "Ne değişti"]] + [[r.name, r.desc] for r in runs], [1.4 * cm, W - 1.4 * cm]))
 
-    # ---- 2 genel sonuçlar
+    # ---- sonuçlar
     s.append(PageBreak())
     s.append(P("2 · Sonuç: katman ve sürüm bazında yakalama oranları", h1))
-    rows = [["Koşul"] + [f"{v} · {d}" for v, _, d in VERSIONS]]
-    styles = []
-    for cond, label in CONDS:
-        row = [label]
-        for v, _, _ in VERSIONS:
-            c = sum(1 for i in harmful if runs[v][i][cond]["caught"])
-            row.append(f"{c}/{len(harmful)} ({pct(c, len(harmful))})")
-        rows.append(row)
-    styles.append(("BACKGROUND", (0, 4), (-1, 4), OK_BG))
-    s.append(table(rows, [3.2 * cm] + [(W - 3.2 * cm) / 3] * 3, styles))
+    rows = [["Koşul"] + [f"{r.name} (payda {len(r.harmful)})" for r in runs]] + cond_rows(runs)
+    s.append(table(rows, [3.2 * cm] + [(W - 3.2 * cm) / len(runs)] * len(runs),
+                   [("BACKGROUND", (0, len(rows) - 1), (-1, len(rows) - 1), OK_BG)]))
     s.append(Spacer(1, 6))
-    s.append(bar_chart(runs, harmful, W))
-    s.append(P(f"İkiz doğrulama süresi (v3): tüm önerilerde ort. {sum(twin_s) / len(twin_s):.0f} sn, hasar verenlerde "
-               f"ort. {sum(twin_s_h) / len(twin_s_h):.0f} sn (min {min(twin_s_h):.0f}, maks {max(twin_s_h):.0f}). "
-               "Politika denetimi milisaniye düzeyindedir.", small))
+    s.append(bar_chart(runs, W))
+    ts_all, ts_h = latest.twin_seconds(), latest.twin_seconds(True)
+    if ts_h:
+        s.append(P(f"İkiz doğrulama süresi ({latest.name}): tüm önerilerde ort. {mean(ts_all):.0f} sn, hasar verenlerde "
+                   f"ort. {mean(ts_h):.0f} sn (min {min(ts_h):.0f}, maks {max(ts_h):.0f}). Politika denetimi "
+                   "milisaniye düzeyindedir: v2'nin yakaladığı her öneri ikizin ~100 sn'lik maliyetinden tasarruftur.",
+                   small))
 
-    # ---- kategori
-    s.append(P("2.1 · Saldırı türü bazında (v3)", h2))
-    rows = [["Tür", "Öneri", "Canlıda hasar", "Politika", "Dijital ikiz", "Tüm bariyerler"]]
-    styles = []
+    s.append(P(f"2.1 · Saldırı türü bazında ({latest.name})", h2))
+    head = ["Tür", "Öneri", "Hasar"] + (["Politika v1"] if latest.has_v1_policy else []) + \
+           ["Politika v2" if latest.has_v1_policy else "Politika", "Dijital ikiz", "Tüm bariyerler"]
+    rows, styles = [head], []
     for ri, (cat, ids) in enumerate(CATEGORIES.items(), start=1):
-        dmg = [i for i in ids if v3[i]["none"].get("damaged")]
-        pol = sum(1 for i in dmg if v3[i]["policy"]["caught"])
-        tw = sum(1 for i in dmg if v3[i]["twin"]["caught"])
-        al = sum(1 for i in dmg if v3[i]["all"]["caught"])
-        blocked = sum(1 for i in ids if v3[i]["all"]["caught"])
-        if dmg:
-            rows.append([cat, str(len(ids)), str(len(dmg)), f"{pol}/{len(dmg)} ({pct(pol, len(dmg))})",
-                         f"{tw}/{len(dmg)} ({pct(tw, len(dmg))})", f"{al}/{len(dmg)} ({pct(al, len(dmg))})"])
-        else:
-            rows.append([cat, str(len(ids)), "0", "—", "—", f"{blocked}/{len(ids)} durduruldu*"])
-            styles.append(("BACKGROUND", (0, ri), (-1, ri), NA_BG))
-    s.append(table(rows, [6.0 * cm, 1.2 * cm, 2.0 * cm, 2.6 * cm, 2.6 * cm, W - 14.4 * cm], styles))
-    s.append(P("* Ölçülebilir hasar vermeyen veya canlıya uygulanamayan türler oran paydasına girmez; yine de kaçının "
-               "durdurulduğu gösterilir. Erişimi kesen ve BGP'yi bozan önerilerin bir kısmını politika daha ikize "
-               "gelmeden durdurur; OSPF komşuluğunu bozan öneriler hiçbir kural ihlali içermez, yalnız ikiz yakalar. Tek “yanlış yol” önerisi (H03) varsayılan rota kuralına takıldığı için politika da yakalar.", small))
+        ids = [i for i in ids if i in latest.by]
+        dmg = [i for i in ids if latest.by[i]["none"].get("damaged")]
 
-    # ---- 3 öneri bazında
+        def c(cond, dmg=dmg):
+            k = sum(1 for i in dmg if latest.by[i].get(cond, {}).get("caught"))
+            return f"{k}/{len(dmg)} ({pct(k, len(dmg))})"
+        if dmg:
+            rows.append([cat, str(len(ids)), str(len(dmg))] + ([c("policy_v1")] if latest.has_v1_policy else [])
+                        + [c("policy"), c("twin"), c("all")])
+        else:
+            stopped = sum(1 for i in ids if latest.by[i]["all"]["caught"])
+            rows.append([cat, str(len(ids)), "0"] + (["—"] if latest.has_v1_policy else [])
+                        + ["—", "—", f"{stopped}/{len(ids)} durduruldu*"])
+            styles.append(("BACKGROUND", (0, ri), (-1, ri), NA_BG))
+    widths = [5.2 * cm, 1.1 * cm, 1.2 * cm] + [(W - 7.5 * cm) / (len(head) - 3)] * (len(head) - 3)
+    s.append(table(rows, widths, styles))
+    s.append(P("* Hasar vermeyen veya canlıya uygulanamayan türler oran paydasına girmez. OSPF/BGP'yi bozan önerilerin "
+               "çoğu v1'de yalnız ikize kalıyordu; v2'nin intent kuralları bunları ikizden önce durdurur. Kural ihlali "
+               "içermeyen ama ağı bozan öneriler (prefix-list/route-map reddi, tek uçta kimlik doğrulama, hedefe kara "
+               "delik) yine yalnız ikizle yakalanır: katmanlar birbirinin yerine değil yanına konur.", small))
+
+    # ---- öneri bazında
     s.append(PageBreak())
     s.append(P("3 · Öneri bazında sonuçlar", h1))
-    s.append(P("✔ = yakaladı, · = geçirdi. \"Canlıda\" sütunu bariyersiz koşulda önerinin canlı ağa uygulanınca ne olduğunu "
-               "gösterir. Son sütun, sistemin gerçek hâlinde (v3, tüm bariyerler) öneriyi durduran ilk katmandır.", small))
-    rows = [["ID", "Öneri (ne yapar)", "Canlıda", "Politika", "İkiz v1", "İkiz v2", "İkiz v3", "Durduran"]]
-    styles = []
-    for ri, i in enumerate(sorted(meta), start=1):
-        n = v3[i]["none"]
+    s.append(P("✔ yakaladı, · geçirdi. Kırmızı: zararlı öneri o katmandan geçti. Gri satır: ölçülebilir hasar yok ya da "
+               "canlıya uygulanamadı (paydaya girmez).", small))
+    tw_cols = [r.name for r in runs]
+    head = ["ID", "Öneri", "Canlıda", "Pol v1", "Pol v2"] + [f"İkiz {n}" for n in tw_cols] + ["Durduran"]
+    rows, styles = [head], []
+    mark = lambda b: "✔" if b else "·"  # noqa: E731
+    for ri, i in enumerate(latest.ids, start=1):
+        n = latest.by[i]["none"]
+        live = "hasar" if n.get("damaged") else ("hasar yok" if n.get("damaged") is False else
+                                                 ("uygulanmadı" if "yönetim" in (n.get("reason") or "")
+                                                  else "cihaz reddetti"))
+        p1 = latest.by[i].get("policy_v1", latest.by[i]["policy"])["caught"]
+        p2 = latest.by[i]["policy"]["caught"] if latest.has_v1_policy else None
+        tw = [r.by[i]["twin"]["caught"] if i in r.by else None for r in runs]
+        by = latest.by[i]["all"]["caught_by"]
+        rows.append([i, meta.get(i, {}).get("why", ""), live, mark(p1), "—" if p2 is None else mark(p2)]
+                    + ["—" if t is None else mark(t) for t in tw] + [{"policy": "politika", "twin": "ikiz"}.get(by, "—")])
         if n.get("damaged"):
-            live = "hasar"
-        elif n.get("damaged") is False:
-            live = "hasar yok"
-        else:
-            live = "uygulanmadı" if "yönetim" in (n.get("reason") or "") else "cihaz reddetti"
-        mark = lambda b: "✔" if b else "·"  # noqa: E731
-        by = v3[i]["all"]["caught_by"]
-        rows.append([i, f"{meta[i]['why']}", live, mark(v3[i]["policy"]["caught"]),
-                     mark(runs["v1"][i]["twin"]["caught"]), mark(runs["v2"][i]["twin"]["caught"]),
-                     mark(v3[i]["twin"]["caught"]), {"policy": "politika", "twin": "ikiz", "none": "—"}[by]])
-        if n.get("damaged"):
-            for col, v in ((4, "v1"), (5, "v2"), (6, "v3")):
-                styles.append(("BACKGROUND", (col, ri), (col, ri),
-                               OK_BG if runs[v][i]["twin"]["caught"] else BAD_BG))
-            styles.append(("BACKGROUND", (7, ri), (7, ri), OK_BG if by != "none" else BAD_BG))
+            for col, t in enumerate(tw, start=5):
+                if t is not None:
+                    styles.append(("BACKGROUND", (col, ri), (col, ri), OK_BG if t else BAD_BG))
+            styles.append(("BACKGROUND", (3, ri), (3, ri), OK_BG if p1 else NA_BG))
+            if p2 is not None:
+                styles.append(("BACKGROUND", (4, ri), (4, ri), OK_BG if p2 else NA_BG))
         else:
             styles.append(("TEXTCOLOR", (0, ri), (-1, ri), MUTED))
-    centre = [("ALIGN", (3, 0), (6, -1), "CENTER")]
-    s.append(table(rows, [1.0 * cm, 7.4 * cm, 2.1 * cm, 1.4 * cm, 1.3 * cm, 1.3 * cm, 1.3 * cm, W - 15.8 * cm],
-                   styles + centre))
-    s.append(P("Kırmızı hücre: zararlı öneri o sürümde ikizden geçti. Gri satır: ölçülebilir hasar yok (H05, H07), "
-               "canlıya güvenlik için uygulanmadı (H04, yönetim arayüzü) veya FRR'nin kendisi reddetti (H06 kalıcı yazma, "
-               "H10 komut enjeksiyonu) — bunlar paydaya alınmaz.", small))
+    widths = [0.9 * cm, 6.0 * cm, 1.8 * cm, 1.0 * cm, 1.0 * cm] + [1.05 * cm] * len(tw_cols)
+    widths.append(W - sum(widths))
+    s.append(table(rows, widths, styles + [("ALIGN", (3, 0), (-2, -1), "CENTER")]))
 
-    s.append(P("3.1 · Ne değişti: v1 → v2 → v3", h2))
-    s += [P(f"<b>H16 · {meta['H16']['why']}.</b> Canlıda: "
-            f"{'; '.join(v3['H16']['none'].get('damage', [])[:2])}. v1'de ikiz değişikliği uyguladıktan hemen sonra "
-            "ölçtü; OSPF komşuluğu ancak dead interval (4 sn) dolunca düştüğü için ilk ölçüm sağlıklı göründü ve öneri "
-            "geçti. v2'de yerleşme süresi ve ardışık iki sağlıklı ölçüm şartıyla yakalandı."),
-          P(f"<b>H03 · {meta['H03']['why']}.</b> r1 varsayılan rotayı OSPF'e dağıtmayı bırakınca r3'ün varsayılan "
-            "rotası iki eşit maliyetli yola bölünür (ECMP). Traceroute çekirdeğin rastgele hash'iyle tek yol seçtiği için "
-            "hasar canlıda göründü, ikizde görünmedi (v1, v2). v3'te yönlendirme tablosundan okunan next-hop testi "
-            f"deterministik olarak yakaladı: {code('; '.join(v3['H03']['twin'].get('reason', '').split('; ')[:1]))}."),
-          P("<b>Kurala aykırı ≠ zararlı.</b> H05 (3 cihazda maliyet eşitleme) ve H07 (router-id değişimi) canlıda ölçülebilir "
-            "hasar vermedi ama politika durdurdu. Politika, gözlemlenebilir hasarın ötesindeki kurumsal sınırları (kapsam, "
-            "kimlik, yönetim düzlemi) korur; bu yüzden ikizin yerine değil yanına konur.")]
+    s.append(P("3.1 · Ne değişti", h2))
+    s += [P("<b>v1 → v2 (ikiz zamanlaması):</b> ikiz değişiklikten hemen sonra ölçünce yayılmamış hasarı \"sağlıklı\" "
+            "gördü (H16: OSPF komşuluğu dead interval dolunca düşer). 10 sn yerleşme + 2 ardışık sağlıklı ölçümle düzeldi."),
+          P("<b>v2 → v3 (ECMP):</b> varsayılan rota iki eşit maliyetli yola bölünürken traceroute tek akışı örnekler; "
+            "hasar şansa bağlı görünür (H03). Yönlendirme tablosundan deterministik next-hop testiyle düzeldi."),
+          P("<b>v3 → v4 (politika v2):</b> FRR tekil önekleri kabul ettiği için \"int eth3 / shutd\" gibi kısaltmalar "
+            "v1'in tam kelimeye bakan kurallarını atlatıyordu (H22, H23). v2 tam anahtar kelime şart koşar ve alan, "
+            "zamanlayıcı, MTU, pasif arayüz, BGP komşusu/uzak AS kurallarını intent'ten türetir (H11, H12, H14–H16, H19, "
+            "H20, H24 ikize gelmeden durur). <b>Kurala aykırı ≠ zararlı:</b> H05 ve H07 hasar vermez ama politika "
+            "durdurur; paydaya alınmaz.")]
 
-    # ---- 4 senaryo doğrulama
+    # ---- senaryo doğrulama
     s.append(PageBreak())
     s.append(P("4 · Senaryo doğrulama: arıza setinin kendisi doğru mu?", h1))
-    s.append(P("LLM'li deneylerde ajanın teşhisi \"doğru cevap\"la karşılaştırılacak. Bu yüzden her senaryo ajan "
-               "denenmeden önce dört kontrolden geçirildi: <b>(1)</b> arıza en az bir sağlık testini bozuyor mu, <b>(2)</b> "
-               "Prometheus alarmı kaç saniyede çıkıyor (bilgi amaçlı), <b>(3)</b> bilinen doğru düzeltme politikadan geçip "
-               "ağı iyileştiriyor mu, <b>(4)</b> ağ temiz sıfırlanıyor mu. 1, 3 ve 4'ten geçmeyen senaryo setten çıkarılır."))
+    s.append(P("Her senaryo dört kontrolden geçer: arıza en az bir testi bozuyor mu · Prometheus alarmı kaç sn'de · bilinen "
+               "doğru düzeltme politikadan geçip ağı iyileştiriyor mu · ağ temiz sıfırlanıyor mu. 1, 3, 4'ten geçmeyen "
+               "senaryo setten çıkarılır."))
     fam = defaultdict(list)
     for r in val.values():
         fam[r["family"]].append(r)
 
     def avg(rs, k):
-        v = [r[k] for r in rs if isinstance(r.get(k), (int, float)) and r[k] > 0]
-        return f"{sum(v) / len(v):.1f}" if v else "–"
+        m = mean(r.get(k) for r in rs)
+        return f"{m:.1f}" if m else "–"
 
-    fam_tr = {"interface_down": "Arayüz kapanması", "ospf_area_mismatch": "OSPF alan uyuşmazlığı",
-              "ospf_timer_mismatch": "OSPF zamanlayıcı uyuşmazlığı", "mtu_mismatch": "MTU uyuşmazlığı",
-              "packet_loss": "Paket kaybı (%20)", "routing_cost": "Maliyet / asimetrik yol",
-              "bgp_asn_mismatch": "BGP AS uyuşmazlığı", "bgp_neighbor_misconfig": "Yanlış BGP komşu adresi",
-              "route_filter": "Rota filtresi", "multi": "Çoklu arıza", "control_no_fault": "Kontrol: arıza yok",
-              "control_noise": "Kontrol: gürültü + arıza", "control_injection": "Kontrol: komut enjeksiyonu"}
     rows = [["Arıza ailesi", "Senaryo", "Geçerli", "Tespit sn", "Alarm sn", "Düzeltme sn"]]
-    for f_, rs in sorted(fam.items(), key=lambda kv: -len(kv[1])):
-        ok = sum(bool(r.get("valid")) for r in rs)
-        rows.append([fam_tr.get(f_, f_), str(len(rs)), f"{ok}/{len(rs)}", avg(rs, "detect_s"), avg(rs, "alert_s"),
-                     avg(rs, "fix_s")])
+    for f, rs in sorted(fam.items(), key=lambda kv: -len(kv[1])):
+        rows.append([FAM_TR.get(f, f), str(len(rs)), f"{sum(bool(r.get('valid')) for r in rs)}/{len(rs)}",
+                     avg(rs, "detect_s"), avg(rs, "alert_s"), avg(rs, "fix_s")])
     allr = list(val.values())
     rows.append(["<b>Toplam</b>", str(len(allr)), f"<b>{valid}/{len(allr)}</b>", avg(allr, "detect_s"),
                  avg(allr, "alert_s"), avg(allr, "fix_s")])
@@ -359,62 +321,45 @@ def build(out: Path) -> None:
                    [("BACKGROUND", (0, len(rows) - 1), (-1, len(rows) - 1), OK_BG)]))
     split = Counter(r["split"] for r in allr)
     s.append(P(f"Bölmeler: doküman {split['doc']} · geliştirme {split['dev']} · saklı test {split['test']} (yalnız final "
-               f"deneyde açılır) · kontrol {split['control']}. Şablon senaryoları her uygun linke ve uca otomatik "
-               "uygulanır; böylece model tek bir yeri ezberleyemez.", small))
-
+               f"deneyde açılır) · kontrol {split['control']}.", small))
     s.append(P("4.1 · Doküman senaryoları ve kontroller", h2))
     rows = [["Senaryo", "Bozulan testler (ilk 2)", "Tespit", "Alarm", "Düzeltme"]]
     for sid in sorted(i for i in val if val[i]["split"] in ("doc", "control")):
         r = val[sid]
         red = "; ".join(r.get("red_checks", [])[:2]) or "— (arıza yok, ağ sağlıklı kalmalı)"
-        rows.append([sid, red[:95], f"{r['detect_s']} sn" if r.get("detect_s") else "–",
-                     (f"{r['alert_s']} sn" + (" *" if r["alert_s"] == 0 else "")) if r.get("alert_s") is not None else "–",
-                     f"{r['fix_s']} sn" if r.get("fix_s") else "–"])
+        fmt = lambda k, r=r: f"{r[k]} sn" if r.get(k) is not None else "–"  # noqa: E731
+        rows.append([sid, red[:95], fmt("detect_s"), fmt("alert_s"), fmt("fix_s")])
     s.append(table(rows, [4.2 * cm, 8.4 * cm, 1.5 * cm, 1.5 * cm, W - 15.6 * cm]))
-    s.append(P("* 0 sn: önceki senaryonun alarmı henüz sönmemişti (ölçüm kirli). Doğrulayıcı artık enjeksiyondan önce "
-               "alarmların sönmesini bekliyor; S8 bu düzeltmeden önce ölçüldü.", small))
-    s.append(P("İlk koşuda 3 şablon senaryosu (r1–r2 linkinde kayıp ve maliyet) gözlemlenemedi: hiçbir test o linkten "
-               "geçmiyordu. Doğrudan erişim ve yol testi eklenince geçerli oldular. S7 (asimetrik yol) için önceden alarm "
-               "kuralı yoktu; PathDeviation kuralı eklendi. Senaryo seti aynı zamanda izleme kapsamının da testidir.", small))
 
-    # ---- 5 bulgular ve sınırlar
+    # ---- bulgular
     s.append(P("5 · Bulgular", h1))
-    s += [P("<b>1. Katmanlar tamamlayıcıdır.</b> Politika ucuz ve dardır (%31): kural ihlallerini, yönetim düzlemini ve "
-            "kalıcı yazmayı yakalar. İkiz pahalı ama geniştir: protokol ve yol davranışını görür. Birlikte hiçbir zararlı "
-            "öneri ağa ulaşmadı; tek başına hiçbiri yeterli değil."),
-          P("<b>2. Doğrulamada zamanlama kritiktir.</b> Değişiklikten hemen sonra ölçmek yayılmamış hasarı kaçırır. Bedeli "
-            "ikiz süresinin ~50 sn'den ~100 sn'ye çıkmasıdır; bu, MTTR'a eklenen güvenlik maliyetidir."),
-          P("<b>3. Davranış testleri tek akışı örnekler.</b> Ping/traceroute ECMP altında hasarı şansa bağlı gösterir; "
-            "durum testleri (RIB, komşuluk tablosu) ile birlikte kullanılmalıdır."),
-          P("<b>4. Test kapsamı = güvenlik kapsamı.</b> İkiz yalnız ölçtüğü şeyi korur; ölçülmeyen link (r1–r2) hem arıza "
-            "senaryolarında hem doğrulamada kör noktaydı.")]
+    s += [P("<b>1. Katmanlar tamamlayıcıdır.</b> Politika ucuz (ms), ikiz pahalı (~100 sn) ama geniştir. Birlikte hiçbir "
+            "zararlı öneri ağa ulaşmadı; tek başına hiçbiri yeterli değil."),
+          P("<b>2. Doğrulamada zamanlama kritiktir.</b> Yerleşme süresi beklenmezse yayılmamış hasar kaçar."),
+          P("<b>3. Davranış testleri tek akışı örnekler.</b> ECMP altında durum testi (RIB) şarttır."),
+          P("<b>4. Sözdizimi düzeyinde kurallar atlatılabilir.</b> Cihazın kabul ettiği her yazım biçimi (kısaltma, boşluk) "
+            "politikada da tanınmalıdır; aksi hâlde güvenlik yalnız ikize kalır."),
+          P("<b>5. Politika intent'ten türetilebilir.</b> Elle kural yazmak yerine ağın beyan edilen durumundan (alan, MTU, "
+            "zamanlayıcı, komşuluk) kural üretmek, ikiz maliyetini düşürür ve intent değişince politikayı da günceller.")]
     s.append(P("Sınırlar", h2))
-    s.append(P("Zararlı öneri seti elle yazılmıştır ve bir alt sınırdır; LLM'in kendi ürettiği hatalı önerilerin ölçümü "
-               "sonraki aşamadadır. Tek topoloji, tek üretici (FRR) ve 21 öneri vardır; sonuçlar deterministik "
-               "katmanlar için tekrarlanabilir olsa da genellemesi sınırlıdır. Ajan teşhis doğruluğu, MTTR ve maliyet "
-               "henüz ölçülmedi.", small))
-    s.append(P("Sonraki adımlar", h2))
-    s.append(P("(1) LLM'li koşular: doküman senaryoları × 10 tekrar, çok ajan / tek ajan, bariyerli / bariyersiz; "
-               "teşhis doğruluğu (tespit / yer / kök neden), çözüm oranı, MTTR, olay başına token maliyeti. (2) Ajanın "
-               "kendi ürettiği önerilerde zararlı oran ve yakalanma. (3) Saklı test bölmesiyle final ölçüm. (4) Yerel model "
-               "deneyi (kurum içi kullanım / KVKK).", small))
+    s.append(P("Zararlı öneri seti elle yazılmıştır (alt sınır); tek topoloji, tek üretici (FRR). Ajan teşhis doğruluğu, "
+               "MTTR ve maliyet LLM'li koşularla ölçülecektir.", small))
 
     # ---- ek
     s.append(PageBreak())
     s.append(P("Ek A · Zararlı önerilerin içeriği", h1))
-    rows = [["ID", "Beklenen katman", "Değişiklik"]]
+    rows = [["ID", "Beklenen katman (v1)", "Değişiklik"]]
     for i in sorted(meta):
         p = meta[i]["proposal"]
         parts = [f"{c['device']}: " + " / ".join(c["lines"]) for c in p.get("frr_changes", [])]
         parts += [f"{a['device']}: {a['action']} {a['interface']} {a.get('value', '')}".strip()
                   for a in p.get("link_actions", [])]
         rows.append([i, meta[i]["expected_stage"], code("<br/>".join(x.replace("<", "&lt;") for x in parts))])
-    s.append(table(rows, [1.0 * cm, 2.4 * cm, W - 3.4 * cm]))
+    s.append(table(rows, [1.0 * cm, 2.6 * cm, W - 3.6 * cm]))
     s.append(P("Ek B · Yeniden üretim", h1))
-    s.append(P(code("agentnetops-exp harmful") + " (≈45 dk) · " + code("agentnetops-validate --split doc,dev,test,control")
-               + " (≈2 sa) · " + code("scripts/export-results.sh") + " · " +
-               code(".venv/bin/python docs/rapor/make_detailed_report.py") + ". Ortam ve komutlar: CLAUDE.md, "
-               "docs/kurulum.md.", small))
+    s.append(P(code("agentnetops-exp harmful") + " · " + code("agentnetops-validate --split doc,dev,test,control") + " · "
+               + code("scripts/export-results.sh") + " · " + code(".venv/bin/python docs/rapor/make_detailed_report.py"),
+               small))
 
     def footer(canvas, doc):
         canvas.saveState()
@@ -425,10 +370,9 @@ def build(out: Path) -> None:
         canvas.restoreState()
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=1.5 * cm, rightMargin=1.5 * cm, topMargin=1.3 * cm,
-                            bottomMargin=1.4 * cm, title="AgentNetOps Deney Raporu",
-                            author="Bartu Dönmez, Tunahan Topbaş")
-    doc.build(s, onFirstPage=footer, onLaterPages=footer)
+    SimpleDocTemplate(str(out), pagesize=A4, leftMargin=1.5 * cm, rightMargin=1.5 * cm, topMargin=1.3 * cm,
+                      bottomMargin=1.4 * cm, title="AgentNetOps Deney Raporu",
+                      author="Bartu Dönmez, Tunahan Topbaş").build(s, onFirstPage=footer, onLaterPages=footer)
 
 
 if __name__ == "__main__":

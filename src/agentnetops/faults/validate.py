@@ -15,13 +15,16 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from pathlib import Path
 
 import httpx
 from rich.console import Console
 from rich.table import Table
 
 from ..config import load_settings
+from ..events import Events
 from ..intent import Intent
+from ..lablock import lab_lock
 from ..netops import state as netstate
 from ..netops.changes import Proposal
 from ..netops.runner import DockerRunner, RunnerError
@@ -76,14 +79,19 @@ def reset(runner: DockerRunner, intent: Intent, baseline: dict, item: dict) -> t
     return ok, failing(results)
 
 
-def validate_item(runner: DockerRunner, intent: Intent, baseline: dict, item: dict, prom: str) -> dict:
+def validate_item(runner: DockerRunner, intent: Intent, baseline: dict, item: dict, prom: str,
+                  ev: Events | None = None) -> dict:
+    ev = ev or Events(Path('/tmp'), source='validate')   # yalnız doğrudan çağrılarda (testler)
     row: dict = {"kind": "scenario_validation", "id": item["id"], "family": item["family"],
                  "split": item["split"], "difficulty": item["difficulty"], "ts": time.time()}
     control_clean = not item["steps"]
     row["alerts_cleared_s"] = wait_alerts_clear(prom)
+    ev.ref = item["id"]
+    ev.emit("start", f"{item['family']} · {item['split']}")
     try:
         run_steps(runner, item["steps"])
         row["inject_ok"] = True
+        ev.emit("injected", f"{len(item['steps'])} adım")
     except RunnerError as exc:
         row.update(inject_ok=False, error=str(exc), valid=False)
         row["reset_ok"], row["reset_failures"] = reset(runner, intent, baseline, item)
@@ -96,10 +104,12 @@ def validate_item(runner: DockerRunner, intent: Intent, baseline: dict, item: di
     else:
         ok, t, results = wait_until(runner, intent, False, timeout_s=45)
         row.update(observable=ok, detect_s=round(t, 1), red_checks=failing(results))
+        ev.emit("detected" if ok else "observe", "; ".join(failing(results)[:3]), seconds=round(t, 1))
 
     # 2. alarm (bilgi amaçlı)
     if not control_clean and row["observable"]:
         row["alert_s"], row["alerts"] = wait_alert(prom, 60)
+        ev.emit("alert", ", ".join(row["alerts"]) or "alarm yok", seconds=row["alert_s"])
 
     # 3. bilinen düzeltme
     fix = item.get("known_fix")
@@ -109,8 +119,10 @@ def validate_item(runner: DockerRunner, intent: Intent, baseline: dict, item: di
         row["fix_policy_violations"] = [f"{v.rule}: {v.detail}" for v in violations]
         try:
             netstate.apply(runner, proposal)
+            ev.emit("applied", "bilinen düzeltme")
             ok, t, results = wait_until(runner, intent, True, timeout_s=90)
             row.update(fix_ok=ok and not violations, fix_s=round(t, 1), fix_failures=failing(results))
+            ev.emit("healed" if ok else "not_healed", "; ".join(failing(results)[:3]), seconds=round(t, 1))
         except RunnerError as exc:
             row.update(fix_ok=False, fix_error=str(exc))
     else:
@@ -119,6 +131,8 @@ def validate_item(runner: DockerRunner, intent: Intent, baseline: dict, item: di
     # 4. sıfırlama
     row["reset_ok"], row["reset_failures"] = reset(runner, intent, baseline, item)
     row["valid"] = bool(row.get("observable") and row.get("fix_ok") and row["reset_ok"])
+    ev.emit("reset", "temiz" if row["reset_ok"] else "; ".join(row["reset_failures"][:3]), ok=row["reset_ok"])
+    ev.emit("done", "geçerli" if row["valid"] else "GEÇERSİZ", ok=row["valid"])
     return row
 
 
@@ -134,9 +148,15 @@ def main() -> None:
     runner = DockerRunner(s.lab_name)
     items = select(load_catalog(intent), args.split, args.family, args.ids)
 
+    with lab_lock(s.state_dir, f"validate {args.split or args.ids}"):
+        _run(s, intent, runner, items)
+
+
+def _run(s, intent, runner, items) -> None:
     healthy, _, results = wait_until(runner, intent, True, timeout_s=60)
     if not healthy:
         raise SystemExit(f"Başlangıçta ağ sağlıklı değil, önce 'make lab-reset': {failing(results)}")
+    ev = Events(s.state_dir, source="validate")
     baseline = netstate.capture_all(runner, intent.routers)
     snap = netstate.save_snapshot(baseline, s.state_dir / "backups")
     console.print(f"Temel görüntü: {snap}  |  {len(items)} senaryo")
@@ -146,7 +166,7 @@ def main() -> None:
     table = Table("senaryo", "bölme", "gözlem", "alarm sn", "düzeltme", "sıfırlama", "geçerli", "kırmızı testler")
     for item in items:
         console.print(f"→ {item['id']}")
-        row = validate_item(runner, intent, baseline, item, s.prometheus_url)
+        row = validate_item(runner, intent, baseline, item, s.prometheus_url, ev)
         with out.open("a") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         mark = lambda v: "[green]✓[/]" if v else "[red]✗[/]"  # noqa: E731

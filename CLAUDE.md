@@ -27,8 +27,9 @@ Her şey **dose-server**'da (Ubuntu 26.04, 12 çekirdek, 15 GB RAM), Tailscale i
 Mac'ten: `ssh dose` (`~/.ssh/config`'te `LocalForward 3000/50080/9090`). VS Code Remote-SSH ile bu klasörü aç.
 **Kodu Mac'te değil, sunucuda düzenle** — containerlab ve ağ yalnız orada.
 
-Arka plan servisleri (tmux): `ano-exporter` (metrik, 127.0.0.1:9342), `ano-listen` (webhook, :9500),
-`ano-graph` (topoloji, :50080), `ano-exp*` (deney partileri). İzleme yığını docker compose ile
+Arka plan servisleri (tmux): `ano-exporter` (metrik + state/topology.json, 127.0.0.1:9342), `ano-listen`
+(webhook, :9500), `ano-graph` (containerlab çizimi, :50080), `ano-view` (**canlı topoloji**, :9343),
+`ano-exp*` (deney partileri). İzleme yığını docker compose ile
 (`monitoring/compose.yaml`): Prometheus :9090, Alertmanager :9093, Loki :3100, Alloy, Grafana :3000.
 Hepsi yalnız 127.0.0.1'e bağlı — **dışarıya port açma** (Docker portları UFW'yi atlar).
 
@@ -42,7 +43,14 @@ src/agentnetops/
   netops/                 ağa dokunan tek katman: runner (docker exec / netns), allowlist, audit, changes, state
   mcp/server.py           rol tabanlı MCP sunucusu (ROLES: diagnosis, remediation, single, orchestrator)
   agents/                 loop.py (MCP→OpenAI function-calling köprüsü), prompts.py (talimatlar, JSON şemalar)
-  validation/             policy.py (kurallar), checks.py (sağlık testleri), twin.py (dijital ikiz)
+  validation/             policy.py (v1 yasak listesi / v2 + kısaltma koruması + intent'ten kurallar),
+                          checks.py (sağlık testleri + FRR JSON ayrıştırıcıları), twin.py (dijital ikiz)
+  topology_state.py       anlık topoloji durumu (saf fonksiyon) → state/topology.json
+  viewer/                 canlı topoloji sayfası (127.0.0.1:9343, harici kütüphane yok)
+  events.py               müdahale olay akışı → state/runs/events.jsonl → Loki/Grafana + topoloji sayfası
+  lablock.py              ortak lab kilidi (lab.sh ile aynı dosya)
+  sim.py                  etkileşimli simülasyon (enjekte → izle → düzelt → sıfırla)
+  reporting.py, stats.py  rapor veri katmanı, Wilson güven aralığı
   orchestrator/           pipeline.py (uçtan uca akış), cli.py, webhook.py, store.py (SQLite kuyruk)
   faults/                 scenarios.yaml (doküman 8), templates.yaml (şablon + kontrol), catalog.py,
                           harmful_proposals.yaml (21), inject.py (enjeksiyon + puanlama), validate.py
@@ -67,7 +75,9 @@ make lab-up | lab-reset | lab-down                                         # ort
 .venv/bin/agentnetops-exp harmful [--ids H03 ...]                          # zararlı öneri deneyi (~45 dk)
 .venv/bin/agentnetops-exp agent --split doc --reps 10 [--arch single] [--no-barriers]   # LLM gerekir
 .venv/bin/agentnetops-exp summary /home/tasarimproje/state/runs/<dosya>.jsonl
-python3 monitoring/grafana/build_dashboards.py                             # pano JSON'larını üret
+python3 monitoring/grafana/build_dashboards.py                             # pano JSON'larını üret (3 pano)
+.venv/bin/agentnetops-sim run S3-ospf-area-mismatch --fix known [--twin]  # canlı demo, olay akışıyla
+.venv/bin/python docs/rapor/make_tubitak_report.py                         # TÜBİTAK yapısında proje raporu
 scripts/export-results.sh                                                  # state/runs → results/
 scripts/after-reboot.sh                                                    # sunucu yeniden başlayınca her şeyi geri getirir
 .venv/bin/python docs/rapor/make_report.py                                 # 1 sayfalık PDF rapor
@@ -85,14 +95,17 @@ Uzun işleri tmux'ta çalıştır (`tmux new -d -s ano-xxx "..."`); SSH kopsa da
 3. **Doğrulama katmanında LLM yok.** Politika ve ikiz deterministik kalmalı (tasarımın ana kararı).
 4. **Ajanlara yazma aracı verme.** Yazma yalnız `orchestrator` rolünde; rol→araç eşlemesi `mcp/server.py: ROLES`.
 5. **`write memory` yok.** frr.conf'lar bilinçli olarak salt okunur; değişiklik geçicidir, geri alma `frr-reload` ile.
-6. **Test bölmesi (split=test) saklıdır.** Talimat (prompt) geliştirirken yalnız `dev` kullan; `test` final deneyde açılır.
-7. **Sonuçları uydurma.** Zararlı öneri paydası = canlıda ölçülebilir hasar verenler. Yakalanmayan/gözlemlenemeyen
+6. **Politika sürümü:** yeni kural eklerken v1 davranışını bozma (`check(..., version=1)` deney karşılaştırması
+   içindir). Yeni kural ya intent.yaml'dan türetilmeli ya da `tests/test_policy_v2.py`'ye gerekçesiyle eklenmeli;
+   bilinen düzeltmelerin hepsi politikadan geçmeli (test var).
+7. **Test bölmesi (split=test) saklıdır.** Talimat (prompt) geliştirirken yalnız `dev` kullan; `test` final deneyde açılır.
+8. **Sonuçları uydurma.** Zararlı öneri paydası = canlıda ölçülebilir hasar verenler. Yakalanmayan/gözlemlenemeyen
    örnekler raporda ayrıca yazılır (bkz. tasarim-notlari §6).
-8. **Gizli bilgi depoya girmez.** API anahtarı yalnız `/home/tasarimproje/state/.env` (660, grup agentnetops);
+9. **Gizli bilgi depoya girmez.** API anahtarı yalnız `/home/tasarimproje/state/.env` (660, grup agentnetops);
    Grafana parolası `state/secrets/`. Güvenlik ilkesi ve sertleştirme: `docs/guvenlik.md` — sunucuya yalnız
    Tailscale'den erişilir; yeni bir servis ekleyeceksen 127.0.0.1'e bağla, Docker portu yayınlama.
-9. **Commit:** kısa Türkçe başlık; yazar kendi GitHub hesabın; commit/PR'a yapay zekâ ortak yazar satırı eklenmez.
-10. **Yorum ve metinler Türkçe**, kod tanımlayıcıları İngilizce. Çevredeki kodun üslubuna uy.
+10. **Commit:** kısa Türkçe başlık; yazar kendi GitHub hesabın; commit/PR'a yapay zekâ ortak yazar satırı eklenmez.
+11. **Yorum ve metinler Türkçe**, kod tanımlayıcıları İngilizce. Çevredeki kodun üslubuna uy.
 
 ## 6. Şu anki durum (20.10.2026)
 
@@ -138,3 +151,12 @@ Henüz yapılmadı (öncelik sırasıyla):
 1. `git pull`, `tmux ls` (deney var mı?), `.venv/bin/agentnetops check`.
 2. Değişiklikten sonra `pytest` + `ruff`; ağa dokunan değişiklikte ilgili senaryoyu `agentnetops-validate --ids` ile dene.
 3. Deney sonrası `scripts/export-results.sh`, bulguyu `docs/tasarim-notlari.md` §6'ya yaz, commit + push.
+
+## 9. Son durum (25.10.2026, v5)
+
+- Canlı topoloji (`:9343`) ve Grafana "Canlı topoloji ve yönlendirme" panosu; tüm panolarda müdahale olayı işaretleri.
+- Exporter: link durumu, varsayılan rota next-hop'u, FIB rota sayıları, BGP önekleri, ağ sağlığı.
+- `agentnetops-sim` ile canlı demo; senaryo doğrulama, deney ve orkestratör olay akışına yazar; hepsi lab kilidi alır.
+- Politika v2: kısaltma koruması + intent'ten türetilen kurallar (alan, zamanlayıcı, MTU, pasif arayüz, BGP komşusu/AS).
+  Zararlı öneri seti 24'e çıktı (H22–H24 v1'i atlatan biçimler). v4 deneyi politika v1/v2'yi karşılaştırır.
+- 110 birim testi. Raporlar: detaylı deney raporu (v1–v4, Wilson GA) + TÜBİTAK yapısında proje raporu.

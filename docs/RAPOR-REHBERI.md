@@ -16,11 +16,13 @@ Kendi Claude'unu kullanacaksan önce [CLAUDE.md](../CLAUDE.md)'yi okut; bütün 
      LocalForward 3000 127.0.0.1:3000
      LocalForward 50080 127.0.0.1:50080
      LocalForward 9090 127.0.0.1:9090
+     LocalForward 9343 127.0.0.1:9343
    ```
 4. `ssh dose` açık kaldığı sürece tarayıcında:
    - http://localhost:3000 — Grafana → Dashboards → AgentNetOps (giriş bilgisini Bartu'dan al)
    - http://localhost:50080 — topoloji çizimi
    - http://localhost:9090/alerts — Prometheus alarmları
+   - http://localhost:9343 — **canlı topoloji** (ekran görüntüsü için en iyi sayfa)
 5. **Kod:** VS Code → Remote-SSH → `dose` → `/home/tasarimproje/agentnetops`. Ya da GitHub:
    `git clone https://github.com/BartuDonmez0/agentnetops.git`
 
@@ -45,6 +47,7 @@ Hepsi kırmızıysa ya da `tmux ls` boşsa sunucu yeniden başlamıştır: `scri
 |---|---|
 | Deney sonuçlarının tamamı, grafikler, öneri bazında tablo (5 sayfa) | `results/raporlar/AgentNetOps-Deney-Raporu-2026-10-20.pdf` |
 | 1 sayfalık durum özeti | `results/raporlar/AgentNetOps-Durum-Raporu-2026-10-20.pdf` |
+| **TÜBİTAK yapısında proje raporu** (özgün değer, yöntem, iş paketleri, yaygın etki) | `results/raporlar/AgentNetOps-Proje-Raporu-TUBITAK-*.pdf` |
 | Tasarım boşlukları (14) ve deney bulguları (§6) | `docs/tasarim-notlari.md` |
 | Literatür taraması: 20 yakın çalışma, öne çıkabileceğimiz katkı | `docs/literatur/ikiz-dogrulamali-mtd-literaturu.md` |
 | Kurulum ve günlük çalışma | `docs/kurulum.md` |
@@ -92,3 +95,12 @@ Hepsi kırmızıysa ya da `tmux ls` boşsa sunucu yeniden başlamıştır: `scri
 
 Grafana ekran görüntüsü için: Ağ sağlığı panosu (tamamı yeşil) ve Ajanlar ve deneyler panosu
 (zaman aralığı "Last 7 days" seçilirse 20 Ekim deneyleri görünür).
+
+## 7. Demo için (canlı)
+
+`ssh dose` açıkken tarayıcıda http://localhost:9343 ve Grafana "Canlı topoloji ve yönlendirme" panosunu aç, sonra:
+```sh
+cd /home/tasarimproje/agentnetops && .venv/bin/agentnetops-sim run S1-interface-down --fix known --hold 30
+```
+Link kırmızıya döner, alarmlar ve yol sapmaları görünür, düzeltmeden sonra her şey yeşile döner; zaman çizelgesi her
+adımı süresiyle gösterir. Deney partisi çalışıyorsa (`tmux ls`'te `ano-exp*`) simülasyon kilidi bekler.

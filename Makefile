@@ -1,4 +1,4 @@
-.PHONY: test lint lab-up lab-down lab-reset lab-status mon-up mon-down exporter listen
+.PHONY: test lint lab-up lab-down lab-reset lab-status mon-up mon-down exporter listen viewer dashboards
 
 test:
 	pytest -q
@@ -30,3 +30,9 @@ exporter:
 
 listen:
 	while true; do .venv/bin/agentnetops listen; sleep 5; done
+
+viewer:
+	while true; do .venv/bin/agentnetops-viewer; sleep 5; done
+
+dashboards:
+	python3 monitoring/grafana/build_dashboards.py

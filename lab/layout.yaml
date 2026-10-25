@@ -1,0 +1,14 @@
+# Canlı topoloji sayfası için yerleşim (SVG koordinatları, 900x420). Yalnız görselleştirme; ağ davranışını etkilemez.
+groups:
+  - {label: "AS 65001 · kampüs (OSPF alan 0)", x: 15, y: 15, w: 530, h: 390}
+  - {label: "AS 65002 · servis sağlayıcı", x: 575, y: 15, w: 310, h: 390}
+nodes:
+  client1: [75, 120]
+  r3: [220, 120]
+  r1: [440, 120]
+  client2: [75, 310]
+  r4: [220, 310]
+  r2: [440, 310]
+  r5: [665, 120]
+  r6: [665, 310]
+  web: [815, 215]

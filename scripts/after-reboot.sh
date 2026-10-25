@@ -23,6 +23,7 @@ start() {  # ad, komut
 start ano-exporter "make exporter"
 start ano-listen "make listen"
 start ano-graph "containerlab graph -t lab/topology.clab.yml --srv 127.0.0.1:50080"
+start ano-view "make viewer"
 
 sleep 15
 echo "==> Kontrol"

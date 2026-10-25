@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass, field
 from ..agents import prompts
 from ..agents.loop import Usage, run_agent
 from ..config import Settings
+from ..events import Events
 from ..intent import Intent
 from ..netops import state as netstate
 from ..netops.changes import Proposal
@@ -64,6 +65,9 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
     usage = Usage()
     timer = Timer()
     out = Outcome(status="no_proposal")
+    ev = Events(settings.state_dir, source="orchestrator",
+                ref=(alert.get("annotations", {}).get("summary") or alert.get("labels", {}).get("alertname", ""))[:60])
+    ev.emit("start", alert.get("labels", {}).get("alertname", "alarm"))
 
     # 2–3. Teşhis ve öneri
     if architecture == "single":
@@ -77,6 +81,8 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
         usage.add(d.usage)
         out.diagnosis = d.output
         timer.mark("diagnosis")
+        ev.emit("diagnosis", "; ".join(f"{c.get('fault_class')} {c.get('device')}:{c.get('interface')}"
+                                       for c in (d.output or {}).get("root_causes", [])) or "kök neden yok")
         proposal_dict = None
     rejection: list[str] | None = None
 
@@ -100,12 +106,15 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
             continue
         proposal = Proposal.from_dict(proposal_dict)
         out.proposal = proposal.to_dict()
+        ev.emit("proposal", f"deneme {attempt}: {proposal.summary}")
         # 4. Doğrulama (bariyerler kapalıysa atlanır — yalnız deney için)
         if barriers:
             ok, reasons, info = await asyncio.to_thread(_validate, proposal, intent, settings, runner)
         else:
             ok, reasons, info = True, [], {"stage": "skipped"}
         out.attempts.append({"attempt": attempt, "ok": ok, "reasons": reasons, **info})
+        ev.emit("twin" if info.get("stage") == "twin" else "policy", "geçti" if ok else "; ".join(reasons)[:250],
+                ok=ok, seconds=info.get("duration_s"))
         timer.mark(f"validation_{attempt}")
         if ok:
             break
@@ -125,6 +134,7 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
     approved = approve(out.diagnosis or {}, proposal, out.attempts[-1])
     timer.t0 += time.monotonic() - t_wait          # onay bekleme MTTR'dan düşülür
     timer.mark("approval")
+    ev.emit("approval", "onaylandı" if approved else "reddedildi", ok=approved)
     if not approved:
         out.status = "rejected_by_human"
         out.timings, out.usage = timer.marks, asdict(usage)
@@ -142,15 +152,18 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
         out.timings, out.usage = timer.marks, asdict(usage)
         return out
     timer.mark("applied")
+    ev.emit("applied", proposal.summary)
 
     # 7. Sonuç kontrolü, gerekirse geri alma
     healthy, _ = await asyncio.to_thread(wait_stable_healthy, runner, intent, settings.rollback_timeout_s)
     timer.mark("verified")
     if healthy:
         out.status = "applied"
+        ev.emit("healed", "ağ beklenen duruma döndü")
     else:
         for st in netstate.load_snapshot(backup).values():
             netstate.restore(runner, st)
         out.status = "rolled_back"
+        ev.emit("rolled_back", "ağ iyileşmedi, yedeğe dönüldü")
     out.timings, out.usage = timer.marks, asdict(usage)
     return out

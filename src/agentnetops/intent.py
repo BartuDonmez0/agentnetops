@@ -39,6 +39,7 @@ class Intent:
     hosts: dict[str, dict]
     links: list[Link]
     expected: dict = field(default_factory=dict)
+    defaults: dict = field(default_factory=dict)   # tüm linklerde ortak beyan: ospf_area, mtu, zamanlayıcılar
 
     @classmethod
     def load(cls, path: Path) -> Intent:
@@ -48,7 +49,7 @@ class Intent:
             for l in raw["links"]
         ]
         return cls(raw["lab"], raw["management_interface"], raw["devices"], raw["hosts"], links,
-                   raw.get("expected", {}))
+                   raw.get("expected", {}), raw.get("defaults", {}))
 
     @property
     def routers(self) -> list[str]:
@@ -57,6 +58,13 @@ class Intent:
     @property
     def nodes(self) -> list[str]:
         return sorted([*self.devices, *self.hosts])
+
+    def link_protocol(self, node: str, interface: str) -> str | None:
+        for link in self.links:
+            for ep in (link.a, link.b):
+                if ep.node == node and ep.interface == interface:
+                    return link.protocol
+        return None
 
     def interfaces(self, node: str) -> list[str]:
         out = []

@@ -24,15 +24,23 @@ class CheckResult:
     detail: str = ""
 
 
-def _ospf_full(runner: DockerRunner, device: str) -> int:
-    data = json.loads(runner.vtysh(device, "show ip ospf neighbor json") or "{}")
-    count = 0
+def parse_ospf_full_ips(data: dict) -> set[str]:
+    """`show ip ospf neighbor json` → Full durumdaki komşuların arayüz IP'leri."""
+    out = set()
     for entries in data.get("neighbors", {}).values():
         for n in entries:
             state = n.get("nbrState") or n.get("state", "")
             if state.startswith("Full"):
-                count += 1
-    return count
+                out.add(n.get("ifaceAddress") or n.get("address", ""))
+    return out
+
+
+def _ospf_full_ips(runner: DockerRunner, device: str) -> set[str]:
+    return parse_ospf_full_ips(json.loads(runner.vtysh(device, "show ip ospf neighbor json") or "{}"))
+
+
+def _ospf_full(runner: DockerRunner, device: str) -> int:
+    return len(_ospf_full_ips(runner, device))
 
 
 def _bgp_established(runner: DockerRunner, device: str) -> set[str]:
@@ -48,7 +56,11 @@ def _has_default(runner: DockerRunner, device: str) -> bool:
 
 def _default_nexthops(runner: DockerRunner, intent: Intent, device: str) -> list[str]:
     """Seçili varsayılan rotanın next-hop'ları, komşu cihaz adı olarak (sıralı)."""
-    data = json.loads(runner.vtysh(device, "show ip route 0.0.0.0/0 json") or "{}")
+    return parse_default_nexthops(json.loads(runner.vtysh(device, "show ip route 0.0.0.0/0 json") or "{}"),
+                                  intent)
+
+
+def parse_default_nexthops(data: dict, intent: Intent) -> list[str]:
     owners = intent.ip_owners()
     out = set()
     for route in data.get("0.0.0.0/0", []):
