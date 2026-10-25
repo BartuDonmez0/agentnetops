@@ -25,15 +25,23 @@ Host dose
 - **Grafana:** `ssh dose` açıkken tarayıcıda http://localhost:3000 → Dashboards → AgentNetOps.
   İlk girişte `admin` / `admin`, sonra parolayı değiştir. Grafana yalnız sunucunun 127.0.0.1'inde dinler.
 
-## 2. Sunucudaki arka plan servisleri (tmux)
+## 2. Sunucudaki arka plan servisleri (systemd)
 
-| tmux oturumu | Ne | Başlatma |
-|---|---|---|
-| `ano-exporter` | FRR metrik exporter'ı (127.0.0.1:9342) | `tmux new -d -s ano-exporter make exporter` |
-| `ano-listen` | Alertmanager webhook alıcısı (127.0.0.1:9500) | `tmux new -d -s ano-listen make listen` |
-| `ano-exp` | Uzun deney partileri | `tmux new -d -s ano-exp /home/tasarimproje/state/batch.sh` |
+Servisler `bartu` kullanıcısının systemd birimleridir (linger açık: oturum kapalıyken ve açılışta da çalışır,
+çökünce 5 sn sonra kalkar). Bir kez kurulur: `make services` (= `scripts/install-services.sh`).
 
-`tmux ls` ile listele, `tmux attach -t ano-exp` ile izle (çıkmak: Ctrl+B sonra D).
+| Birim | Ne |
+|---|---|
+| `agentnetops-lab` | açılışta bir kez: izleme yığını + test ağı temiz kurulum (`lab.sh reset`) |
+| `agentnetops-exporter` | FRR metrik exporter'ı + `state/topology.json` (127.0.0.1:9342) |
+| `agentnetops-listen` | Alertmanager webhook alıcısı (127.0.0.1:9500) |
+| `agentnetops-viewer` | operasyon konsolu (127.0.0.1:9343) |
+| `agentnetops-graph` | containerlab topoloji çizimi (127.0.0.1:50080) |
+
+Durum (herkes): `make status`. Yönetim (bartu): `systemctl --user status|restart agentnetops-<ad>`,
+log `journalctl --user -u agentnetops-<ad> -f`, kaldırma `scripts/install-services.sh remove`.
+Uzun deney partileri tmux'ta: `tmux new -d -s ano-exp /home/tasarimproje/state/batch.sh`, izleme
+`tmux attach -t ano-exp` (çıkmak: Ctrl+B sonra D).
 İzleme yığını (Prometheus, Alertmanager, Loki, Alloy, Grafana): `make mon-up`.
 
 ## 3. Ağ
@@ -76,7 +84,7 @@ LLM_MODEL=...
 
 - `permission denied` (docker/containerlab): grup üyeliği için SSH oturumunu kapatıp aç.
 - Lab kilidi: `cat /home/tasarimproje/state/lab.lock` kimin tuttuğunu gösterir.
-- Dashboard boş: `tmux ls` ile `ano-exporter`'ı, `docker compose -f monitoring/compose.yaml ps` ile yığını kontrol et.
+- Dashboard boş: `make status` ile exporter'ı, `docker compose -f monitoring/compose.yaml ps` ile yığını kontrol et.
 
 ## Kurulumda bulunan ve düzeltilen sorunlar
 

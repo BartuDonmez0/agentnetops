@@ -8,6 +8,16 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STATE="${AGENTNETOPS_STATE:-/home/tasarimproje/state}"
 cd "$ROOT"
 
+# systemd birimleri kuruluysa (scripts/install-services.sh) her şey onlarla kalkar; tmux düzeni yedek yoldur
+if [ -f "$HOME/.config/systemd/user/agentnetops-lab.service" ]; then
+  echo "==> systemd birimleri (test ağı sıfırlanır)"
+  systemctl --user restart agentnetops-lab.service
+  systemctl --user restart agentnetops-exporter agentnetops-listen agentnetops-viewer agentnetops-graph
+  sleep 15
+  .venv/bin/agentnetops check | tail -3
+  exec scripts/install-services.sh status
+fi
+
 echo "==> İzleme yığını"
 docker compose -f monitoring/compose.yaml up -d
 

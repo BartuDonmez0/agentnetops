@@ -1,4 +1,4 @@
-.PHONY: test lint lab-up lab-down lab-reset lab-status mon-up mon-down exporter listen viewer dashboards
+.PHONY: test lint lab-up lab-down lab-reset lab-status mon-up mon-down exporter listen viewer dashboards doc services status
 
 test:
 	pytest -q
@@ -36,3 +36,14 @@ viewer:
 
 dashboards:
 	python3 monitoring/grafana/build_dashboards.py
+
+# Proje dokümanı v3 + Tunahan devir rehberi (şekiller, Markdown, PDF; sayılar deney verisinden)
+doc:
+	.venv/bin/python docs/tasarim-dokumani/build.py
+
+# Arka plan servisleri systemd kullanıcı birimi olarak (kalıcı)
+services:
+	scripts/install-services.sh
+
+status:
+	scripts/durum.sh

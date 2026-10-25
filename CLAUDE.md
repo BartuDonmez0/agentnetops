@@ -27,9 +27,12 @@ Her şey **dose-server**'da (Ubuntu 26.04, 12 çekirdek, 15 GB RAM), Tailscale i
 Mac'ten: `ssh dose` (`~/.ssh/config`'te `LocalForward 3000/50080/9090`). VS Code Remote-SSH ile bu klasörü aç.
 **Kodu Mac'te değil, sunucuda düzenle** — containerlab ve ağ yalnız orada.
 
-Arka plan servisleri (tmux): `ano-exporter` (metrik + state/topology.json, 127.0.0.1:9342), `ano-listen`
-(webhook, :9500), `ano-graph` (containerlab çizimi, :50080), `ano-view` (**canlı topoloji**, :9343),
-`ano-exp*` (deney partileri). İzleme yığını docker compose ile
+Arka plan servisleri **systemd kullanıcı birimleri** (bartu, linger açık; çökünce/açılışta kendiliğinden kalkar):
+`agentnetops-exporter` (metrik + state/topology.json, 127.0.0.1:9342), `agentnetops-listen` (webhook, :9500),
+`agentnetops-graph` (containerlab çizimi, :50080), `agentnetops-viewer` (**operasyon konsolu**, :9343),
+`agentnetops-lab` (açılışta izleme yığını + `lab.sh reset`). Kurulum/yönetim `scripts/install-services.sh
+[status|remove]`, herkes için durum `scripts/durum.sh` (`make status`), log `journalctl --user -u <birim>`.
+Deney partileri hâlâ tmux'ta (`ano-exp*`). İzleme yığını docker compose ile
 (`monitoring/compose.yaml`): Prometheus :9090, Alertmanager :9093, Loki :3100, Alloy, Grafana :3000.
 Hepsi yalnız 127.0.0.1'e bağlı — **dışarıya port açma** (Docker portları UFW'yi atlar).
 
@@ -122,8 +125,7 @@ Henüz yapılmadı (öncelik sırasıyla):
    single×10. `agents/loop.py` ve `orchestrator/pipeline.py` henüz gerçek modelle hiç koşmadı — ilk koşuda
    araç çağrısı biçimi / JSON ayrıştırma hataları beklenir.
 2. Tasarım dokümanına (2 Kasım) bulguları işlemek: tasarim-notlari'ndaki **[D]** maddeleri + §6.
-3. systemd servisleri (sunucu yeniden başlayınca lab/exporter/listen kalksın; sudo gerekir). Şimdilik
-   elle: `scripts/after-reboot.sh`.
+3. ~~systemd servisleri~~ yapıldı (25.10): kullanıcı birimleri, sudo gerekmedi (`scripts/install-services.sh`).
 4. Tunahan için ayrı Grafana kullanıcısı. Sunucu sertleştirmesi: `sudo scripts/harden-server.sh` (bir kez),
    Tailscale ACL (docs/guvenlik.md §2).
 5. Yerel model (Ollama/vLLM) deneyi — kurumlar için KVKK argümanı.
@@ -142,13 +144,13 @@ Henüz yapılmadı (öncelik sırasıyla):
 - Değişiklikten hemen sonra ölçmek yayılmamış hasarı kaçırır → `wait_stable_healthy` (10 sn + 2 ardışık sağlıklı).
 - ECMP'de traceroute tek akışı örnekler → RIB'den `default_nexthops` testi.
 - Önceki senaryonun alarmı sönmeden yeni arıza enjekte edilirse alarm süresi 0 ölçülür → `wait_alerts_clear`.
-- tmux'taki `make exporter` oturumuna Ctrl+C gönderme; oturumu öldürüp yeniden aç.
+- Servisi yeniden başlatmak: `systemctl --user restart agentnetops-exporter` (tmux'ta elle açma: port çakışır).
 - Sunucu yeniden başlayınca container'lar kalkar ama containerlab veth linkleri ve exec komutları gelmez,
-  tmux oturumları silinir (26 testten yalnız ~6'sı geçer) → `scripts/after-reboot.sh`.
+  (26 testten yalnız ~6'sı geçer). `agentnetops-lab` birimi bunu açılışta yapar; elle: `scripts/after-reboot.sh`.
 
 ## 8. Yeni bir göreve başlarken
 
-1. `git pull`, `tmux ls` (deney var mı?), `.venv/bin/agentnetops check`.
+1. `git pull`, `scripts/durum.sh` (servisler, test ağı, kilit: deney var mı?), `.venv/bin/agentnetops check`.
 2. Değişiklikten sonra `pytest` + `ruff`; ağa dokunan değişiklikte ilgili senaryoyu `agentnetops-validate --ids` ile dene.
 3. Deney sonrası `scripts/export-results.sh`, bulguyu `docs/tasarim-notlari.md` §6'ya yaz, commit + push.
 
@@ -160,3 +162,12 @@ Henüz yapılmadı (öncelik sırasıyla):
 - Politika v2: kısaltma koruması + intent'ten türetilen kurallar (alan, zamanlayıcı, MTU, pasif arayüz, BGP komşusu/AS).
   Zararlı öneri seti 24'e çıktı (H22–H24 v1'i atlatan biçimler). v4 deneyi politika v1/v2'yi karşılaştırır.
 - 110 birim testi. Raporlar: detaylı deney raporu (v1–v4, Wilson GA) + TÜBİTAK yapısında proje raporu.
+
+## 10. Son durum (25.10.2026 gece, v6)
+
+- **Proje dokümanı v3** (2 Kas teslim): şablon `docs/tasarim-dokumani/tasarim-dokumani.sablon.md` → `make doc` →
+  `tasarim-dokumani.md` + `AgentNetOps-Tasarim-Dokumani-v3.pdf`. Sayılar ve sunucu ölçümleri `build.py` tokenlarıyla
+  veriden dolar; şekiller `sekiller.py` (topoloji intent+layout'tan). Markdown→PDF: `docs/rapor/md2pdf.py`.
+- **Tunahan devir rehberi:** şablon `docs/RAPOR-REHBERI.sablon.md` → `docs/RAPOR-REHBERI.md` +
+  `results/raporlar/AgentNetOps-Devir-Raporu-Tunahan.pdf` (aynı `make doc`). RAPOR-REHBERI.md'yi elle düzenleme.
+- Servisler systemd'de (§2). Konsol "ne oldu?" açıklamaları `src/agentnetops/insights.py` (test: tests/test_insights.py).

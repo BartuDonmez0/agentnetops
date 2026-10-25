@@ -1,12 +1,52 @@
-# Rapor hazırlama rehberi (Tunahan için, 25.10.2026)
+# AgentNetOps: Tunahan için devir ve rapor rehberi
 
-Bu dosya, sistemi canlı görerek ve depodaki belgelerden bir ilerleme raporu yazabilmen için hazırlandı.
-Kendi Claude'unu kullanacaksan önce [CLAUDE.md](../CLAUDE.md)'yi okut; bütün bağlam orada.
+**25 Ekim 2026** · hazırlayan Bartu · teslim: **Proje dokümanı, 2 Kasım 2026 23:59** · depo: github.com/BartuDonmez0/agentnetops
 
-## 1. Sisteme erişim (bir kez)
+> Bu belge iki iş için yazıldı: (1) sisteme kendi başına bağlanıp her şeyi görebilmen, (2) 2 Kasım'da teslim edilecek
+> proje dokümanını bitirebilmen. **Doküman v3 hazır** (`docs/tasarim-dokumani/`): senden beklenen onu okuyup
+> düzeltmen, kendi bölümlerini (Üye B) kontrol etmen ve teslim etmen. Kendi Claude'unu kullanacaksan önce depodaki
+> `CLAUDE.md`'yi okut; bütün bağlam orada. Bu belgedeki sayıların hepsi deney verisinden otomatik doldurulmuştur.
 
-1. **Tailscale:** Bartu'nun tailnet'ine katıl (davet ya da dose-server paylaşımı). Mac'e Tailscale kur, giriş yap.
-2. **SSH anahtarı:** `ssh-copy-id -i ~/.ssh/id_ed25519.pub tunahan@100.107.179.18` (sunucudaki tunahan parolası bir kez sorulur).
+## 1. Tek paragrafta proje
+
+LLM ajanları ağ arızalarını teşhis eder ve düzeltme önerir; ama hiçbir öneri doğrulanmadan ağa ulaşamaz. Öneri beş
+katmandan geçer: en az yetki (rol başına ayrı MCP süreci), komut izin listesi, **politika v2** (kısaltma koruması +
+ağın beyan edilen niyetinden türetilen kurallar), **dijital ikiz** (canlı ağın anlık görüntüsünden kurulan kopyada
+deneme, 26 sağlık testi) ve insan onayı + otomatik geri alma. Test ağı 6 FRR yönlendiricili, iki otonom
+sistemli bir Containerlab topolojisidir. Ana bulgu: tüm bariyerler açıkken zararlı önerilerin **16/16 (%100, GA %81–100)**
+durduruldu; tek başına hiçbir katman yeterli değil.
+
+## 2. Şu an sunucuda ne çalışıyor
+
+Hepsi **systemd kullanıcı birimi** olarak kurulu: çökerse 5 sn içinde, sunucu yeniden başlarsa açılışta kendiliğinden
+kalkar (linger açık; sudo gerekmedi). Birimler `bartu` kullanıcısında olduğu için sen `systemctl` ile göremezsin;
+durumu herkes için tek komut gösterir:
+
+```sh
+ssh dose
+cd /home/tasarimproje/agentnetops && scripts/durum.sh
+```
+
+| Servis | Adres (yalnız 127.0.0.1) | Birim |
+|---|---|---|
+| Operasyon konsolu: canlı topoloji, "ne oldu?", müdahale adımları | http://localhost:9343 | `agentnetops-viewer` |
+| Grafana: 3 pano (topoloji, ağ sağlığı, ajanlar ve deneyler) | http://localhost:3000 | Docker (izleme yığını) |
+| Prometheus alarmları | http://localhost:9090/alerts | Docker |
+| Containerlab topoloji çizimi | http://localhost:50080 | `agentnetops-graph` |
+| Exporter (metrikler + `state/topology.json`) | 127.0.0.1:9342 | `agentnetops-exporter` |
+| Alertmanager webhook → olay kuyruğu | 127.0.0.1:9500 | `agentnetops-listen` |
+| Test ağı + izleme yığını (açılışta temiz kurulum) | — | `agentnetops-lab` (oneshot) |
+
+Bartu tarafında yönetim: `scripts/install-services.sh status | remove`, log: `journalctl --user -u agentnetops-viewer -f`.
+Sunucu yeniden başladıysa ve bir şey eksikse: `scripts/after-reboot.sh` (systemd birimlerini yeniden başlatır).
+
+**Sunucu:** AMD Ryzen 5 2600 Six-Core Processor (12 iş parçacığı), 15,1 GB RAM, 115 GB disk, Ubuntu 26.04.1 LTS. Ölçülen bellek: test ağı ~174 MB (6 yönlendirici), izleme
+~543 MB, Python servisleri ~215 MB, toplam kullanılan 2,9 GB.
+
+## 3. Erişim (bir kez)
+
+1. **Tailscale:** dose-server'ın paylaşıldığı tailnet'e katıl; Mac'e Tailscale kur, giriş yap.
+2. **SSH anahtarı:** `ssh-copy-id -i ~/.ssh/id_ed25519.pub tunahan@100.107.179.18` (parola bir kez sorulur).
 3. **`~/.ssh/config`:**
    ```
    Host dose
@@ -14,93 +54,101 @@ Kendi Claude'unu kullanacaksan önce [CLAUDE.md](../CLAUDE.md)'yi okut; bütün 
      User tunahan
      IdentityFile ~/.ssh/id_ed25519
      LocalForward 3000 127.0.0.1:3000
-     LocalForward 50080 127.0.0.1:50080
-     LocalForward 9090 127.0.0.1:9090
      LocalForward 9343 127.0.0.1:9343
+     LocalForward 9090 127.0.0.1:9090
+     LocalForward 50080 127.0.0.1:50080
    ```
-4. `ssh dose` açık kaldığı sürece tarayıcında:
-   - http://localhost:3000 — Grafana → Dashboards → AgentNetOps (giriş bilgisini Bartu'dan al)
-   - http://localhost:50080 — topoloji çizimi
-   - http://localhost:9090/alerts — Prometheus alarmları
-   - http://localhost:9343 — **canlı topoloji** (ekran görüntüsü için en iyi sayfa)
-5. **Kod:** VS Code → Remote-SSH → `dose` → `/home/tasarimproje/agentnetops`. Ya da GitHub:
-   `git clone https://github.com/BartuDonmez0/agentnetops.git`
+4. `ssh dose` açıkken tarayıcıda yukarıdaki adresler açılır. Grafana giriş bilgisini Bartu'dan al.
+5. **Kod:** VS Code → Remote-SSH → `dose` → `/home/tasarimproje/agentnetops`, ya da
+   `git clone https://github.com/BartuDonmez0/agentnetops.git` (write yetkin var).
 
-## 2. Kendi gözünle kontrol (5 dakika)
+**Güvenlik:** sunucuya yalnız Tailscale'den erişilir; servisler dışarıya açık değil. API anahtarı depoya girmez,
+`/home/tasarimproje/state/.env` içinde (yalnız `agentnetops` grubu okur).
+
+## 4. Senden beklenenler (öncelik sırasıyla)
+
+| # | İş | Nerede | Not |
+|---|---|---|---|
+| 1 | **Proje dokümanı v3'ü oku, düzelt, teslim et** | `docs/tasarim-dokumani/AgentNetOps-Tasarim-Dokumani-v3.pdf` | v2'ye göre ne değişti: ilk sayfadaki tablo |
+| 2 | Üye B bölümlerini kontrol et | §3.2 ajanlar, §3.6 veri seti, §3.10 ölçütler, §3.12 iş bölümü | kendi katkını kendi cümlelerinle yaz |
+| 3 | Gerekirse metni düzenle ve PDF'i yeniden üret | `docs/tasarim-dokumani/tasarim-dokumani.sablon.md` | sonra `make doc` |
+| 4 | Venice API anahtarını gir (LLM koşuları için) | `/home/tasarimproje/state/.env` → `LLM_API_KEY=` | `docs/guvenlik.md` §5 |
+| 5 | Manuel MTTR referansı: biri arıza enjekte eder, diğeri görmeden elle çözer | `agentnetops-fault inject <id>` | AS4 için; süreyi not et |
+
+**Dokümanı yeniden üretmek:** şablonda çift süslü parantez içindeki adlar (ör. `rate_all`) deney verisinden
+doldurulur; elle sayı yazma. Metni şablonda değiştir, sonra (`make doc` aynı işi yapar):
 
 ```sh
-ssh dose
-cd /home/tasarimproje/agentnetops
-.venv/bin/agentnetops check                     # 26 sağlık testi, hepsi ✓ olmalı
-tmux ls                                         # ano-exporter, ano-listen, ano-graph
-docker exec -it clab-agentnetops-r1 vtysh       # cihaz konsolu: show ip ospf neighbor, show bgp summary, exit
-.venv/bin/agentnetops-fault list --split doc    # 8 doküman senaryosu
+cd /home/tasarimproje/agentnetops && .venv/bin/python docs/tasarim-dokumani/build.py
 ```
 
-Hepsi kırmızıysa ya da `tmux ls` boşsa sunucu yeniden başlamıştır: `scripts/after-reboot.sh` çalıştır (~3 dk).
+Çıktılar: `docs/tasarim-dokumani/tasarim-dokumani.md` (doldurulmuş Markdown) ve aynı klasörde PDF. Şekiller
+`docs/tasarim-dokumani/sekiller/` altında yeniden çizilir (topoloji `lab/intent.yaml`'dan, sonuç grafiği deney
+verisinden).
 
-**Kural:** `tmux ls`'te `ano-exp` ile başlayan bir oturum varsa deney çalışıyordur; ağa yalnız `show` komutlarıyla bak.
+## 5. Ana sayılar (hepsi veriden)
 
-## 3. Rapor için kaynaklar
+**Senaryo doğrulama:** 73 senaryonun 73'i dört kontrolden geçti (8 doküman, 62
+şablon — 13'ü final için saklı —, 3 kontrol). Ortalama tespit 9,1 sn, alarm 12,9 sn, bilinen
+düzeltmeyle iyileşme 13,3 sn.
+
+**Zararlı öneri deneyi (AS2):** son koşu v3, 16 zararlı öneri. Tüm bariyerler 16/16 (%100, GA %81–100), yalnız politika v1
+5/16 (%31, GA %14–56), yalnız politika v2 –, yalnız dijital ikiz 16/16 (%100, GA %81–100). İkiz doğrulaması ort. 106,7 sn.
+
+| Sürüm | Değişiklik | Öneri / zararlı | Bariyer yok | Politika v1 | Politika v2 | Dijital ikiz | Tümü |
+|---|---|---|---|---|---|---|---|
+| v1 | İlk hâl: ikiz değişiklikten hemen sonra test eder | 21 / 16 | 0/16 (%0, GA %0–19) | 5/16 (%31, GA %14–56) | – | 14/16 (%88, GA %64–97) | 15/16 (%94, GA %72–99) |
+| v2 | Kararlı sağlık: 10 sn yerleşme + 2 ardışık sağlıklı ölçüm | 21 / 16 | 0/16 (%0, GA %0–19) | 5/16 (%31, GA %14–56) | – | 15/16 (%94, GA %72–99) | 16/16 (%100, GA %81–100) |
+| v3 | + varsayılan rota next-hop testi (ECMP), r1–r2 kapsaması | 21 / 16 | 0/16 (%0, GA %0–19) | 5/16 (%31, GA %14–56) | – | 16/16 (%100, GA %81–100) | 16/16 (%100, GA %81–100) |
+
+Sürümlerin hikâyesi (raporda anlat): v1→v2 ikiz yerleşme süresini beklemiyordu, yayılmamış hasar kaçtı (H16);
+v2→v3 ping ECMP altında tek akışı örnekliyordu, varsayılan rota next-hop testi eklendi (H03); v3→v4 sözdizimi
+kuralları FRR kısaltmalarıyla atlatılabiliyordu (`int eth3` / `shutd`), politika ağın niyetinden türetildi (H22–H24).
+
+## 6. Kendi gözünle doğrula ve demo yap
+
+```sh
+.venv/bin/agentnetops check                          # 26 sağlık testi
+docker exec -it clab-agentnetops-r1 vtysh            # show ip ospf neighbor · show bgp summary · exit
+.venv/bin/agentnetops-fault list --split doc         # 8 doküman senaryosu
+```
+
+**Canlı müdahale demosu** (konsol http://localhost:9343 açıkken):
+
+```sh
+.venv/bin/agentnetops-sim run S3-ospf-area-mismatch --fix known --twin --hold 30
+```
+
+Arıza enjekte edilir → link kırmızı, alarm ve yol sapması görünür → bilinen düzeltme önce dijital ikizde denenir →
+uygulanır → ağ yeşile döner. Konsolun "Müdahale" kartı her adımı süresiyle gösterir. `S1-interface-down` daha kısa
+bir demodur. Deney ya da başka bir simülasyon sürüyorsa (`scripts/durum.sh` "kullanımda" der) komut kilidi bekler.
+
+## 7. Kurallar (bozma)
+
+- Test ağı kullanımdayken ağa yalnız `show` komutlarıyla bak; değişiklik, enjeksiyon, `lab.sh reset` yapma.
+- `docker compose down -v`, volume silme, `state/` silme yok: deney geçmişi ve Grafana verisi gider.
+- API anahtarı, parola, `.env` depoya girmez. Commit mesajı kısa ve Türkçe.
+- `main` dalına doğrudan zorla (force) push yok.
+- Sayıları elle yazma: raporlar `src/agentnetops/reporting.py` üzerinden `results/runs/*.jsonl`'den üretilir.
+
+## 8. Henüz yapılmayanlar (raporda dürüstçe yaz)
+
+1. **LLM'li koşular** (AS1 teşhis doğruluğu, AS3 tek/çok ajan, AS4 MTTR, gerçek maliyet): sistem ve deney düzeneği
+   hazır, API anahtarı bekleniyor. Tahmini maliyet çalıştırma başına ~0,0185 USD, toplam ~21 USD.
+2. Zararlı öneri seti elle yazıldı (24 öneri): bir alt sınırdır; küçük örneklem için Wilson güven aralığı
+   veriliyor.
+3. Tek topoloji, tek üretici (FRR); iki kişi onay kuralı yok.
+4. Sunucu sertleştirme betiği (`scripts/harden-server.sh`) yazıldı, Bartu'nun sudo ile çalıştırması bekleniyor.
+
+## 9. Kaynaklar
 
 | Ne | Nerede |
 |---|---|
-| Deney sonuçlarının tamamı, grafikler, öneri bazında tablo (5 sayfa) | `results/raporlar/AgentNetOps-Deney-Raporu-2026-10-20.pdf` |
-| 1 sayfalık durum özeti | `results/raporlar/AgentNetOps-Durum-Raporu-2026-10-20.pdf` |
-| **TÜBİTAK yapısında proje raporu** (özgün değer, yöntem, iş paketleri, yaygın etki) | `results/raporlar/AgentNetOps-Proje-Raporu-TUBITAK-*.pdf` |
-| Tasarım boşlukları (14) ve deney bulguları (§6) | `docs/tasarim-notlari.md` |
-| Literatür taraması: 20 yakın çalışma, öne çıkabileceğimiz katkı | `docs/literatur/ikiz-dogrulamali-mtd-literaturu.md` |
-| Kurulum ve günlük çalışma | `docs/kurulum.md` |
-| Güvenlik ilkesi, erişim kuralları, tehdit modeli | `docs/guvenlik.md` |
-| IP planı ve yönlendirme politikası | `docs/ip-plani.md` |
-| Ham veri (her satır bir deneme) | `results/runs/*.jsonl`, açıklaması `results/README.md` |
+| **Proje dokümanı v3** (teslim edilecek) | `docs/tasarim-dokumani/AgentNetOps-Tasarim-Dokumani-v3.pdf` + `.md` |
+| Ayrıntılı deney raporu (v1–v4, öneri bazında tablo) | `results/raporlar/AgentNetOps-Deney-Raporu-*.pdf` |
+| TÜBİTAK yapısında proje raporu | `results/raporlar/AgentNetOps-Proje-Raporu-TUBITAK-*.pdf` |
+| Tasarım boşlukları ve deney bulguları | `docs/tasarim-notlari.md` |
+| Literatür taraması ve öne çıkabileceğimiz katkı | `docs/literatur/` |
+| Kurulum, IP planı, güvenlik | `docs/kurulum.md`, `docs/ip-plani.md`, `docs/guvenlik.md` |
+| Ham veri (her satır bir deneme) | `results/runs/*.jsonl`, açıklama `results/README.md` |
 | Proje rehberi (insan + Claude için) | `CLAUDE.md` |
-
-## 4. Rapora girecek ana sayılar (hepsi veriden; uydurma yok)
-
-- **Senaryo doğrulama:** 73 senaryonun 73'ü geçerli (doküman 8, şablon 62 — 13'ü final için saklı, kontrol 3).
-  Ortalama tespit ~9 sn, alarm ~13 sn, bilinen düzeltmeyle iyileşme ~13 sn.
-- **Zararlı öneri deneyi** (21 öneri; 16'sı canlıda gerçekten hasar veriyor):
-
-  | Koşul | v1 | v2 | v3 |
-  |---|---|---|---|
-  | Bariyer yok | 0/16 | 0/16 | 0/16 |
-  | Yalnız politika | 5/16 (%31) | 5/16 (%31) | 5/16 (%31) |
-  | Yalnız dijital ikiz | 14/16 (%88) | 15/16 (%94) | 16/16 (%100) |
-  | Tüm bariyerler | 15/16 (%94) | 16/16 (%100) | 16/16 (%100) |
-
-  v1→v2: ikize "yerleşme süresi + 2 ardışık sağlıklı ölçüm" eklendi (H16 yakalandı).
-  v2→v3: ECMP için yönlendirme tablosundan next-hop testi eklendi (H03 yakalandı).
-- **İkiz doğrulama süresi:** ort. ~93 sn (hasar verenlerde ~105 sn).
-- **Kurulumda/deneyde bulunan gerçek hata:** 10 (ayrıntı `CLAUDE.md` §7).
-
-## 5. Henüz yapılmayanlar (raporda dürüstçe belirt)
-
-1. **LLM'li koşular** yapılmadı — Venice AI anahtarı bekleniyor (`state/.env` şablonu hazır, model
-   `deepseek-v4-1-flash-uncensored`; ayrıntı `docs/guvenlik.md` §5). Teşhis doğruluğu, MTTR, maliyet ve
-   çok/tek ajan karşılaştırması bu yüzden henüz yok. Sistem ve deney düzeneği hazır.
-2. Zararlı öneri seti elle yazıldı (21 öneri) — bir alt sınırdır; küçük örneklem (16) için güven aralığı verilmeli.
-3. Tek topoloji, tek üretici (FRR).
-4. Sunucu yeniden başlayınca servisler kendiliğinden kalkmıyor (`scripts/after-reboot.sh` var; systemd için sudo gerekir).
-
-## 6. Önerilen rapor taslağı
-
-1. Amaç ve kapsam (tasarım dokümanı v2'den kısa özet)
-2. Gerçekleme: test ağı, 5 güvenlik katmanı, izleme (Grafana ekran görüntüsü ekle)
-3. Tasarımdan sapmalar ve nedenleri (`docs/tasarim-notlari.md` §2'deki B1–B14)
-4. Deney 1: senaryo doğrulama (73/73)
-5. Deney 2: zararlı öneri — v1/v2/v3 tablosu ve grafik (detaylı rapordan), H03/H16 hikâyesi
-6. Literatür ve özgün katkı (literatür raporunun "Sonuç" ve "Aday katkı ifadeleri" bölümleri)
-7. Sınırlılıklar ve sonraki adımlar (yukarıdaki §5)
-
-Grafana ekran görüntüsü için: Ağ sağlığı panosu (tamamı yeşil) ve Ajanlar ve deneyler panosu
-(zaman aralığı "Last 7 days" seçilirse 20 Ekim deneyleri görünür).
-
-## 7. Demo için (canlı)
-
-`ssh dose` açıkken tarayıcıda http://localhost:9343 ve Grafana "Canlı topoloji ve yönlendirme" panosunu aç, sonra:
-```sh
-cd /home/tasarimproje/agentnetops && .venv/bin/agentnetops-sim run S1-interface-down --fix known --hold 30
-```
-Link kırmızıya döner, alarmlar ve yol sapmaları görünür, düzeltmeden sonra her şey yeşile döner; zaman çizelgesi her
-adımı süresiyle gösterir. Deney partisi çalışıyorsa (`tmux ls`'te `ano-exp*`) simülasyon kilidi bekler.
