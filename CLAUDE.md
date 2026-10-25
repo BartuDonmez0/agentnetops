@@ -1,7 +1,8 @@
 # AgentNetOps · Claude çalışma rehberi
 
 Bu dosya, projeye yeni katılan bir geliştiricinin veya onun yapay zekâ asistanının **hiçbir önceki sohbete
-ihtiyaç duymadan** devam edebilmesi için yazıldı. Önce bunu, sonra `docs/tasarim-notlari.md` §6'yı oku.
+ihtiyaç duymadan** devam edebilmesi için yazıldı. Önce bunu, sonra `docs/tasarim-notlari.md` §6'yı oku. Rapor yazacaksan: `docs/RAPOR-REHBERI.md`;
+özgün katkı / literatür: `docs/literatur/ikiz-dogrulamali-mtd-literaturu.md`.
 
 ## 1. Proje tek paragrafta
 
@@ -68,6 +69,7 @@ make lab-up | lab-reset | lab-down                                         # ort
 .venv/bin/agentnetops-exp summary /home/tasarimproje/state/runs/<dosya>.jsonl
 python3 monitoring/grafana/build_dashboards.py                             # pano JSON'larını üret
 scripts/export-results.sh                                                  # state/runs → results/
+scripts/after-reboot.sh                                                    # sunucu yeniden başlayınca her şeyi geri getirir
 .venv/bin/python docs/rapor/make_report.py                                 # 1 sayfalık PDF rapor
 .venv/bin/python docs/rapor/make_detailed_report.py                        # detaylı deney raporu (results/raporlar/)
 docker exec -it clab-agentnetops-r1 vtysh                                  # cihaz konsolu
@@ -105,7 +107,8 @@ Henüz yapılmadı (öncelik sırasıyla):
    single×10. `agents/loop.py` ve `orchestrator/pipeline.py` henüz gerçek modelle hiç koşmadı — ilk koşuda
    araç çağrısı biçimi / JSON ayrıştırma hataları beklenir.
 2. Tasarım dokümanına (2 Kasım) bulguları işlemek: tasarim-notlari'ndaki **[D]** maddeleri + §6.
-3. systemd servisleri (sunucu yeniden başlayınca lab/exporter/listen kalksın; sudo gerekir).
+3. systemd servisleri (sunucu yeniden başlayınca lab/exporter/listen kalksın; sudo gerekir). Şimdilik
+   elle: `scripts/after-reboot.sh`.
 4. Grafana admin parolası; Tunahan için ayrı Grafana kullanıcısı.
 5. Yerel model (Ollama/vLLM) deneyi — kurumlar için KVKK argümanı.
 6. `mcp` 2.x'e geçiş (`FastMCP` → `MCPServer`); şimdilik `mcp<2` sabit.
@@ -124,6 +127,8 @@ Henüz yapılmadı (öncelik sırasıyla):
 - ECMP'de traceroute tek akışı örnekler → RIB'den `default_nexthops` testi.
 - Önceki senaryonun alarmı sönmeden yeni arıza enjekte edilirse alarm süresi 0 ölçülür → `wait_alerts_clear`.
 - tmux'taki `make exporter` oturumuna Ctrl+C gönderme; oturumu öldürüp yeniden aç.
+- Sunucu yeniden başlayınca container'lar kalkar ama containerlab veth linkleri ve exec komutları gelmez,
+  tmux oturumları silinir (26 testten yalnız ~6'sı geçer) → `scripts/after-reboot.sh`.
 
 ## 8. Yeni bir göreve başlarken
 
