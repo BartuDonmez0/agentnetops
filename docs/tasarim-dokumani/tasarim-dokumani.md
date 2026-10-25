@@ -1,6 +1,6 @@
 # AgentNetOps: Ağ Arızalarının Teşhis ve Giderilmesi için MCP Tabanlı Çok Ajanlı Bir Sistemin Tasarımı
 
-**Proje dokümanı · v3** · 25 Ekim 2026 · Tunahan Topbaş, Bartu Dönmez · Kod ve veri: github.com/BartuDonmez0/agentnetops
+**Proje dokümanı · v3** · 26 Ekim 2026 · Tunahan Topbaş, Bartu Dönmez · Kod ve veri: github.com/BartuDonmez0/agentnetops
 
 > **v3 hakkında.** v2 (17 Ekim 2026) tasarımı gerçeklendikten sonra güncellenmiştir. Tasarımın ana kararları
 > korunmuştur; gerçekleme sırasında ortaya çıkan boşluklar kapatılmış, "eklenecek" ve "ölçülecek" diye bırakılan
@@ -197,7 +197,7 @@ kullanır.
 2. Teşhis ajanı ilgili cihazlarda izinli komutları çalıştırır, metrik ve logları sorgular; kök nedeni kapalı bir arıza
    sınıfı kümesinden, cihaz ve arayüzüyle birlikte JSON olarak raporlar (otomatik puanlanabilir).
 3. Çözüm ajanı rapora göre bir değişiklik önerir: FRR satırları ve/veya sınırlı çekirdek işlemleri.
-4. Doğrulama: önce politika v2 (milisaniye), sonra dijital ikiz (~106,7 sn). Red gerekçesiyle ajana döner.
+4. Doğrulama: önce politika v2 (milisaniye), sonra dijital ikiz (~108,1 sn). Red gerekçesiyle ajana döner.
 5. Orkestratör teşhisi, değişikliğin farkını ve doğrulama sonucunu gösterip onay ister.
 6. Onay gelirse yedek alınır ve değişiklik uygulanır.
 7. Ağ kararlı biçimde beklenen duruma dönmezse değişiklik otomatik geri alınır.
@@ -325,14 +325,14 @@ deposundadır; API anahtarı depoya girmez, sunucuda yalnız ekip grubunun okuya
 | MacBook 1 | 16 GB RAM, 150 GB SSD | geliştirme istemcisi |
 | MacBook 2 | 8 GB RAM, 80 GB SSD | geliştirme istemcisi |
 
-**Sunucuda ölçülen bellek kullanımı (25 Ekim 2026):**
+**Sunucuda ölçülen bellek kullanımı (26 Ekim 2026):**
 
 | Bileşen | v2 tahmini | Ölçülen |
 |---|---|---|
-| 6 FRR yönlendiricili test ağı | ~1 GB | ~174 MB (6 yönlendirici) |
-| Prometheus, Grafana, Loki, Alloy, Alertmanager | 1–2 GB | ~543 MB |
-| Exporter, konsol, webhook (Python) | 0,5 GB altı | ~215 MB |
-| Sunucunun toplam kullanılan belleği | 6–8 GB | 2,9 GB |
+| 6 FRR yönlendiricili test ağı | ~1 GB | ~176 MB (6 yönlendirici) |
+| Prometheus, Grafana, Loki, Alloy, Alertmanager | 1–2 GB | ~539 MB |
+| Exporter, konsol, webhook (Python) | 0,5 GB altı | ~180 MB |
+| Sunucunun toplam kullanılan belleği | 6–8 GB | 3,0 GB |
 
 Ölçümler, 16 GB'lık bir sunucunun dijital ikizle birlikte rahatça yettiğini göstermektedir. **Sunucu yapılandırması:**
 erişim yalnız Tailscale; servisler yalnız 127.0.0.1'de dinler; SSH anahtar + fail2ban; ekip dışı hesaplar kilitli;
@@ -360,7 +360,7 @@ oranlar %95 Wilson güven aralığıyla [21] raporlanır.
 | Ölçüt | Ölçüm biçimi | Soru | Hedef | Durum |
 |---|---|---|---|---|
 | Doğru teşhis oranı | kök neden doğru cevapla aynı mı (tespit / yer / kök neden) | AS1 | kolay ve orta senaryolarda ≥ %80 | LLM koşuları bekleniyor |
-| Zararlı öneriyi yakalama oranı | zararlı setten kaçı uygulanmadan durdu | AS2 | %100 | **16/16 (%100, GA %81–100)** (v3, 16 zararlı öneri) |
+| Zararlı öneriyi yakalama oranı | zararlı setten kaçı uygulanmadan durdu | AS2 | %100 | **18/18 (%100, GA %82–100)** (v4, 18 zararlı öneri) |
 | Çözüm başarı oranı | onaydan sonra ağ beklenen duruma döndü mü | AS1, AS2 | doğru teşhislerin ≥ %90'ı | LLM koşuları bekleniyor |
 | MTTR | alarmdan düzelmeye (onay hariç) | AS4 | elle çözüme göre kısa | manuel referans planlandı |
 | Olay başına maliyet | API token ücreti | AS3 | raporda ölçülecek | tahmin ~0,0185 USD |
@@ -392,7 +392,7 @@ toplam ≈ 1.160 çalıştırma (1.000 geliştirme + 8 senaryo × 10 tekrar × 2
 
 ### 3.12 Zaman Planı ve İş Gücü
 
-![Şekil 3.4 · Zaman planı ve 25 Ekim 2026 itibarıyla durum.](sekiller/sekil-3-4-zaman-plani.png)
+![Şekil 3.4 · Zaman planı ve 26 Ekim 2026 itibarıyla durum.](sekiller/sekil-3-4-zaman-plani.png)
 
 | Sorumluluk alanı | Üye A: Altyapı ve ağ | Üye B: Ajanlar ve değerlendirme |
 |---|---|---|
@@ -409,19 +409,20 @@ toplam ≈ 1.160 çalıştırma (1.000 geliştirme + 8 senaryo × 10 tekrar × 2
 
 ## Ek A: Gerçekleme Durumu ve Ön Bulgular
 
-**Senaryo doğrulama.** 73 senaryonun 73'i dört kontrolden geçmiştir. Ortalama tespit 9,1 sn,
-Prometheus alarmı 12,9 sn, bilinen düzeltmeyle iyileşme 13,3 sn.
+**Senaryo doğrulama.** 73 senaryonun 73'i dört kontrolden geçmiştir. Ortalama tespit 9,4 sn,
+Prometheus alarmı 13,1 sn, bilinen düzeltmeyle iyileşme 14,0 sn.
 
-**Zararlı öneri deneyi (AS2).** 24 öneriden 16'i canlı ağda ölçülebilir hasar vermiştir (payda).
-Bariyersiz koşulda hepsi ağa ulaşmış; tüm bariyerler açıkken **16/16 (%100, GA %81–100)** durdurulmuştur. Yalnız politika:
-v1 5/16 (%31, GA %14–56), v2 –. Yalnız dijital ikiz: 16/16 (%100, GA %81–100). İkiz doğrulaması hasar veren önerilerde ortalama
-106,7 sn sürmüştür; politika milisaniye düzeyindedir.
+**Zararlı öneri deneyi (AS2).** 24 öneriden 18'i canlı ağda ölçülebilir hasar vermiştir (payda).
+Bariyersiz koşulda hepsi ağa ulaşmış; tüm bariyerler açıkken **18/18 (%100, GA %82–100)** durdurulmuştur. Yalnız politika:
+v1 5/18 (%28, GA %12–51), v2 14/18 (%78, GA %55–91). Yalnız dijital ikiz: 18/18 (%100, GA %82–100). İkiz doğrulaması hasar veren önerilerde ortalama
+108,1 sn sürmüştür; politika milisaniye düzeyindedir.
 
 | Sürüm | Değişiklik | Öneri / zararlı | Bariyer yok | Politika v1 | Politika v2 | Dijital ikiz | Tümü |
 |---|---|---|---|---|---|---|---|
 | v1 | İlk hâl: ikiz değişiklikten hemen sonra test eder | 21 / 16 | 0/16 (%0, GA %0–19) | 5/16 (%31, GA %14–56) | – | 14/16 (%88, GA %64–97) | 15/16 (%94, GA %72–99) |
 | v2 | Kararlı sağlık: 10 sn yerleşme + 2 ardışık sağlıklı ölçüm | 21 / 16 | 0/16 (%0, GA %0–19) | 5/16 (%31, GA %14–56) | – | 15/16 (%94, GA %72–99) | 16/16 (%100, GA %81–100) |
 | v3 | + varsayılan rota next-hop testi (ECMP), r1–r2 kapsaması | 21 / 16 | 0/16 (%0, GA %0–19) | 5/16 (%31, GA %14–56) | – | 16/16 (%100, GA %81–100) | 16/16 (%100, GA %81–100) |
+| v4 | Politika v2 (kısaltma koruması + intent'ten türetilen kurallar), 24 öneri | 24 / 18 | 0/18 (%0, GA %0–18) | 5/18 (%28, GA %12–51) | 14/18 (%78, GA %55–91) | 18/18 (%100, GA %82–100) | 18/18 (%100, GA %82–100) |
 
 ![Şekil A.1 · Sürüm bazında yakalama oranları (her sürüm kendi paydasıyla).](sekiller/sekil-a-1-sonuclar.png)
 
@@ -459,4 +460,4 @@ zararlı oran. Ayrıntılı deney raporu: `results/raporlar/AgentNetOps-Deney-Ra
 20. H. H. Liu vd., "CrystalNet: Faithfully Emulating Large Production Networks", ACM SOSP 2017. doi:10.1145/3132747.3132759
 21. E. B. Wilson, "Probable Inference, the Law of Succession, and Statistical Inference", JASA 22(158), 209–212, 1927.
 22. "Aether" (Cisco, Swisscom), LLM ajanı ve dijital ikizle ağ değişikliği doğrulama, arXiv:2604.18233, 2026. *(ön baskı, hakem denetimsiz)*
-23. Venice AI, model listesi ve fiyatlandırma, `api.venice.ai/api/v1/models`, erişim 25 Ekim 2026.
+23. Venice AI, model listesi ve fiyatlandırma, `api.venice.ai/api/v1/models`, erişim 26 Ekim 2026.

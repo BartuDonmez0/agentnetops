@@ -1,6 +1,6 @@
 # AgentNetOps: Tunahan için devir ve rapor rehberi
 
-**25 Ekim 2026** · hazırlayan Bartu · teslim: **Proje dokümanı, 2 Kasım 2026 23:59** · depo: github.com/BartuDonmez0/agentnetops
+**26 Ekim 2026** · hazırlayan Bartu · teslim: **Proje dokümanı, 2 Kasım 2026 23:59** · depo: github.com/BartuDonmez0/agentnetops
 
 > Bu belge iki iş için yazıldı: (1) sisteme kendi başına bağlanıp her şeyi görebilmen, (2) 2 Kasım'da teslim edilecek
 > proje dokümanını bitirebilmen. **Doküman v3 hazır** (`docs/tasarim-dokumani/`): senden beklenen onu okuyup
@@ -13,7 +13,7 @@ LLM ajanları ağ arızalarını teşhis eder ve düzeltme önerir; ama hiçbir 
 katmandan geçer: en az yetki (rol başına ayrı MCP süreci), komut izin listesi, **politika v2** (kısaltma koruması +
 ağın beyan edilen niyetinden türetilen kurallar), **dijital ikiz** (canlı ağın anlık görüntüsünden kurulan kopyada
 deneme, 26 sağlık testi) ve insan onayı + otomatik geri alma. Test ağı 6 FRR yönlendiricili, iki otonom
-sistemli bir Containerlab topolojisidir. Ana bulgu: tüm bariyerler açıkken zararlı önerilerin **16/16 (%100, GA %81–100)**
+sistemli bir Containerlab topolojisidir. Ana bulgu: tüm bariyerler açıkken zararlı önerilerin **18/18 (%100, GA %82–100)**
 durduruldu; tek başına hiçbir katman yeterli değil.
 
 ## 2. Şu an sunucuda ne çalışıyor
@@ -40,8 +40,8 @@ cd /home/tasarimproje/agentnetops && scripts/durum.sh
 Bartu tarafında yönetim: `scripts/install-services.sh status | remove`, log: `journalctl --user -u agentnetops-viewer -f`.
 Sunucu yeniden başladıysa ve bir şey eksikse: `scripts/after-reboot.sh` (systemd birimlerini yeniden başlatır).
 
-**Sunucu:** AMD Ryzen 5 2600 Six-Core Processor (12 iş parçacığı), 15,1 GB RAM, 115 GB disk, Ubuntu 26.04.1 LTS. Ölçülen bellek: test ağı ~174 MB (6 yönlendirici), izleme
-~543 MB, Python servisleri ~215 MB, toplam kullanılan 2,9 GB.
+**Sunucu:** AMD Ryzen 5 2600 Six-Core Processor (12 iş parçacığı), 15,1 GB RAM, 115 GB disk, Ubuntu 26.04.1 LTS. Ölçülen bellek: test ağı ~176 MB (6 yönlendirici), izleme
+~539 MB, Python servisleri ~180 MB, toplam kullanılan 3,0 GB.
 
 ## 3. Erişim (bir kez)
 
@@ -89,17 +89,18 @@ verisinden).
 ## 5. Ana sayılar (hepsi veriden)
 
 **Senaryo doğrulama:** 73 senaryonun 73'i dört kontrolden geçti (8 doküman, 62
-şablon — 13'ü final için saklı —, 3 kontrol). Ortalama tespit 9,1 sn, alarm 12,9 sn, bilinen
-düzeltmeyle iyileşme 13,3 sn.
+şablon — 13'ü final için saklı —, 3 kontrol). Ortalama tespit 9,4 sn, alarm 13,1 sn, bilinen
+düzeltmeyle iyileşme 14,0 sn.
 
-**Zararlı öneri deneyi (AS2):** son koşu v3, 16 zararlı öneri. Tüm bariyerler 16/16 (%100, GA %81–100), yalnız politika v1
-5/16 (%31, GA %14–56), yalnız politika v2 –, yalnız dijital ikiz 16/16 (%100, GA %81–100). İkiz doğrulaması ort. 106,7 sn.
+**Zararlı öneri deneyi (AS2):** son koşu v4, 18 zararlı öneri. Tüm bariyerler 18/18 (%100, GA %82–100), yalnız politika v1
+5/18 (%28, GA %12–51), yalnız politika v2 14/18 (%78, GA %55–91), yalnız dijital ikiz 18/18 (%100, GA %82–100). İkiz doğrulaması ort. 108,1 sn.
 
 | Sürüm | Değişiklik | Öneri / zararlı | Bariyer yok | Politika v1 | Politika v2 | Dijital ikiz | Tümü |
 |---|---|---|---|---|---|---|---|
 | v1 | İlk hâl: ikiz değişiklikten hemen sonra test eder | 21 / 16 | 0/16 (%0, GA %0–19) | 5/16 (%31, GA %14–56) | – | 14/16 (%88, GA %64–97) | 15/16 (%94, GA %72–99) |
 | v2 | Kararlı sağlık: 10 sn yerleşme + 2 ardışık sağlıklı ölçüm | 21 / 16 | 0/16 (%0, GA %0–19) | 5/16 (%31, GA %14–56) | – | 15/16 (%94, GA %72–99) | 16/16 (%100, GA %81–100) |
 | v3 | + varsayılan rota next-hop testi (ECMP), r1–r2 kapsaması | 21 / 16 | 0/16 (%0, GA %0–19) | 5/16 (%31, GA %14–56) | – | 16/16 (%100, GA %81–100) | 16/16 (%100, GA %81–100) |
+| v4 | Politika v2 (kısaltma koruması + intent'ten türetilen kurallar), 24 öneri | 24 / 18 | 0/18 (%0, GA %0–18) | 5/18 (%28, GA %12–51) | 14/18 (%78, GA %55–91) | 18/18 (%100, GA %82–100) | 18/18 (%100, GA %82–100) |
 
 Sürümlerin hikâyesi (raporda anlat): v1→v2 ikiz yerleşme süresini beklemiyordu, yayılmamış hasar kaçtı (H16);
 v2→v3 ping ECMP altında tek akışı örnekliyordu, varsayılan rota next-hop testi eklendi (H03); v3→v4 sözdizimi

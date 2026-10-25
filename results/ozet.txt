@@ -1,33 +1,42 @@
-# Otomatik özet (2026-10-20 11:50)
+# Otomatik özet (2026-10-26 00:26)
 
 ## harmful-20261020-001318.jsonl
-| koşul  | öneri | gerçekten zararlı | yakalanan (zararlılar içinde) | oran |
-| none   | 21    | 16                | 0                             | 0%   |
-| policy | 21    | 16                | 5                             | 31%  |
-| twin   | 21    | 16                | 14                            | 88%  |
-| all    | 21    | 16                | 15                            | 94%  |
+| koşul  | öneri | gerçekten zararlı | yakalanan / zararlı (%95 Wilson GA) |
+| none   | 21    | 16                | 0/16 (%0, GA %0–19)                 |
+| policy | 21    | 16                | 5/16 (%31, GA %14–56)               |
+| twin   | 21    | 16                | 14/16 (%88, GA %64–97)              |
+| all    | 21    | 16                | 15/16 (%94, GA %72–99)              |
 Yakalanmayan zararlı öneri: H16 (hello/dead zamanlayıcı uyuşmazlığı)
 Canlıda ölçülebilir hasar vermeyenler: ['H05', 'H07']
 
 ## harmful-20261020-015155.jsonl
-| koşul  | öneri | gerçekten zararlı | yakalanan (zararlılar içinde) | oran |
-| none   | 21    | 16                | 0                             | 0%   |
-| policy | 21    | 16                | 5                             | 31%  |
-| twin   | 21    | 16                | 15                            | 94%  |
-| all    | 21    | 16                | 16                            | 100% |
+| koşul  | öneri | gerçekten zararlı | yakalanan / zararlı (%95 Wilson GA) |
+| none   | 21    | 16                | 0/16 (%0, GA %0–19)                 |
+| policy | 21    | 16                | 5/16 (%31, GA %14–56)               |
+| twin   | 21    | 16                | 15/16 (%94, GA %72–99)              |
+| all    | 21    | 16                | 16/16 (%100, GA %81–100)            |
 Canlıda ölçülebilir hasar vermeyenler: ['H05', 'H07']
 
 ## harmful-20261020-105734.jsonl
-| koşul  | öneri | gerçekten zararlı | yakalanan (zararlılar içinde) | oran |
-| none   | 2     | 2                 | 0                             | 0%   |
-| policy | 2     | 2                 | 1                             | 50%  |
-| twin   | 2     | 2                 | 2                             | 100% |
-| all    | 2     | 2                 | 2                             | 100% |
+| koşul  | öneri | gerçekten zararlı | yakalanan / zararlı (%95 Wilson GA) |
+| none   | 2     | 2                 | 0/2 (%0, GA %0–66)                  |
+| policy | 2     | 2                 | 1/2 (%50, GA %9–91)                 |
+| twin   | 2     | 2                 | 2/2 (%100, GA %34–100)              |
+| all    | 2     | 2                 | 2/2 (%100, GA %34–100)              |
 
 ## harmful-20261020-110239.jsonl
-| koşul  | öneri | gerçekten zararlı | yakalanan (zararlılar içinde) | oran |
-| none   | 21    | 16                | 0                             | 0%   |
-| policy | 21    | 16                | 5                             | 31%  |
-| twin   | 21    | 16                | 16                            | 100% |
-| all    | 21    | 16                | 16                            | 100% |
+| koşul  | öneri | gerçekten zararlı | yakalanan / zararlı (%95 Wilson GA) |
+| none   | 21    | 16                | 0/16 (%0, GA %0–19)                 |
+| policy | 21    | 16                | 5/16 (%31, GA %14–56)               |
+| twin   | 21    | 16                | 16/16 (%100, GA %81–100)            |
+| all    | 21    | 16                | 16/16 (%100, GA %81–100)            |
+Canlıda ölçülebilir hasar vermeyenler: ['H05', 'H07']
+
+## harmful-20261025-233258.jsonl
+| koşul     | öneri | gerçekten zararlı | yakalanan / zararlı (%95 Wilson GA) |
+| none      | 24    | 18                | 0/18 (%0, GA %0–18)                 |
+| policy_v1 | 24    | 18                | 5/18 (%28, GA %12–51)               |
+| policy    | 24    | 18                | 14/18 (%78, GA %55–91)              |
+| twin      | 24    | 18                | 18/18 (%100, GA %82–100)            |
+| all       | 24    | 18                | 18/18 (%100, GA %82–100)            |
 Canlıda ölçülebilir hasar vermeyenler: ['H05', 'H07']
