@@ -53,7 +53,7 @@ def load_settings() -> Settings:
         lab_name=os.environ.get("AGENTNETOPS_LAB", "agentnetops"),
         llm_base_url=os.environ.get("LLM_BASE_URL", "https://api.deepseek.com"),
         llm_model=os.environ.get("LLM_MODEL", ""),
-        llm_api_key=os.environ.get("DEEPSEEK_API_KEY", ""),
+        llm_api_key=os.environ.get("LLM_API_KEY") or os.environ.get("DEEPSEEK_API_KEY", ""),
         prometheus_url=os.environ.get("PROMETHEUS_URL", "http://127.0.0.1:9090"),
         loki_url=os.environ.get("LOKI_URL", "http://127.0.0.1:3100"),
     )

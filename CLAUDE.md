@@ -88,7 +88,9 @@ Uzun işleri tmux'ta çalıştır (`tmux new -d -s ano-xxx "..."`); SSH kopsa da
 6. **Test bölmesi (split=test) saklıdır.** Talimat (prompt) geliştirirken yalnız `dev` kullan; `test` final deneyde açılır.
 7. **Sonuçları uydurma.** Zararlı öneri paydası = canlıda ölçülebilir hasar verenler. Yakalanmayan/gözlemlenemeyen
    örnekler raporda ayrıca yazılır (bkz. tasarim-notlari §6).
-8. **Gizli bilgi depoya girmez.** API anahtarı yalnız `/home/tasarimproje/state/.env`.
+8. **Gizli bilgi depoya girmez.** API anahtarı yalnız `/home/tasarimproje/state/.env` (660, grup agentnetops);
+   Grafana parolası `state/secrets/`. Güvenlik ilkesi ve sertleştirme: `docs/guvenlik.md` — sunucuya yalnız
+   Tailscale'den erişilir; yeni bir servis ekleyeceksen 127.0.0.1'e bağla, Docker portu yayınlama.
 9. **Commit:** kısa Türkçe başlık; yazar kendi GitHub hesabın; commit/PR'a yapay zekâ ortak yazar satırı eklenmez.
 10. **Yorum ve metinler Türkçe**, kod tanımlayıcıları İngilizce. Çevredeki kodun üslubuna uy.
 
@@ -102,14 +104,15 @@ Bitti ve doğrulandı:
   ikiz tek başına v3'te 16/16 (%100; ikiz doğrulaması ort. ~93 sn). Ayrıntı ve bulgular: `docs/tasarim-notlari.md` §6, ham veri `results/runs/`.
 
 Henüz yapılmadı (öncelik sırasıyla):
-1. **LLM'li koşular.** `/home/tasarimproje/state/.env` içine `DEEPSEEK_API_KEY`, `LLM_MODEL` (adı DeepSeek fiyat
-   sayfasından teyit et), sonra `agentnetops-exp agent --split dev --reps 1` ile duman testi; ardından doc×10,
+1. **LLM'li koşular.** Sağlayıcı Venice AI (OpenAI uyumlu): `.env` şablonu hazır (`LLM_BASE_URL`,
+   `LLM_MODEL=deepseek-v4-1-flash-uncensored`, araç çağrısı destekli); yalnız `LLM_API_KEY` yazılacak. Sonra `agentnetops-exp agent --split dev --reps 1` ile duman testi; ardından doc×10,
    single×10. `agents/loop.py` ve `orchestrator/pipeline.py` henüz gerçek modelle hiç koşmadı — ilk koşuda
    araç çağrısı biçimi / JSON ayrıştırma hataları beklenir.
 2. Tasarım dokümanına (2 Kasım) bulguları işlemek: tasarim-notlari'ndaki **[D]** maddeleri + §6.
 3. systemd servisleri (sunucu yeniden başlayınca lab/exporter/listen kalksın; sudo gerekir). Şimdilik
    elle: `scripts/after-reboot.sh`.
-4. Grafana admin parolası; Tunahan için ayrı Grafana kullanıcısı.
+4. Tunahan için ayrı Grafana kullanıcısı. Sunucu sertleştirmesi: `sudo scripts/harden-server.sh` (bir kez),
+   Tailscale ACL (docs/guvenlik.md §2).
 5. Yerel model (Ollama/vLLM) deneyi — kurumlar için KVKK argümanı.
 6. `mcp` 2.x'e geçiş (`FastMCP` → `MCPServer`); şimdilik `mcp<2` sabit.
 

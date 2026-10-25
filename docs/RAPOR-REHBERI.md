@@ -48,6 +48,7 @@ Hepsi kırmızıysa ya da `tmux ls` boşsa sunucu yeniden başlamıştır: `scri
 | Tasarım boşlukları (14) ve deney bulguları (§6) | `docs/tasarim-notlari.md` |
 | Literatür taraması: 20 yakın çalışma, öne çıkabileceğimiz katkı | `docs/literatur/ikiz-dogrulamali-mtd-literaturu.md` |
 | Kurulum ve günlük çalışma | `docs/kurulum.md` |
+| Güvenlik ilkesi, erişim kuralları, tehdit modeli | `docs/guvenlik.md` |
 | IP planı ve yönlendirme politikası | `docs/ip-plani.md` |
 | Ham veri (her satır bir deneme) | `results/runs/*.jsonl`, açıklaması `results/README.md` |
 | Proje rehberi (insan + Claude için) | `CLAUDE.md` |
@@ -72,7 +73,8 @@ Hepsi kırmızıysa ya da `tmux ls` boşsa sunucu yeniden başlamıştır: `scri
 
 ## 5. Henüz yapılmayanlar (raporda dürüstçe belirt)
 
-1. **LLM'li koşular** yapılmadı — DeepSeek API anahtarı bekleniyor. Teşhis doğruluğu, MTTR, maliyet ve
+1. **LLM'li koşular** yapılmadı — Venice AI anahtarı bekleniyor (`state/.env` şablonu hazır, model
+   `deepseek-v4-1-flash-uncensored`; ayrıntı `docs/guvenlik.md` §5). Teşhis doğruluğu, MTTR, maliyet ve
    çok/tek ajan karşılaştırması bu yüzden henüz yok. Sistem ve deney düzeneği hazır.
 2. Zararlı öneri seti elle yazıldı (21 öneri) — bir alt sınırdır; küçük örneklem (16) için güven aralığı verilmeli.
 3. Tek topoloji, tek üretici (FRR).

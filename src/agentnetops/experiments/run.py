@@ -155,7 +155,7 @@ async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, in
 
 def agent(settings, out: Recorder, split: str, reps: int, arch: str, ids: list[str] | None, barriers: bool) -> None:
     if not settings.llm_api_key or not settings.llm_model:
-        raise SystemExit(f"LLM ayarı yok: {settings.state_dir}/.env içine DEEPSEEK_API_KEY ve LLM_MODEL yaz")
+        raise SystemExit(f"LLM ayarı yok: {settings.state_dir}/.env içine LLM_API_KEY ve LLM_MODEL yaz")
     intent = Intent.load(settings.intent_file)
     runner = DockerRunner(settings.lab_name)
     ok, _, results = wait_until(runner, intent, True, timeout_s=60)
