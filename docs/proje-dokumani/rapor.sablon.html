@@ -37,7 +37,7 @@ getirebilmektedir.</li>
 <li><b>Parçalı otomasyon:</b> Betikler ve otomasyon araçları mevcut olsa da bunları arızaya göre seçip sırayla
 çalıştıran bir karar mekanizması bulunmamaktadır.</li>
 </ul>
-<p>Sektör bu sorunlara büyük dil modeli (LLM) tabanlı ajanlarla çözüm aramaktadır [8], [9]. Ancak literatür, LLM'lerin
+<p>Son yıllarda bu sorunlara büyük dil modeli (LLM) tabanlı yöntemlerle çözüm aranmakta; LLM'lerin üretim ortamındaki olayların kök nedenini ve çözüm adımlarını önerebildiği gösterilmektedir [8], [9]. Ancak literatür, LLM'lerin
 ağ konfigürasyonu üretirken topoloji, sözdizimi ve anlam hataları yaptığını [1] ve kök neden analizinde başarımın hâlâ
 sınırlı kaldığını [4] göstermektedir. Dolayısıyla bir dil modelinin ağa doğrudan müdahale etmesi kabul edilemez bir
 risk taşımaktadır.</p>
@@ -57,7 +57,7 @@ ikizinde denenecek ve insan onayından geçmeden uygulanmayacaktır.</p>
 <li>Onaylanan değişikliği uygulayıp sorunun gerçekten çözüldüğünü kontrol etmek, çözülmediyse geri almak.</li>
 <li>Sistemin başarımını tekrarlanabilir deneylerle ölçmek.</li>
 </ol>
-<p><b>Kapsam:</b> Çalışma; Containerlab ve FRRouting ile kurulan 6–8 yönlendiricili bir test ağını, OSPF ve BGP
+<p><b>Kapsam:</b> Çalışma; Containerlab [17] ve FRRouting ile kurulan 6–8 yönlendiricili bir test ağını, OSPF ve BGP
 arızalarını, LLM kullanan teşhis ve çözüm ajanlarını, LLM kullanmayan kural tabanlı bir doğrulama katmanını ve bir onay
 arayüzünü kapsar.</p>
 
@@ -113,7 +113,7 @@ dosyalarını ağın bir modeline dönüştürüp hataları dağıtımdan önce 
 ise fiziksel ağı yansıtan ve analiz, tanı, emülasyon ve kontrol amacıyla kullanılan <i>dijital ikiz ağ</i> kavramının
 gereksinimlerini ve mimarisini tanımlamaktadır. RFC 9315 [7] de ağın istenen durumunun beyan edildiği niyet tabanlı ağ
 (IBN) kavramlarını tanımlar. Bu çalışmada, statik analiz yerine değişikliğin ağın çalışan bir kopyasında (dijital
-ikiz) denenmesi tercih edilmiştir; bu seçimin gerekçesi 3.4'te açıklanmıştır.</p>
+ikiz) denenmesi tercih edilmiştir; bu seçimin gerekçesi 3.3'te açıklanmıştır.</p>
 <p><b>Literatürdeki boşluk.</b> İncelenen çalışmalar ya LLM'lerin konfigürasyon üretme becerisini ya da teşhis
 doğruluğunu ölçmektedir. Teşhisten düzeltmenin ağa uygulanmasına kadar tüm döngüyü kapsayan ve bu döngüye eklenen
 güvenlik katmanlarının kazancını sayısal olarak ölçen bir çalışmaya rastlanmamıştır. Bu çalışma bu boşluğa
@@ -219,7 +219,7 @@ yerine Containerlab ve FRR kullanılmaktadır.</p>
 <p>Yazılım yığınının tamamı açık kaynaktır ve lisans ücreti gerektirmez.</p>
 <table class="veri dar">
 <thead><tr><th style="width:45%">Katman</th><th>Teknoloji</th></tr></thead>
-<tr><td>İşletim sistemi</td><td>Ubuntu Server 24.04 LTS</td></tr>
+<tr><td>İşletim sistemi</td><td>Ubuntu Server 26.04 LTS</td></tr>
 <tr><td>Ağ emülasyonu</td><td>Containerlab</td></tr>
 <tr><td>Yönlendirici yazılımı</td><td>FRRouting (FRR)</td></tr>
 <tr><td>Konteyner çalışma ortamı</td><td>Docker, Docker Compose</td></tr>
@@ -252,14 +252,14 @@ yerine Containerlab ve FRR kullanılmaktadır.</p>
 </table>
 
 <h3>3.8 Değerlendirme Yöntemi ve Başarı Ölçütleri</h3>
-<p>Sistem, 3.6'daki senaryoların her biri en az 10 kez çalıştırılarak değerlendirilecektir. Dil modelinin çıktıları
+<p>Sistem, 3.5'teki senaryoların her biri en az 10 kez çalıştırılarak değerlendirilecektir. Dil modelinin çıktıları
 çalıştırmadan çalıştırmaya değiştiği için sonuçlar ortalama ve dağılımla birlikte raporlanacaktır. Aşağıdaki hedefler
 başlangıç önerisidir ve ilk pilot denemelerden sonra kesinleştirilecektir.</p>
 <table class="veri">
 <thead><tr><th style="width:28%">Ölçüt</th><th>Ölçüm biçimi</th><th style="width:22%">İlgili soru</th></tr></thead>
 <tr><td>Doğru teşhis oranı</td><td>Ajanın bulduğu kök neden doğru cevap kaydıyla aynı mı</td><td>Araştırma Sorusu-1</td></tr>
 <tr><td>Zararlı öneriyi yakalama oranı</td><td>Zararlı öneri setinden kaçı uygulanmadan durduruldu</td><td>Araştırma Sorusu-2</td></tr>
-<tr><td>Çözüm başarı oranı</td><td>Onaylanan değişiklikten sonra ağ beklenen duruma döndü mü</td><td>Araştırma Sorusu-1-2</td></tr>
+<tr><td>Çözüm başarı oranı</td><td>Onaylanan değişiklikten sonra ağ beklenen duruma döndü mü</td><td>Araştırma Sorusu-1, 2</td></tr>
 <tr><td>Ortalama çözüm süresi (MTTR)</td><td>Alarmdan ağın düzelmesine kadar geçen süre (onay bekleme hariç)</td><td>Araştırma Sorusu-4</td></tr>
 <tr><td>Olay başına maliyet</td><td>Bir arıza için harcanan API token ücreti</td><td>Araştırma Sorusu-3</td></tr>
 </table>
@@ -274,25 +274,23 @@ kaydedilir.</li>
 
 <h2 id="kaynakca" class="yenisayfa">KAYNAKÇA</h2>
 <ol class="kaynak">
-<li>R. Mondal, A. Tang, R. Beckett, T. Millstein ve G. Varghese, "What do LLMs need to synthesize correct router configurations?", <i>ACM HotNets '23</i>, 2023. <a href="https://arxiv.org/abs/2307.04945v1">arXiv:2307.04945</a></li>
+<li>R. Mondal, A. Tang, R. Beckett, T. Millstein ve G. Varghese, "What do LLMs need to synthesize correct router configurations?", <i>Proc. 22nd ACM Workshop on Hot Topics in Networks (HotNets '23)</i>, Cambridge, MA, Kasım 2023. <a href="https://arxiv.org/abs/2307.04945">arXiv:2307.04945</a></li>
 <li>C. Wang, M. Scazzariello, A. Farshin, S. Ferlin, D. Kostić ve M. Chiesa, "NetConfEval: Can LLMs Facilitate Network Configuration?", <i>Proc. ACM Netw.</i>, c. 2, CoNEXT2, Makale 7, Haziran 2024. <a href="https://research.redhat.com/blog/publication/can-llms-facilitate-network-configuration/">Bağlantı</a></li>
-<li>D. Roy, X. Zhang, R. Bhave, C. Bansal, P. Las-Casas, R. Fonseca ve S. Rajmohan, "Exploring LLM-based Agents for Root Cause Analysis", 2024. <a href="https://arxiv.org/abs/2403.04123v1">arXiv:2403.04123</a></li>
-<li>Z. Wang, A. Cornacchia, A. Sacco, F. Galante, M. Canini ve D. Jiang, "A Network Arena for Benchmarking AI Agents on Network Troubleshooting", Aralık 2025. <a href="https://arxiv.org/pdf/2512.16381">arXiv:2512.16381</a></li>
+<li>D. Roy, X. Zhang, R. Bhave, C. Bansal, P. Las-Casas, R. Fonseca ve S. Rajmohan, "Exploring LLM-based Agents for Root Cause Analysis", arXiv ön baskısı, Mart 2024. <a href="https://arxiv.org/abs/2403.04123">arXiv:2403.04123</a></li>
+<li>Z. Wang, A. Cornacchia, A. Sacco, F. Galante, M. Canini ve D. Jiang, "A Network Arena for Benchmarking AI Agents on Network Troubleshooting", arXiv ön baskısı, Aralık 2025. <a href="https://arxiv.org/abs/2512.16381">arXiv:2512.16381</a></li>
 <li>A. Fogel, S. Fung, L. Pedrosa, M. Walraed-Sullivan, R. Govindan, R. Mahajan ve T. Millstein, "A General Approach to Network Configuration Analysis", <i>12th USENIX NSDI</i>, Mayıs 2015. <a href="https://www.usenix.org/biblio/general-approach-network-configuration-analysis">Bağlantı</a></li>
 <li>ITU-T, "Digital twin network – Requirements and architecture", Recommendation Y.3090, Şubat 2022. <a href="https://itu.int/dms_pubrec/itu-t/rec/y/T-REC-Y.3090-202202-I!!SUM-HTM-E.htm">Bağlantı</a></li>
 <li>A. Clemm, L. Ciavaglia, L. Z. Granville ve J. Tantsura, "Intent-Based Networking – Concepts and Definitions", RFC 9315, IRTF, Ekim 2022. <a href="https://www.rfc-editor.org/rfc/rfc9315.html">Bağlantı</a></li>
-<li>J. Capobianco, "Networking Predictions in 2026: From Automation Experiments to Agent-Driven Operations", Itential, 2 Şubat 2026. <a href="https://itential.com/resource/blog/networking-predictions-in-2026-from-automation-experiments-to-agent-driven-operations">Bağlantı</a></li>
-<li>Extreme Networks, "State of AI for Networking 2026", 2026. <a href="https://www.extremenetworks.com/resources/report/state-of-ai-for-networking-2026">Bağlantı</a></li>
+<li>T. Ahmed, S. Ghosh, C. Bansal, T. Zimmermann, X. Zhang ve S. Rajmohan, "Recommending Root-Cause and Mitigation Steps for Cloud Incidents using Large Language Models", <i>Proc. 45th IEEE/ACM Int. Conf. on Software Engineering (ICSE)</i>, Melbourne, 2023. <a href="https://arxiv.org/abs/2301.03797">arXiv:2301.03797</a></li>
+<li>Y. Chen, H. Xie, M. Ma, Y. Kang, X. Gao, L. Shi, Y. Cao, X. Gao, H. Fan, M. Wen, J. Zeng, S. Ghosh, X. Zhang, C. Zhang, Q. Lin, S. Rajmohan, D. Zhang ve T. Xu, "Automatic Root Cause Analysis via Large Language Models for Cloud Incidents", <i>Proc. 19th European Conf. on Computer Systems (EuroSys)</i>, Atina, Nisan 2024. <a href="https://arxiv.org/abs/2305.15778">arXiv:2305.15778</a></li>
 <li>Model Context Protocol, "Specification", sürüm 2025-06-18. <a href="https://modelcontextprotocol.io/specification/2025-06-18">Bağlantı</a></li>
-<li>OWASP, "OWASP Top 10 for LLM Applications 2025". İkincil özet: <a href="https://www.indusface.com/learning/owasp-top-10-llm/">Indusface</a></li>
-<li>NIST, "Security and Privacy Controls for Information Systems and Organizations", SP 800-53 Rev. 5, AC-6 Least Privilege. İkincil özet: <a href="https://www.upguard.com/compliance/nist-sp-800-53/ac/ac-6">UpGuard</a></li>
+<li>OWASP Foundation, "OWASP Top 10 for LLM Applications 2025", OWASP GenAI Security Project, Kasım 2024. <a href="https://genai.owasp.org/llm-top-10/">Bağlantı</a></li>
+<li>NIST, "Security and Privacy Controls for Information Systems and Organizations", NIST SP 800-53 Rev. 5, Eylül 2020 (AC-6 Least Privilege). <a href="https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final">Bağlantı</a></li>
 <li>NIST, "Artificial Intelligence Risk Management Framework (AI RMF 1.0)", NIST AI 100-1, 26 Ocak 2023. <a href="https://www.nist.gov/node/1731521">Bağlantı</a></li>
 <li>ISO/IEC, "Information security, cybersecurity and privacy protection – Information security management systems – Requirements", ISO/IEC 27001:2022, 25 Ekim 2022. <a href="https://webstore.iec.ch/publication/79694">Bağlantı</a></li>
 <li>J. Moy, "OSPF Version 2", RFC 2328, STD 54, Nisan 1998. <a href="https://www.rfc-editor.org/info/rfc2328">Bağlantı</a></li>
 <li>Y. Rekhter, T. Li ve S. Hares, "A Border Gateway Protocol 4 (BGP-4)", RFC 4271, Ocak 2006. <a href="https://rfc-editor.org/info/rfc4271">Bağlantı</a></li>
-<li>Containerlab, "Installation", çevrimiçi dokümantasyon. <a href="https://containerlab.dev/install/">Bağlantı</a></li>
-<li>BenchLM, "DeepSeek API Pricing", Ekim 2026. <a href="https://benchlm.ai/deepseek/api-pricing">Bağlantı</a></li>
-<li>UsagePricing, "DeepSeek V4.1 Flash price cut", 10 Eylül 2026. <a href="https://www.usagepricing.com/blueprint/activity/deepseek-2026-09-10-v41-flash-price-cut">Bağlantı</a></li>
+<li>Containerlab, "Containerlab Documentation", çevrimiçi dokümantasyon. <a href="https://containerlab.dev">Bağlantı</a></li>
 </ol>
 </main>
 </body>
