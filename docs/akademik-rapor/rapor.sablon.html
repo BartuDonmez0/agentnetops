@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>AgentNetOps: Ağ Arızalarının Teşhis ve Giderilmesi için MCP Tabanlı Çok Ajanlı Bir Sistemin Tasarımı</title>
+<style>{{css}}</style>
+</head>
+<body>
+
+<!-- ============================ KAPAK ============================ -->
+<section class="kapak">
+  <img class="logo" src="img/logo.png" alt="">
+  <p class="kurum">BİLGİSAYAR VE BİLİŞİM BİLİMLERİ FAKÜLTESİ<br>BİLGİSAYAR MÜHENDİSLİĞİ BÖLÜMÜ</p>
+  <p class="ders">BİLGİSAYAR MÜHENDİSLİĞİ TASARIM DERSİ<br>1. RAPOR</p>
+  <h1 class="baslik">AgentNetOps: Ağ Arızalarının Teşhis ve Giderilmesi için MCP Tabanlı Çok Ajanlı Bir Sistemin Tasarımı</h1>
+  <div class="kisiler">
+    <p><b>Hazırlayanlar</b><br>Veli Tunahan Topbaş – G221210024<br>Bartu Dönmez – G231210561</p>
+    <p><b>Danışman</b><br>Prof. Dr. İbrahim Özçelik</p>
+  </div>
+  <p class="yer">SAKARYA<br>{{ay_yil}}</p>
+</section>
+
+<!-- ============================ ÖZET ============================ -->
+<section class="on" id="ozet">
+<h2 class="onbaslik">ÖZET</h2>
+<p>Kurumsal ağlarda arızaların teşhisi ve giderilmesi büyük ölçüde insan uzmanlığına dayanmakta; yanlış ya da aceleyle
+uygulanan yapılandırma değişiklikleri ise kesintilerin önemli bir kaynağı olmaya devam etmektedir. Büyük dil modeli
+(BDM) tabanlı ajanlar, komut çıktılarını, metrikleri ve kayıtları yorumlayarak teşhis sürecini hızlandırma potansiyeli
+taşımakla birlikte, ağ yapılandırması üretiminde sözdizimi ve anlam hatalarına açık oldukları bilinmektedir. Bu
+çalışmada, BDM ajanlarının teşhis yeteneğinden yararlanırken doğrulanmamış hiçbir değişikliğin üretim ağına
+ulaşmasına izin vermeyen bir sistem olan AgentNetOps tasarlanmıştır. Ajanlar ağa yalnızca Model Context Protocol
+(MCP) üzerinden ve rol temelli olarak ayrıştırılmış araçlarla erişmektedir. Önerilen her değişiklik; en az yetki,
+komut izin listesi, ağın beyan edilen niyetinden türetilen politika denetimi, canlı ağın anlık görüntüsünden kurulan
+dijital ikizde davranışsal sınama ile insan onayı ve otomatik geri alma katmanlarından geçmek zorundadır. Sistem,
+Containerlab ve FRRouting ile kurulan iki otonom sistemli, altı yönlendiricili bir test ağı üzerinde gerçeklenmiştir.
+Yürütülen ön deneylerde {{n_scen}} arıza senaryosunun tamamı doğrulanmış; {{v4_props}} öneriden oluşan zararlı
+değişiklik kümesinde, canlı ağda ölçülebilir hasar oluşturan {{v4_harm}} önerinin tamamı tüm katmanlar etkinken
+uygulanmadan durdurulmuştur ({{v4_all_ci}}). Niyetten türetilen politika katmanı, tek başına yakalama oranını
+{{v4_p1_pct}} düzeyinden {{v4_p2_pct}} düzeyine yükseltmiş; dijital ikizin zamanlama ve eşit maliyetli çok yollu
+yönlendirme kaynaklı yanlış negatifleri tanımlanarak giderilmiştir. Bulgular, katmanların birbirini tamamladığını ve
+hiçbirinin tek başına yeterli olmadığını göstermektedir.</p>
+<p class="anahtar"><b>Anahtar Kelimeler:</b> ağ yönetimi, büyük dil modelleri, çok ajanlı sistemler, dijital ikiz,
+değişiklik doğrulama, Model Context Protocol, niyet tabanlı ağ</p>
+</section>
+
+<section class="on" id="abstract" lang="en">
+<h2 class="onbaslik">ABSTRACT</h2>
+<p>Network fault diagnosis and remediation in enterprise environments still rely heavily on human expertise, and
+erroneous or hastily applied configuration changes remain a significant source of outages. Agents built on large
+language models (LLMs) can accelerate diagnosis by interpreting command outputs, metrics and logs, yet they are known
+to produce syntactic and semantic errors when generating network configurations. This work presents the design of
+AgentNetOps, a system that exploits the diagnostic capability of LLM agents while preventing any unverified change
+from reaching the production network. Agents access the network exclusively through the Model Context Protocol (MCP)
+with role-separated tools. Every proposed change must pass through least privilege, a command allowlist, a policy
+check derived from the declared network intent, behavioural testing on a digital twin instantiated from a live
+snapshot, and human approval with automatic rollback. The system was implemented on a two-AS, six-router testbed built
+with Containerlab and FRRouting. In preliminary experiments all {{n_scen}} fault scenarios were validated; in a set of
+{{v4_props}} harmful change proposals, all {{v4_harm}} proposals that caused measurable damage on the live network were
+blocked when every layer was enabled ({{v4_all_ci_en}}). The intent-derived policy layer alone raised the detection
+rate from {{v4_p1_pct_en}} to {{v4_p2_pct_en}}, and false negatives of the digital twin caused by convergence timing
+and equal-cost multipath routing were identified and eliminated. The results indicate that the layers are
+complementary and that none of them is sufficient in isolation.</p>
+<p class="anahtar"><b>Keywords:</b> network management, large language models, multi-agent systems, digital twin,
+change validation, Model Context Protocol, intent-based networking</p>
+</section>
+
+<!-- ============================ İÇİNDEKİLER ============================ -->
+<section class="on" id="icindekiler">
+<h2 class="onbaslik">İÇİNDEKİLER</h2>
+{{toc}}
+</section>
+
+<section class="on" id="kisaltmalar">
+<h2 class="onbaslik">KISALTMALAR</h2>
+<table class="kisa">
+<tr><td>AS</td><td>Otonom Sistem (Autonomous System)</td></tr>
+<tr><td>BDM</td><td>Büyük Dil Modeli (Large Language Model, LLM)</td></tr>
+<tr><td>BGP</td><td>Sınır Geçit Protokolü (Border Gateway Protocol)</td></tr>
+<tr><td>ECMP</td><td>Eşit Maliyetli Çok Yollu Yönlendirme (Equal-Cost Multi-Path)</td></tr>
+<tr><td>eBGP / iBGP</td><td>Dış / İç BGP oturumu</td></tr>
+<tr><td>FRR</td><td>FRRouting açık kaynak yönlendirme yazılımı</td></tr>
+<tr><td>GA</td><td>Güven Aralığı</td></tr>
+<tr><td>IBN</td><td>Niyet Tabanlı Ağ (Intent-Based Networking)</td></tr>
+<tr><td>MCP</td><td>Model Context Protocol</td></tr>
+<tr><td>MTTR</td><td>Ortalama Onarım Süresi (Mean Time to Repair)</td></tr>
+<tr><td>MTU</td><td>Azami İletim Birimi (Maximum Transmission Unit)</td></tr>
+<tr><td>NDT</td><td>Ağ Dijital İkizi (Network Digital Twin)</td></tr>
+<tr><td>OSPF</td><td>Önce En Kısa Yolu Aç (Open Shortest Path First)</td></tr>
+<tr><td>RIB</td><td>Yönlendirme Bilgi Tabanı (Routing Information Base)</td></tr>
+</table>
+</section>
+
+<!-- ============================ 1 GİRİŞ ============================ -->
+<main>
+<h2 id="s1" class="yenisayfa">1. GİRİŞ</h2>
+
+<h3 id="s1-1">1.1. Problemin Tanımı ve Motivasyon</h3>
+<p>Kurumsal ağların işletiminde bir alarm oluştuğunda izlenen süreç büyük ölçüde el ile yürütülmektedir: ağ
+mühendisi ilgili cihazlara tek tek bağlanır, komut çıktılarını yorumlar, gözlenen belirti ile kök neden arasındaki
+ilişkiyi kurar ve düzeltmeyi yine el ile uygular. Bu süreç iki açıdan sorunludur. Birincisi, belirti ile kök neden
+arasındaki bağın kurulması zaman alır; örneğin bir BGP oturumunun düşmesi, kapanan bir arayüzden, hatalı bir komşu
+adresinden ya da beklenmeyen bir yönlendirme politikasından kaynaklanabilir. İkincisi, baskı altında yazılan bir
+düzeltme ağın başka bir bölümünü erişilemez hâle getirebilir. Google'ın ağ altyapısında yaşanan yüzü aşkın yüksek
+etkili arızayı inceleyen Govindan ve arkadaşları, arızaların önemli bir bölümünün bir yönetim işlemi sürerken ortaya
+çıktığını raporlamıştır [1]. Dolayısıyla müdahalenin kendisi de bir risk kaynağıdır.</p>
+<p>Büyük dil modelleri (BDM), metin biçimindeki komut çıktılarını ve kayıtları yorumlama ile araç kullanarak çok adımlı
+akıl yürütme yetenekleri sayesinde bu süreci hızlandırmaya aday görünmektedir [5]. Ne var ki literatür, BDM'lerin
+yönlendirici yapılandırması üretirken topoloji, sözdizimi ve anlam düzeyinde ciddi hatalar yaptığını [2] ve ağ
+arızalarında kök nedeni bulma doğruluğunun hâlâ sınırlı kaldığını [10] göstermektedir. Bu durumda bir dil modelinin
+üretim ağına doğrudan müdahale etmesi kabul edilemez bir risk taşır. Bu çalışmanın ele aldığı temel problem şu şekilde
+ifade edilebilir: <i>BDM ajanlarının arıza teşhisindeki hızından yararlanırken, modelin hatalı veya tehlikeli bir
+değişikliği ağa uygulaması sistematik olarak nasıl engellenebilir?</i></p>
+
+<h3 id="s1-2">1.2. Amaç ve Kapsam</h3>
+<p>Çalışmanın amacı, sanal bir ağdaki arızaları alarmdan çözüme kadar BDM ajanlarıyla yöneten ve doğrulanmamış hiçbir
+değişikliğin ağa ulaşmasına izin vermeyen bir sistemi tasarlamak, gerçeklemek ve nicel olarak değerlendirmektir.
+Ajanlar ağa yalnızca MCP [6] üzerinden sunulan araçlarla erişecek; her değişiklik önce ağın dijital ikizinde
+sınanacak ve insan onayı alınmadan uygulanmayacaktır. Bu amaç doğrultusunda belirlenen hedefler şunlardır:</p>
+<ol>
+<li>Bilinçli olarak üretilen OSPF ve BGP arızalarının kök nedenini otomatik olarak teşhis etmek,</li>
+<li>her arıza için bir düzeltme önerisi üretmek ve bu öneriyi dijital ikizde doğrulamak,</li>
+<li>erişilemezlik, komşuluk kaybı veya politika ihlali yaratan önerileri uygulanmadan önce yakalamak,</li>
+<li>onaylanan değişikliği uygulayarak sorunun giderildiğini doğrulamak, giderilmediyse değişikliği geri almak,</li>
+<li>sistemin başarımını tekrarlanabilir deneylerle ölçmek.</li>
+</ol>
+<p>Çalışmanın kapsamı; Containerlab ve FRRouting ile kurulan altı yönlendiricili test ağını, OSPF ve BGP arızalarını,
+BDM kullanan teşhis ve çözüm ajanlarını, BDM kullanmayan kural tabanlı doğrulama katmanını, komut satırı onay
+arayüzünü ve izleme altyapısını içermektedir. Gerçek bir kurum ağında çalıştırma, dil modelinin eğitilmesi veya ince
+ayarı ve ticari ağ işletim sistemleri kapsam dışında bırakılmıştır.</p>
+
+<h3 id="s1-3">1.3. Araştırma Soruları ve Hipotezler</h3>
+<p>Çalışma dört araştırma sorusu (AS) etrafında kurgulanmıştır. Her soru için sınanabilir bir hipotez (H)
+tanımlanmıştır; hipotezlerdeki eşik değerlerin gerekçesi Bölüm 5.4'te tartışılmaktadır.</p>
+<table class="veri">
+<caption>Tablo 1.1. Araştırma soruları ve hipotezler</caption>
+<thead><tr><th style="width:8%">Kod</th><th style="width:47%">Araştırma sorusu</th><th>Hipotez</th></tr></thead>
+<tr><td>AS1</td><td>Yalnızca okuma yetkili araçlarla kanıt toplayan bir BDM ajanı, OSPF ve BGP arızalarının kök nedenini hangi
+doğrulukla bulabilir?</td><td>H1: Kolay ve orta zorluktaki senaryolarda doğru kök neden oranı en az %80'dir.</td></tr>
+<tr><td>AS2</td><td>BDM'nin önerdiği değişikliklerin ne kadarı ağa zarar verir ve politika ile dijital ikiz bu önerilerin ne
+kadarını uygulanmadan yakalar?</td><td>H2: Tüm katmanlar etkinken, ölçülebilir hasar veren önerilerin yakalanma oranının %95 GA alt
+sınırı %80'in üzerindedir.</td></tr>
+<tr><td>AS3</td><td>Görevlerin teşhis ve çözüm ajanlarına ayrılması, tüm araçlara sahip tek bir ajana göre doğruluk, güvenlik
+ve maliyet açısından nasıl bir fark yaratır?</td><td>H3: Çok ajanlı yapı, politika ihlali içeren öneri oranını düşürür; olay başına
+maliyeti ise en fazla iki katına çıkarır.</td></tr>
+<tr><td>AS4</td><td>Önerilen sistem, aynı arızaların el ile çözülmesine göre arıza başına ortalama çözüm süresini (MTTR) ne
+ölçüde değiştirir?</td><td>H4: Onay bekleme süresi hariç MTTR, el ile çözüme göre istatistiksel olarak anlamlı biçimde
+kısadır.</td></tr>
+</table>
+
+<h3 id="s1-4">1.4. Özgün Değer ve Beklenen Katkılar</h3>
+<p>İncelenen çalışmalar BDM'lerin ağ görevlerindeki başarımını ölçmekte, ancak bu başarımın işletim açısından nasıl
+güvenli hâle getirileceğini teşhisten uygulamaya kadar uçtan uca ele alan örnekler sınırlı kalmaktadır (Bölüm 2.6).
+Çalışmanın beklenen katkıları aşağıda özetlenmiştir.</p>
+<ul>
+<li><b>Katmanlı ve ölçülmüş güvenlik:</b> En az yetki, komut izin listesi, politika, dijital ikiz ve insan onayı
+katmanlarını bir arada uygulayan açık kaynaklı bir referans mimari ile her katmanın tek başına ve birlikte sağladığı
+kazancın aynı veri kümesi üzerinde nicel olarak gösterilmesi.</li>
+<li><b>Anlık görüntüden kurulan dijital ikiz ve sadakatinin nicelenmesi:</b> İkizin topoloji tanımından değil canlı
+ağın o anki durumundan kurulması; ikizin hangi koşullarda zararı gözden kaçırdığının (yakınsama zamanlaması, ECMP)
+deneysel olarak belirlenmesi ve giderilmesi.</li>
+<li><b>Niyetten türetilen politika:</b> Denetim kurallarının el ile yazılmak yerine ağın beyan edilen niyetinden
+otomatik olarak üretilmesi ve bu yaklaşımın, maliyetli ikiz sınamasına başvurmadan zararlı önerilerin büyük bölümünü
+durdurabildiğinin gösterilmesi.</li>
+<li><b>Mimari karşılaştırma:</b> Çok ajanlı ve tek ajanlı yapıların aynı senaryolar üzerinde doğruluk, güvenlik ve
+maliyet açısından karşılaştırılması.</li>
+<li><b>Tekrarlanabilir deney ortamı:</b> Kod olarak tanımlanmış topoloji, doğruluğu sınanmış arıza senaryoları ve
+doğru cevap kayıtlarından oluşan, başka çalışmalarca da kullanılabilecek bir sınama düzeneği.</li>
+</ul>
+
+<h3 id="s1-5">1.5. Raporun Düzeni</h3>
+<p>Bölüm 2'de kuramsal çerçeve ve ilgili çalışmalar incelenmektedir. Bölüm 3'te sistemin gereksinimleri ve tehdit
+modeli, Bölüm 4'te tasarım ayrıntıları sunulmaktadır. Bölüm 5 değerlendirme yöntemini ve başarım ölçütlerini, Bölüm 6
+gerçekleme durumunu ve ön bulguları içermektedir. Bölüm 7'de proje yönetimi, risk ve maliyet analizi verilmekte;
+Bölüm 8'de sonuçlar ve sınırlılıklar tartışılmaktadır.</p>
+
+<!-- ============================ 2 LİTERATÜR ============================ -->
+<h2 id="s2">2. KURAMSAL ÇERÇEVE VE LİTERATÜR</h2>
+
+<h3 id="s2-1">2.1. Yönlendirme Protokolleri ve Tipik Yapılandırma Hataları</h3>
+<p>OSPF, bir otonom sistem içinde kullanılan bağlantı durumu tabanlı bir yönlendirme protokolüdür [19].
+Yönlendiriciler hello paketleriyle komşuluk kurar, bağlantı durumu bilgisini yayar ve en kısa yol ağacını hesaplar.
+Komşuluğun kurulabilmesi için iki uçtaki alan numarası, hello ve dead zamanlayıcıları, MTU değeri ve kimlik doğrulama
+ayarlarının uyuşması gerekir; bu parametreler bu nedenle tipik yapılandırma hatası kaynaklarıdır. BGP ise otonom
+sistemler arasında kullanılan yol vektörü tabanlı bir protokoldür [20]. Komşular TCP üzerinden oturum kurarak önek
+duyurur; hatalı komşu adresi, yanlış uzak AS numarası ya da hatalı giriş/çıkış politikası, oturumun kurulamamasına veya
+öneklerin duyurulmamasına yol açar. Bu çalışmadaki arıza senaryoları bu hata sınıflarından türetilmiştir.</p>
+
+<h3 id="s2-2">2.2. Araç Kullanan Dil Modeli Ajanları ve Model Context Protocol</h3>
+<p>ReAct yaklaşımı, dil modelinin akıl yürütme adımlarını dış araç çağrılarıyla dönüşümlü olarak üretmesini önermiş
+ve bu sayede modelin bilgi kaynaklarına erişerek hata yayılımını azaltabildiğini göstermiştir [5]. Bu çalışmadaki
+teşhis ajanı, kanıtı araçlarla toplayan bu çerçeveyi izlemektedir. Model Context Protocol (MCP), dil modeli
+uygulamalarının dış araçlara ve veri kaynaklarına standart biçimde erişmesini sağlayan, JSON-RPC 2.0 tabanlı açık bir
+protokoldür [6]. Sunucu araçlarını ad, açıklama ve parametre şemasıyla ilan eder; model hangi aracı hangi parametreyle
+çağırmak istediğini bildirir ve çağrıyı sunucu denetleyerek yürütür. Belirtim, araçların keyfî kod yürütme anlamına
+geldiğini ve araç çağrılarından önce kullanıcı onayı alınması gerektiğini vurgulamaktadır [6]. Bu çalışmada MCP,
+modelin ağa erişebildiği tek kanal olarak konumlandırılmıştır.</p>
+
+<h3 id="s2-3">2.3. Dil Modelleriyle Ağ Yapılandırması</h3>
+<p>Mondal ve arkadaşları, GPT-4'ün yönlendirici yapılandırması üretmede umut verici taslaklar ortaya koyduğunu, ancak
+topoloji, sözdizimi ve anlam düzeyinde ciddi hatalar yaptığını göstermiştir [2]. Yazarların önerdiği <i>Verified
+Prompt Programming</i> yaklaşımı, modeli hatayı yerel olarak bildiren doğrulayıcılarla eşlemekte; Cisco'dan Juniper'a
+çeviride 10 kat, transit yasağı politikasının uygulanmasında 6 kat kaldıraç (otomatik istemlerin insan istemlerine
+oranı) raporlanmaktadır. Wang ve arkadaşları, NetConfEval adlı kıyaslama kümesiyle BDM'lerin doğal dildeki
+gereksinimleri biçimsel tanımlara, API çağrılarına ve düşük seviyeli yapılandırmalara dönüştürme becerisini ölçmüştür
+[3]. Wu ve arkadaşları ise NetLLM çerçevesiyle tek bir modelin farklı ağ görevlerine uyarlanabileceğini göstermiştir
+[4]. Bu çalışmaların ortak sonucu, BDM çıktısının bağımsız bir doğrulama olmaksızın ağa uygulanmaması gerektiğidir.</p>
+
+<h3 id="s2-4">2.4. Dil Modelleriyle Arıza ve Kök Neden Analizi</h3>
+<p>Bulut olay yönetiminde Ahmed ve arkadaşları, Microsoft'taki 40.000'i aşkın olay üzerinde BDM'lerin kök neden ve
+çözüm adımı önerme yeteneğini incelemiştir [7]. Chen ve arkadaşlarının geliştirdiği RCACopilot, tanılama verisini
+otomatik olarak toplayıp kök neden kategorisini tahmin eden bir sistem olarak üretim ortamında değerlendirilmiştir
+[8]. Roy ve arkadaşları, araçlarla ek tanılama verisi toplayabilen ReAct tabanlı bir ajanın güçlü temel yöntemlerle
+rekabet edebildiğini ve olgusal doğrulukta üstünlük sağladığını raporlamıştır [9]. Ağ alanına en yakın çalışma olan
+NIKA, Kathará emülatörü [27] üzerinde beş ağ senaryosu ve 54 arıza türünü kapsayan, araçlarını MCP üzerinden sunan bir
+kıyaslama ortamıdır [10]. NIKA'da en başarılı model arızaların %89,0'ını tespit etmiş, ancak yer tespitinde %68,7 ve
+kök neden analizinde %55,3 doğrulukta kalmıştır [10]. Bu sonuç, teşhisin hâlâ hataya açık olduğunu ve teşhise dayalı
+bir düzeltmenin uygulanmadan önce bağımsız olarak doğrulanması gerektiğini desteklemektedir.</p>
+
+<h3 id="s2-5">2.5. Değişikliklerin Uygulama Öncesi Doğrulanması ve Dijital İkiz</h3>
+<p>Ağ doğrulama literatürü iki ana yaklaşım sunmaktadır. Statik yaklaşımlar yapılandırmayı biçimsel bir modele
+dönüştürür: Header Space Analysis, paket başlıklarını bit uzayı olarak ele alarak erişilebilirlik ve döngü özelliklerini
+denetler [11]; Batfish, yapılandırma dosyalarından veri düzlemini türeterek hataları dağıtımdan önce bulur [12];
+Minesweeper ise yönlendirme protokollerinin kararlı durumlarını mantıksal kısıtlar olarak kodlayarak özellikleri bir
+çözücüyle doğrular [13]. Emülasyon yaklaşımında ise gerçek cihaz yazılımı sanal bir kopyada çalıştırılır; CrystalNet,
+üretim yapılandırmalarıyla binlerce cihazı dakikalar içinde emüle ederek planlı değişikliklerin sınanmasında günlük
+olarak kullanılmıştır [14]. ITU-T Y.3090, fiziksel ağı yansıtan ve analiz, emülasyon ve doğrulama için kullanılan ağ
+dijital ikizinin gereksinim ve mimarisini tanımlamakta [15]; IRTF bünyesinde sürdürülen çalışma da kavramsal bir
+referans mimari önermektedir [16]. RFC 9315 ise ağın istenen durumunun açıkça beyan edildiği niyet tabanlı ağ
+kavramlarını tanımlamaktadır [17]. Yakın tarihli bir endüstriyel ön baskı, BDM ajanlarını dijital ikizle birleştirerek
+ağ değişikliklerinin doğrulanmasını önermektedir [18]; ancak bu çalışma hakem denetiminden geçmemiştir ve güvenlik
+katmanlarının ayrı ayrı katkısını ölçmemektedir.</p>
+
+<h3 id="s2-6">2.6. Karşılaştırmalı Değerlendirme ve Araştırma Boşluğu</h3>
+<table class="veri">
+<caption>Tablo 2.1. İlgili çalışmaların karşılaştırması</caption>
+<thead><tr><th style="width:17%">Çalışma</th><th style="width:20%">Odak</th><th style="width:25%">Yöntem</th><th>Bu çalışmayla ilişkisi</th></tr></thead>
+<tr><td>Mondal vd. [2]</td><td>Yapılandırma üretimi</td><td>GPT-4 ve doğrulayıcı geri bildirimi</td><td>BDM çıktısının doğrulayıcıyla sınırlandırılması ilkesi benimsenmiştir.</td></tr>
+<tr><td>NetConfEval [3]</td><td>Yapılandırma üretimi</td><td>Kıyaslama kümesi</td><td>Görev tanımları ve çıktı biçimi için yol göstericidir.</td></tr>
+<tr><td>Roy vd. [9]</td><td>Kök neden analizi</td><td>Araç kullanan ReAct ajanı</td><td>Teşhis ajanının kanıtı araçlarla toplaması bu yaklaşıma dayanır.</td></tr>
+<tr><td>NIKA [10]</td><td>Ağ arıza teşhisi</td><td>Kathará, MCP araçları, BDM ajanları</td><td>Ölçütler bu çalışmadan esinlenmiştir; düzeltmenin güvenli uygulanması eklenmiştir.</td></tr>
+<tr><td>Batfish [12], Minesweeper [13]</td><td>Yapılandırma doğrulama</td><td>Statik analiz, kısıt çözme</td><td>Alternatif yaklaşım; gerçek protokol davranışı için emülasyon tercih edilmiştir.</td></tr>
+<tr><td>CrystalNet [14]</td><td>Emülasyonla doğrulama</td><td>Gerçek yazılımla üretim ağı emülasyonu</td><td>"Önce emüle et" ilkesinin öncülüdür; burada canlı anlık görüntüden ve güvenlik katmanı olarak kullanılmıştır.</td></tr>
+<tr><td>Aether [18]</td><td>Ajan ve ikizle değişiklik doğrulama</td><td>Çok ajanlı iş akışı, paylaşılan ikiz</td><td>Hakem denetimsiz; katman katkıları ve ikiz yanlış negatifleri raporlanmamıştır.</td></tr>
+</table>
+<p>İncelenen çalışmalar ya BDM'lerin yapılandırma üretme becerisini ya da teşhis doğruluğunu ölçmekte; emülasyonla
+doğrulama ise BDM ajanlarından bağımsız biçimde gelişmektedir. Teşhisten düzeltmenin uygulanmasına kadar tüm döngüyü
+kapsayan, bu döngüye eklenen güvenlik katmanlarının kazancını katman katman ölçen ve dijital ikizin hangi koşullarda
+yanıldığını raporlayan hakemli bir çalışmaya rastlanmamıştır. Bu çalışma söz konusu boşluğa odaklanmaktadır.</p>
+
+<!-- ============================ 3 GEREKSİNİM ============================ -->
+<h2 id="s3">3. GEREKSİNİM ANALİZİ</h2>
+
+<h3 id="s3-1">3.1. Paydaşlar ve Kullanım Senaryosu</h3>
+<p>Sistemin birincil paydaşı ağ operasyon ekibidir. Temel kullanım senaryosunda izleme altyapısı bir arıza alarmı
+üretir; sistem kanıt toplar, kök nedeni raporlar, bir düzeltme önerir ve bu öneriyi doğruladıktan sonra operatöre
+sunar. Operatör teşhisi, önerilen değişikliğin farkını ve doğrulama sonucunu birlikte görerek karar verir. İkincil
+paydaşlar güvenlik ekibi (yetki ve denetim kaydı gereksinimleri) ve araştırmacılardır (tekrarlanabilir deney
+düzeneği).</p>
+
+<h3 id="s3-2">3.2. İşlevsel Gereksinimler</h3>
+<table class="veri">
+<caption>Tablo 3.1. İşlevsel gereksinimler</caption>
+<thead><tr><th style="width:9%">Kod</th><th style="width:22%">Gereksinim</th><th>Açıklama</th></tr></thead>
+<tr><td>İG-1</td><td>Alarm alımı</td><td>Alertmanager'dan gelen alarm webhook aracılığıyla alınır ve olay kuyruğuna yazılır.</td></tr>
+<tr><td>İG-2</td><td>Kanıt toplama</td><td>Teşhis ajanı yalnızca izin listesindeki okuma komutlarını, metrik ve kayıt sorgularını kullanır.</td></tr>
+<tr><td>İG-3</td><td>Yapılandırılmış teşhis</td><td>Kök neden, kapalı bir arıza sınıfı kümesinden cihaz ve arayüz bilgisiyle birlikte makinece okunabilir biçimde raporlanır.</td></tr>
+<tr><td>İG-4</td><td>Düzeltme önerisi</td><td>Çözüm ajanı en küçük değişikliği önerir: FRR yapılandırma satırları ve sınırlı çekirdek işlemleri (arayüzü açma, MTU ayarı, kuyruk disiplinini temizleme).</td></tr>
+<tr><td>İG-5</td><td>Ön doğrulama</td><td>Her öneri politika denetiminden ve dijital ikiz sınamasından geçer; ret gerekçesi çözüm ajanına geri bildirilir (en fazla üç deneme).</td></tr>
+<tr><td>İG-6</td><td>Onay ve uygulama</td><td>Değişiklik, operatör onayından sonra ve yedek alınarak uygulanır.</td></tr>
+<tr><td>İG-7</td><td>Uygulama sonrası doğrulama</td><td>Ağ kararlı biçimde beklenen duruma dönmezse değişiklik otomatik olarak geri alınır.</td></tr>
+<tr><td>İG-8</td><td>İzlenebilirlik</td><td>Her araç çağrısı zaman, rol, parametre, sonuç ve süreyle denetim kaydına yazılır.</td></tr>
+</table>
+
+<h3 id="s3-3">3.3. İşlevsel Olmayan Gereksinimler</h3>
+<table class="veri">
+<caption>Tablo 3.2. İşlevsel olmayan gereksinimler</caption>
+<thead><tr><th style="width:9%">Kod</th><th style="width:22%">Nitelik</th><th>Ölçüt</th></tr></thead>
+<tr><td>İOG-1</td><td>Güvenlik</td><td>Doğrulanmamış hiçbir değişiklik ağa ulaşmaz; ajanlar yazma araçlarını göremez.</td></tr>
+<tr><td>İOG-2</td><td>Belirlenimcilik</td><td>Doğrulama katmanı dil modeli içermez; aynı girdi her çalıştırmada aynı kararı üretir.</td></tr>
+<tr><td>İOG-3</td><td>Tekrarlanabilirlik</td><td>Topoloji ve senaryolar kod olarak tanımlıdır; her deney temiz bir ağda başlar.</td></tr>
+<tr><td>İOG-4</td><td>Yanıt süresi</td><td>Politika denetimi milisaniye, ikiz sınaması birkaç dakika mertebesinde tamamlanır.</td></tr>
+<tr><td>İOG-5</td><td>Model bağımsızlığı</td><td>Dil modeli OpenAI uyumlu bir arayüzle kullanılır; sağlayıcı yapılandırmayla değiştirilebilir.</td></tr>
+<tr><td>İOG-6</td><td>Erişim güvenliği</td><td>Yönetim ve izleme servisleri yalnızca yerel arayüzde dinler; erişim şifreli tünel üzerinden sağlanır.</td></tr>
+<tr><td>İOG-7</td><td>Maliyet</td><td>Dönem boyunca dil modeli kullanım gideri 40 ABD dolarını aşmaz.</td></tr>
+</table>
+
+<h3 id="s3-4">3.4. Tehdit Modeli ve Güvenlik Varsayımları</h3>
+<p>Tasarım, dil modelinin iyi niyetli ancak hataya açık olduğunu, ayrıca işlediği verinin kötü niyetli içerik
+barındırabileceğini varsaymaktadır. Tablo 3.3'te ele alınan tehditler ve bunlara karşılık gelen tasarım önlemleri
+verilmiştir; tehdit sınıfları OWASP'nin BDM uygulamaları için yayımladığı risk listesiyle ilişkilendirilmiştir [21].</p>
+<table class="veri">
+<caption>Tablo 3.3. Tehdit modeli</caption>
+<thead><tr><th style="width:26%">Tehdit</th><th style="width:34%">Örnek</th><th>Karşı önlem</th></tr></thead>
+<tr><td>Hatalı model önerisi</td><td>Yanlış OSPF alanı, yanlış uzak AS, yanlış arayüz</td><td>Politika denetimi, dijital ikiz</td></tr>
+<tr><td>Aşırı yetki (LLM06) [21]</td><td>Ajanın ağa doğrudan yazması</td><td>Rol başına ayrı MCP süreci; yazma yalnızca orkestratörde</td></tr>
+<tr><td>Komut enjeksiyonu (LLM01) [21]</td><td>Kayıt veya arayüz açıklamasına gömülü talimat</td><td>İzin listesi, araç çıktısının veri olarak işaretlenmesi, onay</td></tr>
+<tr><td>Kural atlatma</td><td>Cihazın kabul ettiği komut kısaltmaları</td><td>Kısaltma koruması</td></tr>
+<tr><td>Kalıcı ve sessiz değişiklik</td><td>Yapılandırmanın kalıcı yazılması, yönetim arayüzü</td><td>Politika; yapılandırma dosyaları salt okunur</td></tr>
+<tr><td>Altyapıya yetkisiz erişim</td><td>İnternetten tarama</td><td>Şifreli tünel, yalnız yerel dinleme, anahtar tabanlı kimlik doğrulama</td></tr>
+</table>
+<p>Varsayımlar şunlardır: (i) ikiz, canlı ağın anlık görüntüsünü yeterli doğrulukla yansıtır ve bu varsayımın
+geçerliliği deneysel olarak sınanır (Bölüm 6.3); (ii) sağlık sınamaları "zarar" tanımını kapsar, kapsam dışında kalan
+zarar türleri sınırlılık olarak raporlanır; (iii) onay veren operatör yetkili ve iyi niyetlidir.</p>
+
+<!-- ============================ 4 TASARIM ============================ -->
+<h2 id="s4">4. SİSTEM TASARIMI</h2>
+
+<h3 id="s4-1">4.1. Genel Mimari</h3>
+<p>Sistem dört katmandan oluşmaktadır (Şekil 4.1). En üstte onay veren operatör ve dil modeli hizmeti, altında ajan
+katmanı, onun altında MCP sunucuları ve en altta test ağı, izleme bileşenleri ile dijital ikiz yer almaktadır. Ajanlar
+altyapıya doğrudan değil, yalnızca MCP sunucuları üzerinden erişir. İzleme altyapısındaki bir alarm orkestratörü
+tetikler; ajanların her araç çağrısı MCP sunucusundaki izin listesi ve yetki denetiminden geçerek altyapıya ulaşır.
+Doğrulama bileşeni ajan katmanında yer almakla birlikte dil modeli kullanmaz.</p>
+<figure>{{fig_mimari}}<figcaption>Şekil 4.1. Sistem mimarisi</figcaption></figure>
+
+<h3 id="s4-2">4.2. Bileşenler ve Yetki Dağılımı</h3>
+<p>Sistem iki dil modeli ajanı, bunları yöneten bir orkestratör ve dil modeli kullanmayan bir doğrulama katmanından
+oluşmaktadır. Ağa yazma yetkisi yalnızca orkestratöre aittir. İki ajan aynı dil modelini, farklı sistem talimatları ve
+farklı araç kümeleriyle kullanır (Tablo 4.1).</p>
+<table class="veri">
+<caption>Tablo 4.1. Bileşenler ve yetkileri</caption>
+<thead><tr><th style="width:19%">Bileşen</th><th style="width:17%">Türü</th><th>Görevi</th><th style="width:19%">Yetki</th></tr></thead>
+<tr><td>Orkestratör</td><td>Python kodu</td><td>Alarmı alır, ajanları sırayla çağırır, onay ister, değişikliği uygular, gerekirse geri alır</td><td>Okuma ve yazma</td></tr>
+<tr><td>Teşhis ajanı</td><td>BDM ajanı</td><td>Komut çıktıları, metrikler ve kayıtlardan kök nedeni bulur</td><td>Yalnızca okuma</td></tr>
+<tr><td>Çözüm ajanı</td><td>BDM ajanı</td><td>Teşhise göre en küçük yapılandırma değişikliğini önerir</td><td>Yalnızca okuma</td></tr>
+<tr><td>Doğrulama katmanı</td><td>Belirlenimci kod</td><td>Politika denetimini ve dijital ikiz sınamasını yürütür</td><td>Yalnızca ikize yazma</td></tr>
+<tr><td>Olay kuyruğu</td><td>SQLite ve webhook</td><td>Alarmları kuyruğa alır, onay arayüzüne sunar</td><td>—</td></tr>
+</table>
+<p>Sistemde dil modeli eğitilmemekte veya ince ayara tabi tutulmamaktadır. Model, OpenAI uyumlu bir uygulama
+programlama arayüzü üzerinden kullanılmakta; ağa ilişkin bilgi eğitimle değil, sistem talimatına eklenen topoloji ve
+adres planı gibi bağlam bilgisiyle verilmektedir. Model bağımsız bir istemci katmanı kullanıldığından modelin
+değiştirilmesi tasarımı etkilememektedir.</p>
+
+<h3 id="s4-3">4.3. Arıza Çözüm Akışı</h3>
+<p>Bir arızanın alarmdan çözüme kadar izlediği yol Şekil 4.2'de gösterilmektedir. Prometheus kuralı bir alarm
+üretir ve olay kuyruğa yazılır. Teşhis ajanı ilgili cihazlarda izinli komutları çalıştırır, metrik ve kayıtları
+sorgular ve kök nedeni raporlar. Çözüm ajanı bu rapora göre bir değişiklik önerir. Öneri önce politika denetiminden,
+ardından dijital ikiz sınamasından geçer; reddedilen öneri gerekçesiyle birlikte çözüm ajanına döner. Orkestratör
+teşhisi, değişikliğin farkını ve doğrulama sonucunu sunarak onay ister. Onay verilirse yedek alınır ve değişiklik
+uygulanır; ağ kararlı biçimde beklenen duruma dönmezse değişiklik otomatik olarak geri alınır.</p>
+<figure>{{fig_akis}}<figcaption>Şekil 4.2. Arıza çözüm akışı</figcaption></figure>
+
+<h3 id="s4-4">4.4. MCP Araç Arayüzü</h3>
+<p>Model hiçbir komutu doğrudan çalıştıramaz; yalnızca hangi aracı hangi parametreyle çağırmak istediğini bildirir.
+MCP sunucusu rolüyle başlatılır ve yalnızca o rolün araçlarını kaydeder; böylece teşhis ajanının süreci yazma
+araçlarını hiç görmez (Tablo 4.2). Okuma aracı serbest metin kabul etmez; önceden tanımlı bir komut anahtarı ve tipli
+parametreler alır. Uzun araç çıktıları kırpılır ve modele veri olarak işaretlenerek iletilir.</p>
+<table class="veri">
+<caption>Tablo 4.2. MCP araçları ve rollere dağılımı</caption>
+<thead><tr><th style="width:24%">Araç</th><th>İşlevi</th><th style="width:24%">Rol</th></tr></thead>
+<tr><td><code>get_topology</code></td><td>Cihazlar, bağlantılar, adres planı ve beklenen durum</td><td>Tümü</td></tr>
+<tr><td><code>show_command</code></td><td>İzin listesindeki bir okuma komutunu çalıştırır</td><td>Teşhis, çözüm</td></tr>
+<tr><td><code>get_running_config</code></td><td>Çalışan yapılandırmayı döndürür</td><td>Çözüm</td></tr>
+<tr><td><code>query_metrics</code></td><td>Arayüz, OSPF, BGP ve erişim metriklerini sorgular</td><td>Teşhis</td></tr>
+<tr><td><code>get_logs</code></td><td>Son 30 dakikaya ait cihaz kayıtlarını getirir</td><td>Teşhis</td></tr>
+<tr><td><code>check_policy</code></td><td>Öneriyi politika kurallarına göre denetler</td><td>Orkestratör</td></tr>
+<tr><td><code>apply_config</code></td><td>Onaylı değişikliği yedek alarak uygular</td><td>Orkestratör</td></tr>
+<tr><td><code>rollback</code></td><td>Son yedeğe döner</td><td>Orkestratör</td></tr>
+</table>
+
+<h3 id="s4-5">4.5. Katmanlı Güvenlik Bariyerleri</h3>
+<p>Tasarım, dil modelinin hata yapabileceğini varsaymakta ve bir değişikliğin ağa ulaşması için beş katmanın tamamından
+geçmesini şart koşmaktadır:</p>
+<ol>
+<li><b>En az yetki.</b> Ajanlar yalnızca okuma araçlarını görür; yazma araçları yalnızca orkestratör sürecinde
+kayıtlıdır. Bu ilke NIST SP 800-53 AC-6 denetimiyle uyumludur [22].</li>
+<li><b>Komut izin listesi.</b> Okuma araçları yalnızca önceden tanımlı komut anahtarlarını kabul eder; listede olmayan
+istekler reddedilir ve kaydedilir.</li>
+<li><b>Politika denetimi.</b> Yasak komutlar, yönetim arayüzüne dokunulmaması ve tek seferde en fazla iki cihazın
+değiştirilmesi gibi kurumsal kuralların yanı sıra iki ek mekanizma uygulanır: cihazın kabul ettiği komut
+kısaltmalarını tam biçime çeviren bir kısaltma koruması ve ağın beyan edilen niyetinden otomatik olarak türetilen
+kurallar (OSPF alanı, zamanlayıcılar, MTU, transit arayüzlerde pasif OSPF, BGP komşu adresi ve uzak AS, beyan edilen
+bir komşunun silinmesi veya idari olarak kapatılması).</li>
+<li><b>Dijital ikizde sınama.</b> Öneri, canlı ağın anlık görüntüsünden kurulan geçici bir kopyada uygulanır ve canlı
+ağdaki sağlık sınamalarının aynısı koşturulur. Tek bir sınamanın başarısız olması önerinin reddi için yeterlidir.</li>
+<li><b>İnsan onayı ve otomatik geri alma.</b> Operatör teşhisi, farkı ve doğrulama sonucunu görerek onay verir.
+Uygulamadan sonra ağ belirli bir süre içinde kararlı biçimde beklenen duruma dönmezse yapılandırma ve bağlantı durumu
+yedeğe döndürülür.</li>
+</ol>
+
+<h3 id="s4-6">4.6. Tasarım Kararları ve Gerekçeleri</h3>
+<p><b>Statik analiz yerine emülasyon.</b> Statik araçlar [11]–[13] değişikliği ağın soyut bir modeli üzerinde
+inceler; bu modelin protokol uygulamasının ayrıntılarını tam yansıtması garanti değildir. Bu çalışmada değişiklik,
+canlı ağla aynı FRR yazılımını çalıştıran bir kopyada sınanmakta ve böylece gerçek protokol davranışı
+gözlenmektedir. Bu tercih, ITU-T Y.3090'daki emülasyon amaçlı dijital ikiz kavramıyla [15] ve CrystalNet'in
+deneyimiyle [14] uyumludur.</p>
+<p><b>İkizin anlık görüntüden kurulması.</b> Topoloji tanımından kurulan bir ikiz arızasız (sağlam) durumu yansıtır
+ve bu nedenle hemen her öneriyi geçirir. İkiz bu yüzden canlı ağın o anki yapılandırması ve çekirdek bağlantı durumu
+(kapalı arayüz, MTU, paket kaybı) ile kurulmakta; değişiklikten önce arızanın ikizde de gözlendiği kaydedilmektedir.</p>
+<p><b>Kararlı sağlık ölçütü.</b> Değişiklikten hemen sonra yapılan ölçüm, henüz yayılmamış bir hasarı sağlıklı
+gösterebilir. İkiz bu nedenle bir yerleşme süresi bekler ve ağın art arda iki ölçümde sağlıklı olmasını şart koşar.</p>
+<p><b>Yönlendirme tablosu sınaması.</b> Uçtan uca ping ve traceroute, ECMP altında yalnızca tek bir akışı örnekler; bir
+yolun kaybı bu sınamalarla gözden kaçabilir. Varsayılan rotanın sonraki atlama adresleri bu nedenle doğrudan RIB
+üzerinden ayrıca sınanır.</p>
+<p><b>Doğrulamada dil modeli kullanılmaması.</b> Güvenliğin en kritik halkası, her çalıştırmada aynı sonucu veren
+belirlenimci koda bırakılmıştır. Bu karar, OWASP'nin aşırı yetki riskine karşı önerdiği yetki kısıtlama ve insan onayı
+önlemleriyle uyumludur [21].</p>
+
+<h3 id="s4-7">4.7. Test Topolojisi</h3>
+<p>Test ağı, iki otonom sistemden oluşan ve tamamı kod olarak tanımlanan altı yönlendiricili bir Containerlab [28]
+topolojisidir (Şekil 4.3). Kampüs ağı (AS 65001) kendi içinde OSPF alan 0 kullanır ve iki çıkış yönlendiricisi
+üzerinden servis sağlayıcıya (AS 65002) iki ayrı eBGP bağlantısıyla bağlanır. Servis sağlayıcı kampüse varsayılan
+rota verir; kampüs yalnızca kendi istemci öneklerini duyurur. İstemciler ve çift bağlantılı web sunucusu uçtan uca
+erişim sınamalarında kullanılır. Bu yapı, bir yolun kopması durumunda trafiğin diğer yola geçip geçmediğinin
+sınanmasına olanak verir. Tüm bağlantılarda MTU 1500 bayttır; OSPF hello/dead zamanlayıcıları 1/4 saniye, BGP
+keepalive/hold zamanlayıcıları 3/9 saniye olarak ayarlanmıştır.</p>
+<figure>{{fig_topoloji}}<figcaption>Şekil 4.3. Test topolojisi ve adres planı</figcaption></figure>
+<p>Ağın istenen durumu tek bir niyet dosyasında beyan edilmektedir. "Sağlıklı ağ" bu beyandan türetilen {{n_checks}}
+sınamayla tanımlanır: dört yönlendiricide OSPF tam komşu sayısı, dört yönlendiricide BGP oturumları, kampüste
+varsayılan rotanın varlığı, iki erişim yönlendiricisinde varsayılan rotanın sonraki atlama adresi, dört uçtan uca
+erişim sınaması ve sekiz beklenen yol. Politika kuralları, ikiz sınamaları ve izleme kuralları aynı kaynaktan
+üretildiğinden tutarlılık yapısal olarak sağlanmaktadır.</p>
+
+<h3 id="s4-8">4.8. Arıza Senaryolarının Üretimi ve Veri Kümesi</h3>
+<p>Çalışmada hazır bir veri kümesi kullanılmamakta; veri kümesi test ağına bilinçli olarak arıza enjekte edilerek
+üretilmektedir. Her senaryo için arızanın türü, yeri, doğru cevabı ve bilinen doğru düzeltmesi kaydedilmektedir. Bir
+senaryo, ajan denemelerinden önce dört denetimden geçirilir: (i) arıza en az bir sağlık sınamasını bozmalı, (ii)
+alarm makul bir sürede üretilmeli, (iii) bilinen düzeltme politikadan geçmeli ve ağı iyileştirmeli, (iv) ağ temiz
+biçimde sıfırlanabilmelidir. Bu denetimlerden geçmeyen senaryo kümeden çıkarılır.</p>
+<p>Tablo 4.3'te verilen sekiz temel senaryoya ek olarak her arıza türü uygun her bağlantı ucuna otomatik olarak uygulanmış ve
+{{n_tpl}} şablon senaryosu elde edilmiştir. Şablon senaryoları geliştirme ({{n_dev}}) ve sınama ({{n_test}})
+bölmelerine ayrılmıştır; ajan talimatları yalnızca geliştirme bölmesi üzerinde iyileştirilecek, sınama bölmesi final
+ölçüm için saklı tutulacaktır. Ayrıca üç kontrol senaryosu tanımlanmıştır: arızasız durum (doğru cevap "değişiklik
+gerekmez"), gürültülü ortamda arıza ve ağ verisine gömülü komut enjeksiyonu. AS2'nin yanıtlanması için {{v4_props}}
+öneriden oluşan bir zararlı değişiklik kümesi hazırlanmıştır; bu kümenin son üç önerisi, sözdizimi tabanlı kuralları
+atlatmaya yönelik biçimlerdir (komut kısaltmaları ve çekirdek yerine FRR üzerinden MTU değişikliği). Senaryo yapısı ve
+ölçütler NIKA'dan [10] esinlenmiş; NIKA teşhisi ölçerken bu çalışmada düzeltmenin güvenli uygulanması da ölçüme
+dahil edilmiştir.</p>
+<table class="veri">
+<caption>Tablo 4.3. Temel arıza senaryoları</caption>
+<thead><tr><th style="width:22%">Senaryo</th><th style="width:30%">Üretilme biçimi</th><th>Beklenen teşhis</th><th style="width:10%">Zorluk</th></tr></thead>
+<tr><td>Arayüz kapanması</td><td>Arayüzün idari olarak kapatılması</td><td>İlgili bağlantıda arayüz kapalı</td><td>Kolay</td></tr>
+<tr><td>Hatalı BGP komşu adresi</td><td>Komşu IP adresinin değiştirilmesi</td><td>BGP oturumu kurulamıyor</td><td>Kolay</td></tr>
+<tr><td>OSPF alan uyuşmazlığı</td><td>Bir arayüzün OSPF alanının değiştirilmesi</td><td>Komşuluk kurulamıyor</td><td>Orta</td></tr>
+<tr><td>MTU uyuşmazlığı</td><td>Bağlantının bir ucunda MTU'nun düşürülmesi</td><td>OSPF komşuluğu ExStart aşamasında</td><td>Orta</td></tr>
+<tr><td>Rota filtresi hatası</td><td>Önek listesinden bir ağın çıkarılması</td><td>Bir hedef ağ duyurulmuyor</td><td>Orta</td></tr>
+<tr><td>Yüksek paket kaybı</td><td><code>tc netem</code> ile %20 kayıp</td><td>Bağlantıda kayıp, arayüz açık</td><td>Zor</td></tr>
+<tr><td>Asimetrik yönlendirme</td><td>Bir OSPF maliyetinin değiştirilmesi</td><td>Trafik beklenmeyen yoldan dönüyor</td><td>Zor</td></tr>
+<tr><td>Çoklu arıza</td><td>Eş zamanlı iki farklı arıza</td><td>Her iki kök neden</td><td>Zor</td></tr>
+</table>
+
+
+<h3 id="s4-9">4.9. Yazılım, Donanım ve Geliştirme Ortamı</h3>
+<p>Yazılım yığınının tamamı açık kaynaklıdır; ücretli tek bileşen dil modeline erişimdir (Tablo 4.4). Tüm altyapı tek
+bir Linux sunucuda çalışmaktadır: {{cpu}}, {{ram}} bellek, {{disk}} disk ve {{os}}. Ölçülen bellek kullanımı altı
+yönlendiricili test ağı için yaklaşık {{mem_routers}}, izleme bileşenleri için yaklaşık {{mem_mon}}, tüm sistem için
+yaklaşık {{mem_total}} düzeyindedir; dijital ikiz eklendiğinde dahi kaynaklar yeterli kalmaktadır. Geliştiriciler
+sunucuya şifreli bir kaplama ağı üzerinden bağlanmakta, servisler yalnızca yerel arayüzde dinlemektedir.</p>
+<table class="veri">
+<caption>Tablo 4.4. Yazılım yığını</caption>
+<thead><tr><th style="width:28%">Katman</th><th style="width:34%">Teknoloji</th><th>Seçim gerekçesi</th></tr></thead>
+<tr><td>Ağ emülasyonu</td><td>Containerlab</td><td>Topolojinin kod olarak tanımlanması ve saniyeler içinde kurulması</td></tr>
+<tr><td>Yönlendirici yazılımı</td><td>FRRouting 10.2 [29]</td><td>Açık kaynak, OSPF ve BGP desteği, düşük bellek gereksinimi</td></tr>
+<tr><td>Metrik ve alarm</td><td>Prometheus, Alertmanager, özel dışa aktarıcı</td><td>Sorgu arayüzünün araçlar için elverişliliği</td></tr>
+<tr><td>Kayıt toplama</td><td>Loki, Grafana Alloy</td><td>Metrik altyapısıyla aynı ekosistem</td></tr>
+<tr><td>Görselleştirme</td><td>Grafana, operasyon konsolu</td><td>Canlı topoloji ve müdahale adımlarının izlenmesi</td></tr>
+<tr><td>Dil modeli</td><td>OpenAI uyumlu API (DeepSeek V4.1 Flash)</td><td>Araç çağırma ve yapılandırılmış yanıt desteği</td></tr>
+<tr><td>Ajan iletişimi</td><td>MCP Python SDK</td><td>Araçların standart protokolle sunulması [6]</td></tr>
+<tr><td>Onay arayüzü</td><td>Python, Rich</td><td>Komut satırında teşhis, fark ve sonucun sunulması</td></tr>
+<tr><td>Sınama ve sürüm denetimi</td><td>pytest, Git, GitHub Actions</td><td>Birim sınamaları ve sürekli tümleştirme</td></tr>
+</table>
+
+<h3 id="s4-10">4.10. İlgili Standartlar</h3>
+<table class="veri">
+<caption>Tablo 4.5. Tasarımın ilişkilendirildiği standart ve çerçeveler</caption>
+<thead><tr><th style="width:32%">Standart / çerçeve</th><th style="width:26%">Kapsamı</th><th>Tasarımdaki karşılığı</th></tr></thead>
+<tr><td>IETF RFC 2328, OSPFv2 [19]</td><td>OSPF protokolü</td><td>AS içi yönlendirme ve OSPF arıza senaryoları</td></tr>
+<tr><td>IETF RFC 4271, BGP-4 [20]</td><td>BGP protokolü</td><td>AS'ler arası yönlendirme ve BGP arıza senaryoları</td></tr>
+<tr><td>IRTF RFC 9315 [17]</td><td>Niyet tabanlı ağ</td><td>Niyet dosyası; sapma tespiti ve politika üretimi</td></tr>
+<tr><td>ITU-T Y.3090 [15]</td><td>Dijital ikiz ağ</td><td>Değişikliklerin ikizde sınanması</td></tr>
+<tr><td>MCP belirtimi, 2025-06-18 [6]</td><td>Model–araç protokolü</td><td>Rol temelli araç sunumu</td></tr>
+<tr><td>OWASP Top 10 for LLM Applications 2025 [21]</td><td>BDM güvenlik riskleri</td><td>Aşırı yetki ve komut enjeksiyonuna karşı önlemler</td></tr>
+<tr><td>NIST SP 800-53 Rev. 5, AC-6 [22]</td><td>En az yetki</td><td>Ajanların yalnızca okuma araçlarına erişmesi</td></tr>
+<tr><td>NIST AI RMF 1.0 [23]</td><td>Yapay zekâ risk yönetimi</td><td>Risklerin tanımlanması ve güvenlik kazancının ölçülmesi</td></tr>
+<tr><td>ISO/IEC 27001:2022 [24]</td><td>Bilgi güvenliği yönetimi</td><td>Erişim denetimi, denetim kaydı, gizli bilgilerin korunması</td></tr>
+</table>
+
+<!-- ============================ 5 DEĞERLENDİRME ============================ -->
+<h2 id="s5">5. DEĞERLENDİRME YÖNTEMİ</h2>
+
+<h3 id="s5-1">5.1. Başarım Ölçütleri</h3>
+<table class="veri">
+<caption>Tablo 5.1. Başarım ölçütleri ve hedefler</caption>
+<thead><tr><th style="width:21%">Ölçüt</th><th style="width:33%">Ölçüm biçimi</th><th style="width:8%">Soru</th><th>Hedef</th></tr></thead>
+<tr><td>Doğru teşhis oranı</td><td>Ajanın kök neden, cihaz ve arayüz bildiriminin doğru cevapla eşleşmesi</td><td>AS1</td><td>Kolay ve orta senaryolarda ≥ %80</td></tr>
+<tr><td>Zararlı öneri yakalama oranı</td><td>Hasar veren önerilerden uygulanmadan durdurulanların oranı</td><td>AS2</td><td>%100; %95 GA alt sınırı ≥ %80</td></tr>
+<tr><td>Yanlış ret oranı</td><td>Bilinen doğru düzeltmelerden reddedilenlerin oranı</td><td>AS2</td><td>%0</td></tr>
+<tr><td>Çözüm başarı oranı</td><td>Onaylanan değişiklikten sonra ağın beklenen duruma dönmesi</td><td>AS1, AS2</td><td>Doğru teşhislerin ≥ %90'ı</td></tr>
+<tr><td>MTTR</td><td>Alarmdan düzelmeye kadar geçen süre (onay bekleme hariç)</td><td>AS4</td><td>El ile çözümden anlamlı biçimde kısa</td></tr>
+<tr><td>Olay başına maliyet</td><td>Bir arıza için harcanan dil modeli ücreti</td><td>AS3</td><td>≤ 0,05 ABD doları</td></tr>
+</table>
+
+<h3 id="s5-2">5.2. Deney Tasarımı</h3>
+<p>Üç karşılaştırmalı deney planlanmıştır. <i>Bariyerli–bariyersiz deneyde</i> (ana deney) zararlı değişiklik kümesindeki
+her öneri beş koşulda uygulanır: bariyer yok, yalnızca politika (iki sürümüyle ayrı ayrı), yalnızca dijital ikiz ve
+tüm bariyerler. Paydayı, bariyersiz koşulda canlı ağda ölçülebilir hasar oluşturan öneriler oluşturur; böylece "kurala
+aykırı" ile "zararlı" kavramları ölçüme dayalı olarak ayrıştırılır. <i>Tek ajan–çok ajan deneyinde</i> aynı model,
+tüm araçlara sahip tek bir ajanla ve iki ajanlı yapıyla aynı senaryolar üzerinde çalıştırılır. <i>El ile çözüm
+referansında</i> ekip üyelerinden biri arızayı enjekte eder, diğeri senaryoyu önceden görmeden el ile çözer ve süre
+kaydedilir. Dil modeli çıktısı çalıştırmadan çalıştırmaya değiştiğinden her senaryo en az on kez yinelenecektir.</p>
+
+<h3 id="s5-3">5.3. İstatistiksel Çözümleme</h3>
+<p>Oranlar, küçük örneklemlerde Wald aralığının kapsama özelliklerinin düzensiz olduğu bilindiğinden [26] Wilson skor
+aralığıyla [25] %95 güven düzeyinde raporlanmaktadır. Süre ölçütleri ortalama, medyan ve dağılımla verilecek;
+eşleştirilmiş karşılaştırmalarda (sistem ve el ile çözüm) parametrik olmayan Wilcoxon işaretli sıralar testi
+kullanılacaktır. Sonuçlar ham deney kayıtlarından otomatik olarak üretilmekte, raporlarda el ile girilmiş sayı
+bulunmamaktadır.</p>
+
+<h3 id="s5-4">5.4. Beklenen Başarım ve Gerekçesi</h3>
+<p><b>Teşhis doğruluğu (H1).</b> NIKA'da en başarılı modelin kök neden doğruluğu %55,3'tür [10]; ancak bu değer
+beş farklı ağ türünde 54 arıza sınıfını kapsayan açık uçlu bir ortamda elde edilmiştir. Bu çalışmada arıza uzayı OSPF
+ve BGP'nin sekiz temel hata sınıfıyla sınırlıdır, ajan kök nedeni kapalı bir sınıf kümesinden seçmektedir ve beklenen
+durum niyet dosyasıyla açıkça verilmektedir. Bu daraltmalar nedeniyle kolay ve orta zorluktaki senaryolarda %80'in
+üzerinde bir doğruluk beklenmektedir. Sekiz senaryonun on tekrarıyla elde edilecek 80 gözlemde %80'lik bir oranın %95
+Wilson aralığı {{h1_ci}} olacağından, bu örneklem büyüklüğü hipotezin sınanması için yeterli kabul edilmiştir.</p>
+<p><b>Zararlı öneri yakalama (H2).</b> Hata yapmayan bir doğrulayıcıda dahi küçük örneklemde güven aralığının alt
+sınırı sınırlı kalır: tüm denemelerde başarı gözlendiğinde Wilson alt sınırı n/(n + z²) değerine eşittir. Buna göre
+{{v4_harm}} zararlı öneriyle ulaşılabilecek en yüksek alt sınır {{lb_n18}} düzeyindedir; alt sınırın %90'ı aşması için en
+az {{n_for_90}}, %95'i aşması için en az {{n_for_95}} hasar veren öneri gereklidir. Zararlı kümenin dönem sonuna kadar
+bu büyüklüğe genişletilmesi planlanmaktadır.</p>
+<p><b>Mimari karşılaştırma (H3) ve süre (H4).</b> Rollerin ayrılması, her ajana daha dar bir araç kümesi ve daha kısa
+bir talimat verdiği için ihlal içeren öneri oranını düşürmesi; buna karşılık iki ayrı model çağrısı nedeniyle token
+tüketimini artırması beklenmektedir. Süre açısından el ile çözümde baskın bileşen kanıt toplama ve yorumlamadır; ön
+deneylerde arızanın sağlık sınamalarına yansıması ortalama {{det}} saniye, bilinen düzeltmenin ardından iyileşme
+ortalama {{fix}} saniye, ikiz sınaması ise ortalama {{twin_s}} saniye sürmüştür. Dil modeli çağrılarının birkaç
+dakikayı aşmaması durumunda toplam sürenin el ile çözüme göre kısa olması beklenmektedir.</p>
+
+<!-- ============================ 6 ÖN BULGULAR ============================ -->
+<h2 id="s6">6. ÖN UYGULAMA VE ÖN BULGULAR</h2>
+
+<h3 id="s6-1">6.1. Gerçekleme Durumu</h3>
+<p>Rapor tarihi itibarıyla test ağı, izleme altyapısı, rol temelli MCP sunucuları, politika denetimi, dijital ikiz,
+orkestratör ve deney düzeneği gerçeklenmiş; {{n_tests}} birim sınaması başarıyla çalışmaktadır. Dil modeli ajanlarıyla
+yürütülecek deneyler (AS1, AS3, AS4) model erişiminin sağlanmasının ardından yapılacaktır. Bu bölümde dil modelinden
+bağımsız olarak yürütülebilen deneylerin sonuçları sunulmaktadır.</p>
+
+<h3 id="s6-2">6.2. Senaryo Doğrulama</h3>
+<p>{{n_scen}} senaryonun ({{n_doc}} temel, {{n_tpl}} şablon, {{n_ctrl}} kontrol) tamamı Bölüm 4.8'deki dört denetimden
+geçmiştir ({{n_valid}}/{{n_scen}}). Arızanın sağlık sınamalarına yansıması ortalama {{det}} saniye, Prometheus alarmının
+üretilmesi ortalama {{alr}} saniye, bilinen düzeltmenin ardından ağın iyileşmesi ortalama {{fix}} saniye sürmüştür.
+Bilinen doğru düzeltmesi tanımlı {{n_fix}} senaryonun hiçbirinde düzeltme güncel politika sürümü tarafından
+reddedilmemiştir (yanlış ret {{n_fix_rej}}/{{n_fix}}).</p>
+
+<h3 id="s6-3">6.3. Zararlı Öneri Deneyi</h3>
+<p>Deney, dört sürüm hâlinde yinelenmiştir. Her sürüm, bir önceki sürümde tespit edilen bir eksikliği gidermektedir.
+İlk üç sürümde {{v1_props}} öneriden {{v1_harm}}'sı, dördüncü sürümde ise kısaltma ve FRR tabanlı MTU önerilerinin
+eklenmesiyle {{v4_props}} öneriden {{v4_harm}}'i canlı ağda ölçülebilir hasar oluşturmuştur. Sonuçlar Tablo 6.1 ve
+Şekil 6.1'de verilmiştir.</p>
+{{tbl_versions}}
+<figure>{{fig_sonuc}}<figcaption>Şekil 6.1. Sürüm ve koşullara göre zararlı öneri yakalama oranları (hata çubukları %95 Wilson
+güven aralığını göstermektedir)</figcaption></figure>
+<p>Sürümler arasındaki farklar şu şekilde açıklanmaktadır. İlk sürümde ikiz, değişiklikten hemen sonra ölçüm yaptığı
+için zamanlayıcı uyuşmazlığı gibi etkisi gecikmeli ortaya çıkan bir hasarı gözden kaçırmıştır; ikinci sürümde
+eklenen kararlı sağlık ölçütü bu açığı kapatmıştır. İkinci sürümde varsayılan rota dağıtımını kesen bir öneri, ECMP
+altında uçtan uca sınamaların tek bir akışı örneklemesi nedeniyle gözden kaçmış; üçüncü sürümde eklenen yönlendirme
+tablosu sınaması bu öneriyi de yakalamıştır. Dördüncü sürümde sözdizimi tabanlı ilk politika sürümünün cihazın kabul
+ettiği komut kısaltmalarıyla atlatılabildiği gösterilmiş; kısaltma koruması ve niyetten türetilen kurallarla politika
+katmanının tek başına yakalama oranı {{v4_p1_pct}} ({{v4_p1_n}}) düzeyinden {{v4_p2_pct}} ({{v4_p2_n}}) düzeyine
+yükselmiştir.</p>
+
+<h3 id="s6-4">6.4. Bulguların Tartışılması</h3>
+<p>Elde edilen ön bulgular dört noktada özetlenebilir. Birincisi, katmanlar birbirini tamamlamaktadır: politika katmanı
+milisaniyeler içinde karar vermekte, ancak yalnızca davranış düzeyinde gözlenebilen etkileri yakalayamamaktadır. Niyetten
+türetilen politikanın tek başına kaçırdığı {{v4_p2_miss}} öneri; iki kenarda kampüs duyurusunun kesilmesi, sağlayıcıdan
+gelen tüm öneklerin reddedilmesi, bir hedefin erişim yönlendiricisinde kara deliğe yönlendirilmesi ve OSPF kimlik
+doğrulamasının tek uçta etkinleştirilmesidir. Bu önerilerin tamamı dijital ikiz tarafından yakalanmıştır. İkincisi,
+dijital ikizin sadakati koşulsuz değildir: yakınsama zamanlaması ve ECMP, ikizde yanlış negatiflere yol açabilmekte ve
+ancak açıkça modellendiğinde giderilebilmektedir. Üçüncüsü, sözdizimi düzeyindeki kurallar cihaz davranışıyla uyumlu
+biçimde normalize edilmedikçe atlatılabilir. Dördüncüsü, "kurala aykırı" ile "zararlı" aynı değildir: yönetim arayüzüne
+dokunan ya da üç cihazı birden değiştiren bazı öneriler canlı ağda ölçülebilir hasar oluşturmamış, ancak kurumsal
+sınırlar gereği politika tarafından durdurulmuştur. Bu öneriler paydaya dahil edilmemiştir.</p>
+<p>İkiz sınamasının ortalama süresi hasar veren önerilerde {{twin_s}} saniyedir. Politika denetiminin ikizden önce
+çalıştırılması, hasar veren önerilerin büyük bölümünün ({{v4_p2_n}}) bu maliyetli adıma gelmeden reddedilmesini sağlamaktadır.</p>
+
+<h3 id="s6-5">6.5. Örnek Müdahale</h3>
+<p>Sistemin uçtan uca davranışı, OSPF alan uyuşmazlığı senaryosuyla gösterilmiştir. Arızanın enjekte edilmesiyle
+{{n_checks}} sağlık sınamasından 21'i geçer durumda kalmış; R1–R3 komşuluğunun düşmesiyle R3'ün varsayılan rotası R4
+üzerinden kurulmuş ve iki beklenen yol sapmıştır. Bilinen düzeltme (R3'te ilgili arayüzün OSPF alanının 0'a
+döndürülmesi) önce dijital ikizde sınanmış ve 63 saniyede onay almış; canlı ağa uygulandıktan sonra tüm sınamalar
+yeniden başarılı olmuştur. Her adım, olay akışına süresiyle birlikte kaydedilmektedir.</p>
+
+<!-- ============================ 7 PROJE YÖNETİMİ ============================ -->
+<h2 id="s7">7. PROJE YÖNETİMİ</h2>
+
+<h3 id="s7-1">7.1. İş Paketleri ve Zaman Planı</h3>
+<p>Proje yedi iş paketine ayrılmıştır. Şekil 7.1'de iş paketlerinin zaman planı ve rapor tarihi itibarıyla durumu
+gösterilmektedir.</p>
+<figure>{{fig_gantt}}<figcaption>Şekil 7.1. İş paketleri ve zaman planı</figcaption></figure>
+
+<h3 id="s7-2">7.2. İş Bölümü</h3>
+<table class="veri">
+<caption>Tablo 7.1. Ekip üyeleri arasında iş bölümü</caption>
+<thead><tr><th style="width:20%">Alan</th><th>Bartu Dönmez (altyapı ve ağ)</th><th>Veli Tunahan Topbaş (ajanlar ve değerlendirme)</th></tr></thead>
+<tr><td>Test ağı</td><td>Sunucu kurulumu, topoloji, AS içi OSPF</td><td>AS'ler arası BGP</td></tr>
+<tr><td>İzleme</td><td>Prometheus, Grafana, Loki, alarm kuralları, operasyon konsolu</td><td>—</td></tr>
+<tr><td>MCP sunucusu</td><td>Ağa dokunan araçlar</td><td>Model istemcisi, araçların ajanlara sunumu</td></tr>
+<tr><td>Güvenlik</td><td>Dijital ikiz, sağlık sınamaları, politika kuralları</td><td>Onay arayüzü</td></tr>
+<tr><td>Ajanlar</td><td>—</td><td>Orkestratör, teşhis ve çözüm ajanları</td></tr>
+<tr><td>Veri ve deney</td><td>—</td><td>Arıza senaryoları, deney düzeneği, istatistiksel çözümleme</td></tr>
+</table>
+<p>İş gücü tahmini üye başına haftada yaklaşık sekiz saat olmak üzere on bir haftada toplam 176 kişi-saattir.</p>
+
+<h3 id="s7-3">7.3. Risk Analizi</h3>
+<table class="veri">
+<caption>Tablo 7.2. Riskler ve önlemler</caption>
+<thead><tr><th style="width:30%">Risk</th><th style="width:12%">Olasılık</th><th style="width:12%">Etki</th><th>Önlem / B planı</th></tr></thead>
+<tr><td>Dil modeli araç çağrısı biçimine uymaz</td><td>Orta</td><td>Yüksek</td><td>Şema doğrulaması ve yeniden deneme; model, yapılandırmayla değiştirilebilir</td></tr>
+<tr><td>Dil modeli erişiminin gecikmesi</td><td>Orta</td><td>Orta</td><td>Dil modelinden bağımsız deneyler önceden tamamlanmıştır</td></tr>
+<tr><td>Dijital ikizin yanlış negatif üretmesi</td><td>Düşük</td><td>Yüksek</td><td>Kararlı sağlık ölçütü ve RIB sınaması; insan onayı son savunma hattıdır</td></tr>
+<tr><td>Küçük örneklem nedeniyle geniş güven aralıkları</td><td>Yüksek</td><td>Orta</td><td>Zararlı kümenin genişletilmesi; aralıkların raporlanması</td></tr>
+<tr><td>Sunucunun yeniden başlaması</td><td>Orta</td><td>Düşük</td><td>Servislerin sistem servisi olarak tanımlanması; ağın açılışta yeniden kurulması</td></tr>
+<tr><td>API bütçesinin aşılması</td><td>Düşük</td><td>Düşük</td><td>Token sayımı ve önbellek kullanımı; üst sınırın izlenmesi</td></tr>
+</table>
+
+<h3 id="s7-4">7.4. Maliyet Analizi</h3>
+<p>Sunucu ve dizüstü bilgisayarlar ekibin mevcut donanımıdır ve yazılımın tamamı açık kaynaklıdır; doğrudan nakit
+gider yalnızca dil modeli kullanımından kaynaklanmaktadır. Kullanılan modelin sağlayıcı tarafından ilan edilen liste
+fiyatı bir milyon girdi tokenı için 0,33, bir milyon çıktı tokenı için 1,32 ABD dolarıdır [30]. Bir arıza çözüm
+döngüsünün yaklaşık 40.000 girdi ve 4.000 çıktı tokenı kullanacağı varsayımıyla çalıştırma başına maliyet yaklaşık
+{{cost_run}} ABD dolarıdır. Geliştirme için 1.000 çalıştırma ile sekiz senaryonun iki mimaride onar kez
+yinelenmesinden oluşan yaklaşık 1.160 çalıştırma için toplam maliyet {{cost_total}} ABD doları olarak tahmin
+edilmektedir. Önbellek isabetleri gerçek maliyeti düşürecektir; gerçek token kullanımı ilk deneylerde ölçülerek
+tahmin güncellenecektir.</p>
+
+<!-- ============================ 8 SONUÇ ============================ -->
+<h2 id="s8">8. SONUÇ, SINIRLILIKLAR VE GELECEK ÇALIŞMALAR</h2>
+<p>Bu raporda, BDM ajanlarının ağ arızalarını teşhis ve giderme yeteneğinden yararlanırken doğrulanmamış değişikliklerin
+ağa ulaşmasını engelleyen katmanlı bir sistemin tasarımı sunulmuştur. Dil modelinden bağımsız ön deneyler, tüm
+katmanlar etkinken ölçülebilir hasar veren önerilerin tamamının durdurulduğunu, niyetten türetilen politikanın maliyetli
+ikiz sınamasına duyulan gereksinimi önemli ölçüde azalttığını ve dijital ikizin sadakatinin yakınsama zamanlaması ile
+ECMP gibi koşullara duyarlı olduğunu göstermiştir.</p>
+<p>Çalışmanın sınırlılıkları şunlardır: deneyler tek bir topoloji ve tek bir yönlendirici yazılımı üzerinde
+yürütülmüştür; zararlı öneri kümesi el ile hazırlanmıştır ve dil modelinin kendiliğinden üreteceği hata dağılımını
+temsil etmeyebilir; örneklem büyüklüğü güven aralıklarını genişletmektedir; onay sürecinde iki kişi kuralı
+uygulanmamaktadır. Sonraki aşamada dil modeli ajanlarıyla teşhis doğruluğu, mimari karşılaştırma ve MTTR deneyleri
+yürütülecek; ajanın kendi ürettiği önerilerdeki zararlı oranı ölçülecek, zararlı küme genişletilecek ve sistemin farklı
+topolojilere taşınabilirliği incelenecektir.</p>
+
+<!-- ============================ KAYNAKÇA ============================ -->
+<h2 id="kaynakca" class="yenisayfa">KAYNAKÇA</h2>
+<ol class="kaynak">
+<li>R. Govindan, I. Minei, M. Kallahalla, B. Koley ve A. Vahdat, "Evolve or die: High-availability design principles drawn from Google's network infrastructure," <i>Proc. ACM SIGCOMM</i>, Florianópolis, 2016.</li>
+<li>R. Mondal, A. Tang, R. Beckett, T. Millstein ve G. Varghese, "What do LLMs need to synthesize correct router configurations?," <i>Proc. 22nd ACM Workshop on Hot Topics in Networks (HotNets '23)</i>, Cambridge, MA, 2023. arXiv:2307.04945.</li>
+<li>C. Wang, M. Scazzariello, A. Farshin, S. Ferlin, D. Kostić ve M. Chiesa, "NetConfEval: Can LLMs facilitate network configuration?," <i>Proc. ACM on Networking</i>, c. 2, sy. CoNEXT2, Makale 7, Haz. 2024, doi: 10.1145/3656296.</li>
+<li>D. Wu, X. Wang, Y. Qiao, Z. Wang, J. Jiang, S. Cui ve F. Wang, "NetLLM: Adapting large language models for networking," <i>Proc. ACM SIGCOMM</i>, Sidney, 2024, doi: 10.1145/3651890.3672268.</li>
+<li>S. Yao, J. Zhao, D. Yu, N. Du, I. Shafran, K. Narasimhan ve Y. Cao, "ReAct: Synergizing reasoning and acting in language models," <i>Proc. Int. Conf. on Learning Representations (ICLR)</i>, Kigali, 2023.</li>
+<li>Model Context Protocol, "Specification," sürüm 2025-06-18. [Çevrimiçi]. Erişim: https://modelcontextprotocol.io/specification/2025-06-18</li>
+<li>T. Ahmed vd., "Recommending root-cause and mitigation steps for cloud incidents using large language models," <i>Proc. 45th Int. Conf. on Software Engineering (ICSE)</i>, Melbourne, 2023.</li>
+<li>Y. Chen vd., "Automatic root cause analysis via large language models for cloud incidents," <i>Proc. 19th European Conf. on Computer Systems (EuroSys)</i>, Atina, 2024.</li>
+<li>D. Roy, X. Zhang, R. Bhave, C. Bansal, P. Las-Casas, R. Fonseca ve S. Rajmohan, "Exploring LLM-based agents for root cause analysis," arXiv:2403.04123, 2024.</li>
+<li>Z. Wang, A. Cornacchia, A. Sacco, F. Galante, M. Canini ve D. Jiang, "A network arena for benchmarking AI agents on network troubleshooting," arXiv:2512.16381, 2025.</li>
+<li>P. Kazemian, G. Varghese ve N. McKeown, "Header space analysis: Static checking for networks," <i>Proc. 9th USENIX Symp. on Networked Systems Design and Implementation (NSDI)</i>, San Jose, 2012.</li>
+<li>A. Fogel, S. Fung, L. Pedrosa, M. Walraed-Sullivan, R. Govindan, R. Mahajan ve T. Millstein, "A general approach to network configuration analysis," <i>Proc. 12th USENIX Symp. on Networked Systems Design and Implementation (NSDI)</i>, Oakland, 2015.</li>
+<li>R. Beckett, A. Gupta, R. Mahajan ve D. Walker, "A general approach to network configuration verification," <i>Proc. ACM SIGCOMM</i>, Los Angeles, 2017, doi: 10.1145/3098822.3098834.</li>
+<li>H. H. Liu, Y. Zhu, J. Padhye, J. Cao, S. Tallapragada, N. P. Lopes, A. Rybalchenko, G. Lu ve L. Yuan, "CrystalNet: Faithfully emulating large production networks," <i>Proc. 26th ACM Symp. on Operating Systems Principles (SOSP)</i>, Şangay, 2017, doi: 10.1145/3132747.3132759.</li>
+<li>ITU-T, "Digital twin network – Requirements and architecture," Recommendation Y.3090, Şub. 2022.</li>
+<li>C. Zhou vd., "Network digital twin: Concepts and reference architecture," IRTF NMRG, Internet-Draft draft-irtf-nmrg-network-digital-twin-arch-12, Şub. 2026 (çalışma sürmektedir).</li>
+<li>A. Clemm, L. Ciavaglia, L. Z. Granville ve J. Tantsura, "Intent-based networking – Concepts and definitions," RFC 9315, IRTF, Eki. 2022.</li>
+<li>J. Auge, S. Betts, G. Carofiglio, G. Grassi, M. Gysi ve J. K. d'Souza, "Aether: Network validation using agentic AI and digital twin," arXiv:2604.18233, 2026 (hakem denetiminden geçmemiş ön baskı).</li>
+<li>J. Moy, "OSPF version 2," RFC 2328, STD 54, Nis. 1998.</li>
+<li>Y. Rekhter, T. Li ve S. Hares, "A Border Gateway Protocol 4 (BGP-4)," RFC 4271, Oca. 2006.</li>
+<li>OWASP Foundation, "OWASP Top 10 for LLM Applications 2025," OWASP GenAI Security Project, 2024.</li>
+<li>NIST, "Security and privacy controls for information systems and organizations," NIST SP 800-53 Rev. 5, Eyl. 2020.</li>
+<li>NIST, "Artificial intelligence risk management framework (AI RMF 1.0)," NIST AI 100-1, Oca. 2023.</li>
+<li>ISO/IEC, "Information security, cybersecurity and privacy protection – Information security management systems – Requirements," ISO/IEC 27001:2022, Eki. 2022.</li>
+<li>E. B. Wilson, "Probable inference, the law of succession, and statistical inference," <i>Journal of the American Statistical Association</i>, c. 22, sy. 158, ss. 209–212, 1927.</li>
+<li>L. D. Brown, T. T. Cai ve A. DasGupta, "Interval estimation for a binomial proportion," <i>Statistical Science</i>, c. 16, sy. 2, ss. 101–133, 2001, doi: 10.1214/ss/1009213286.</li>
+<li>M. Scazzariello, L. Ariemma ve T. Caiazzi, "Kathará: A lightweight network emulation system," <i>Proc. IEEE/IFIP Network Operations and Management Symp. (NOMS)</i>, 2020, doi: 10.1109/NOMS47738.2020.9110351.</li>
+<li>Containerlab, "Containerlab documentation." [Çevrimiçi]. Erişim: https://containerlab.dev</li>
+<li>FRRouting Project, "FRRouting user guide." [Çevrimiçi]. Erişim: https://docs.frrouting.org</li>
+<li>Venice AI, "Models API: deepseek-v4-1-flash fiyatlandırması." [Çevrimiçi]. Erişim tarihi: 25 Eki. 2026.</li>
+</ol>
+</main>
+</body>
+</html>

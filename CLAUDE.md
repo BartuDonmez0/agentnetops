@@ -171,3 +171,6 @@ Henüz yapılmadı (öncelik sırasıyla):
 - **Tunahan devir rehberi:** şablon `docs/RAPOR-REHBERI.sablon.md` → `docs/RAPOR-REHBERI.md` +
   `results/raporlar/AgentNetOps-Devir-Raporu-Tunahan.pdf` (aynı `make doc`). RAPOR-REHBERI.md'yi elle düzenleme.
 - Servisler systemd'de (§2). Konsol "ne oldu?" açıklamaları `src/agentnetops/insights.py` (test: tests/test_insights.py).
+- **Akademik 1. rapor** (Tasarım dersi, Sakarya kapağı): `docs/akademik-rapor/` → `AgentNetOps-1-Rapor.pdf`.
+  Metin `rapor.sablon.html`, sayılar `veri.json` (sunucuda `veri.py`), derleme Mac'te `python3 build.py`
+  (Chrome başsız; şekiller vektörel SVG). Kaynakçanın tamamı birincil kaynaklardan doğrulandı; uydurma künye ekleme.
