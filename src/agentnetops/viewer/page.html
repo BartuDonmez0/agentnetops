@@ -6,87 +6,76 @@
 <title>AgentNetOps operasyon konsolu</title>
 <style>
   :root {
-    --bg:#0b1020; --bg2:#0f172a; --panel:#111a2e; --panel2:#16213a; --ink:#e6edf7; --muted:#8a9bb8; --line:#23304d;
-    --up:#22c55e; --deg:#f59e0b; --down:#ef4444; --unk:#64748b; --info:#38bdf8; --accent:#818cf8; --flow:#38bdf8;
-    --grpA:rgba(56,189,248,.06); --grpB:rgba(129,140,248,.07); --glow:0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.35);
-  }
-  @media (prefers-color-scheme: light) {
-    :root { --bg:#eef2f8; --bg2:#e7ecf5; --panel:#ffffff; --panel2:#f6f8fc; --ink:#0f172a; --muted:#5b6b85; --line:#d7deea;
-            --grpA:rgba(56,189,248,.08); --grpB:rgba(129,140,248,.08); --glow:0 0 0 1px var(--line), 0 8px 24px rgba(15,23,42,.08); }
+    --bg:#e6e6e6; --panel:#ffffff; --panel2:#f5f5f5; --ink:#1e1e1e; --muted:#666666; --line:#c4c4c4; --line2:#dddddd;
+    --up:#2e8b2e; --deg:#e08a00; --down:#cc2222; --unk:#8c8c8c; --info:#3f5060; --accent:#3f5060; --flow:#2e8b2e;
+    --cable:#1e1e1e; --grid:#eeeeee;
   }
   * { box-sizing:border-box; }
-  body { margin:0; font:13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink);
-         background: radial-gradient(1200px 600px at 10% -10%, rgba(129,140,248,.18), transparent 60%),
-                     radial-gradient(900px 500px at 100% 0%, rgba(56,189,248,.14), transparent 55%), var(--bg); min-height:100vh; }
-  header { display:flex; align-items:center; gap:14px; padding:12px 18px; flex-wrap:wrap; position:sticky; top:0; z-index:5;
-           background:linear-gradient(180deg, var(--bg) 70%, transparent); }
-  .brand { font-weight:800; letter-spacing:.2px; font-size:15px; display:flex; align-items:center; gap:8px; }
-  .brand i { width:10px; height:10px; border-radius:50%; background:var(--accent); box-shadow:0 0 12px var(--accent); }
-  .status { padding:6px 14px; border-radius:999px; font-weight:800; font-size:12px; letter-spacing:.6px; color:#fff; }
-  .status.ok { background:linear-gradient(90deg,#16a34a,#22c55e); box-shadow:0 0 18px rgba(34,197,94,.45); }
-  .status.warning { background:linear-gradient(90deg,#d97706,#f59e0b); box-shadow:0 0 18px rgba(245,158,11,.45); }
-  .status.critical { background:linear-gradient(90deg,#b91c1c,#ef4444); box-shadow:0 0 22px rgba(239,68,68,.6); animation:beat 1.2s infinite; }
-  .status.info { background:#475569; }
-  @keyframes beat { 50% { transform:scale(1.04); } }
-  .kpis { display:flex; gap:8px; flex-wrap:wrap; }
-  .kpi { background:var(--panel); box-shadow:var(--glow); border-radius:10px; padding:5px 10px; display:flex; gap:6px; align-items:baseline; }
-  .kpi b { font-size:15px; } .kpi span { color:var(--muted); font-size:11px; }
-  .right { margin-left:auto; color:var(--muted); font-size:12px; display:flex; gap:12px; align-items:center; }
-  main { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr); gap:14px; padding:4px 18px 18px; }
+  body { margin:0; font:12px/1.45 "Segoe UI", Tahoma, Arial, sans-serif; color:var(--ink); background:var(--bg); min-height:100vh; }
+  header { display:flex; align-items:center; gap:12px; padding:6px 12px; flex-wrap:wrap; position:sticky; top:0; z-index:5;
+           background:#f3f3f3; border-bottom:1px solid var(--line); }
+  .brand { font-weight:600; font-size:13px; display:flex; align-items:center; gap:8px; }
+  .brand i { width:12px; height:12px; border-radius:1px; background:#5f7488; }
+  .status { padding:2px 10px; border:1px solid currentColor; border-radius:2px; font-weight:600; font-size:11px; letter-spacing:.3px; background:#fff; }
+  .status.ok { color:var(--up); } .status.warning { color:var(--deg); } .status.critical { color:var(--down); } .status.info { color:var(--muted); }
+  .kpis { display:flex; gap:0; flex-wrap:wrap; border:1px solid var(--line); background:#fff; }
+  .kpi { padding:2px 10px; display:flex; gap:5px; align-items:baseline; border-left:1px solid var(--line2); }
+  .kpi:first-child { border-left:none; }
+  .kpi b { font-size:12px; } .kpi span { color:var(--muted); font-size:11px; }
+  .right { margin-left:auto; color:var(--muted); font-size:11px; display:flex; gap:12px; align-items:center; }
+  main { display:grid; grid-template-columns:minmax(0,1.75fr) minmax(320px,1fr); gap:8px; padding:8px; }
   @media (max-width:1000px) { main { grid-template-columns:1fr; } }
-  .card { background:linear-gradient(180deg, var(--panel), var(--panel2)); border-radius:14px; box-shadow:var(--glow); padding:12px 14px; }
-  .card h2 { margin:0 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); display:flex; align-items:center; gap:8px; }
-  .card h2 .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); }
-  .span2 { grid-column:1 / -1; } .stack { display:flex; flex-direction:column; gap:14px; }
-  .row3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:2px; padding:0 0 8px; }
+  .card h2 { margin:0 0 8px; padding:5px 10px; font-size:11px; font-weight:600; color:#333; background:var(--panel2);
+             border-bottom:1px solid var(--line); display:flex; align-items:center; gap:8px; }
+  .card > :not(h2) { margin-left:10px; margin-right:10px; }
+  .card h2 .dot { display:none; }
+  .span2 { grid-column:1 / -1; } .stack { display:flex; flex-direction:column; gap:8px; }
+  .row3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
   @media (max-width:1000px) { .row3 { grid-template-columns:1fr; } }
   svg { width:100%; height:auto; display:block; }
-  .lbl { font-size:12px; font-weight:800; fill:var(--ink); pointer-events:none; }
-  .sub { font-size:9px; fill:var(--muted); pointer-events:none; }
-  .ifl { font-size:9px; fill:var(--muted); }
-  .grpl { font-size:11px; font-weight:700; fill:var(--muted); letter-spacing:.5px; }
-  .node { cursor:pointer; transition:transform .2s; } .node:hover { filter:brightness(1.25); }
-  .pulse { animation:pulse 1.1s ease-in-out infinite; }
-  @keyframes pulse { 0%,100% { stroke-opacity:1; } 50% { stroke-opacity:.25; } }
-  .flow { fill:none; stroke-width:3; stroke-linecap:round; stroke-dasharray:2 10; animation:move 1.1s linear infinite; opacity:.95; }
-  @keyframes move { to { stroke-dashoffset:-24; } }
+  #topo { border:1px solid var(--line2); background:#fff; }
+  .lbl, .sub, .ifl { paint-order:stroke; stroke:#fff; stroke-width:3px; stroke-linejoin:round; }
+  .lbl { font-size:11px; font-weight:600; fill:#1e1e1e; pointer-events:none; }
+  .sub { font-size:9px; fill:#666; pointer-events:none; }
+  .ifl { font-size:9px; fill:#555; }
+  .grpl { font-size:10px; font-weight:600; fill:#777; }
+  .node { cursor:pointer; } .node:hover .hl { stroke:#1f5fa8; stroke-width:1; }
   .legend { display:flex; flex-wrap:wrap; gap:14px; color:var(--muted); font-size:11px; margin-top:6px; align-items:center; }
-  .sw { width:20px; height:4px; border-radius:2px; display:inline-block; margin-right:5px; vertical-align:middle; }
-  .toggle { display:inline-flex; gap:6px; align-items:center; cursor:pointer; user-select:none; }
-  .headline { font-size:16px; font-weight:800; margin:2px 0 6px; }
-  .impact { padding:8px 10px; border-radius:10px; font-weight:700; margin-bottom:8px; }
-  .impact.ok { background:rgba(34,197,94,.12); color:var(--up); } .impact.warning { background:rgba(245,158,11,.12); color:var(--deg); }
-  .impact.critical { background:rgba(239,68,68,.14); color:var(--down); } .impact.info { background:rgba(56,189,248,.1); color:var(--info); }
-  .finding { border-left:3px solid var(--line); padding:6px 10px; margin:6px 0; background:rgba(127,127,127,.05); border-radius:0 8px 8px 0; }
-  .finding.critical { border-color:var(--down); } .finding.warning { border-color:var(--deg); } .finding.info { border-color:var(--info); } .finding.ok { border-color:var(--up); }
-  .finding .t { font-weight:700; } .finding .c { color:var(--muted); font-size:12px; margin-top:2px; }
-  code, .cmd { font:11px ui-monospace, SFMono-Regular, Menlo, monospace; background:rgba(127,127,127,.14); padding:1px 6px; border-radius:6px; }
+  .sw { width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:5px; vertical-align:middle; }
+  .toggle { display:inline-flex; gap:5px; align-items:center; cursor:pointer; user-select:none; font-weight:400; }
+  .headline { font-size:13px; font-weight:600; margin:2px 0 6px; }
+  .impact { padding:5px 8px; border:1px solid currentColor; border-radius:2px; margin-bottom:8px; background:#fff; font-weight:600; }
+  .impact.ok { color:var(--up); } .impact.warning { color:var(--deg); } .impact.critical { color:var(--down); } .impact.info { color:var(--info); }
+  .finding { border:1px solid var(--line2); border-left:3px solid var(--line); padding:5px 8px; margin:5px 0; background:#fafafa; }
+  .finding.critical { border-left-color:var(--down); } .finding.warning { border-left-color:var(--deg); } .finding.info { border-left-color:var(--info); } .finding.ok { border-left-color:var(--up); }
+  .finding .t { font-weight:600; } .finding .c { color:var(--muted); font-size:11px; margin-top:2px; }
+  code, .cmd { font:11px Consolas, "Courier New", monospace; background:#f0f0f0; border:1px solid #dcdcdc; padding:0 5px; }
   .cmd { display:inline-block; margin:4px 4px 0 0; cursor:copy; }
-  .steps { display:flex; gap:6px; flex-wrap:wrap; }
-  .step { flex:1 1 90px; min-width:84px; border-radius:10px; padding:8px; background:rgba(127,127,127,.06); border:1px solid var(--line); text-align:center; }
-  .step .n { font-size:11px; color:var(--muted); } .step .v { font-weight:800; font-size:13px; margin-top:2px; }
-  .step.done { border-color:rgba(34,197,94,.5); background:rgba(34,197,94,.08); }
-  .step.bad { border-color:rgba(239,68,68,.6); background:rgba(239,68,68,.1); }
-  .step.now { border-color:var(--accent); box-shadow:0 0 0 2px rgba(129,140,248,.35); animation:beat 1.4s infinite; }
-  table { width:100%; border-collapse:collapse; font-size:12px; }
-  td, th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
-  th { color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.5px; }
-  .ok { color:var(--up); font-weight:700; } .bad { color:var(--down); font-weight:700; } .warn { color:var(--deg); font-weight:700; } .muted { color:var(--muted); }
-  .bar { height:8px; border-radius:6px; background:rgba(127,127,127,.18); overflow:hidden; position:relative; }
-  .bar > i { position:absolute; inset:0 auto 0 0; border-radius:6px; }
-  .bar > em { position:absolute; top:-2px; bottom:-2px; border-left:2px solid var(--ink); border-right:2px solid var(--ink); opacity:.35; }
-  .gate-row { display:grid; grid-template-columns:120px 1fr 120px; gap:10px; align-items:center; margin:7px 0; }
-  .big { font-size:26px; font-weight:900; letter-spacing:-.5px; }
-  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:8px; }
-  .tile { background:rgba(127,127,127,.07); border-radius:10px; padding:8px; text-align:center; }
-  .tile .k { font-size:11px; color:var(--muted); }
-  .ev { font-size:12px; padding:4px 0; border-bottom:1px dashed var(--line); display:flex; gap:8px; }
-  .ev .tm { color:var(--muted); width:64px; flex:none; }
-  .chip { font-size:10px; padding:1px 7px; border-radius:999px; background:rgba(129,140,248,.16); color:var(--accent); font-weight:700; }
-  dialog { border:none; border-radius:16px; padding:0; background:var(--panel); color:var(--ink); box-shadow:0 30px 80px rgba(0,0,0,.5); width:min(560px, 92vw); }
-  dialog::backdrop { background:rgba(2,6,23,.6); backdrop-filter:blur(2px); }
-  .dlg { padding:16px 18px; } .dlg h3 { margin:0 0 4px; font-size:18px; } .close { float:right; cursor:pointer; color:var(--muted); font-size:18px; }
-  .empty { color:var(--muted); font-style:italic; }
+  .steps { display:flex; gap:0; flex-wrap:wrap; border:1px solid var(--line); }
+  .step { flex:1 1 90px; min-width:84px; padding:5px 6px; border-left:1px solid var(--line2); border-top:3px solid #e0e0e0; text-align:center; background:#fff; }
+  .step:first-child { border-left:none; }
+  .step .n { font-size:10px; color:var(--muted); } .step .v { font-weight:600; font-size:12px; margin-top:1px; }
+  .step.done { border-top-color:#5f7488; } .step.bad { border-top-color:var(--down); } .step.now { border-top-color:#1e1e1e; background:#f4f4f4; }
+  table { width:calc(100% - 20px); border-collapse:collapse; font-size:11px; }
+  td, th { padding:3px 6px; border-bottom:1px solid #e4e4e4; text-align:left; vertical-align:top; }
+  th { color:#333; font-weight:600; background:#f5f5f5; border-bottom:1px solid var(--line); }
+  .ok { color:var(--up); font-weight:600; } .bad { color:var(--down); font-weight:600; } .warn { color:var(--deg); font-weight:600; } .muted { color:var(--muted); }
+  .bar { height:10px; background:#ececec; border:1px solid #d0d0d0; position:relative; }
+  .bar > i { position:absolute; inset:0 auto 0 0; }
+  .bar > em { position:absolute; top:-3px; bottom:-3px; border-left:1px solid #333; border-right:1px solid #333; opacity:.6; }
+  .gate-row { display:grid; grid-template-columns:110px 1fr 110px; gap:8px; align-items:center; margin:5px 0; }
+  .big { font-size:18px; font-weight:600; }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:0; margin-bottom:8px; border:1px solid var(--line); }
+  .tile { padding:6px; text-align:center; border-left:1px solid var(--line2); } .tile:first-child { border-left:none; }
+  .tile .k { font-size:10px; color:var(--muted); }
+  .ev { font-size:11px; padding:3px 0; border-bottom:1px solid #eeeeee; display:flex; gap:8px; }
+  .ev .tm { color:var(--muted); width:58px; flex:none; font-family:Consolas, monospace; }
+  .chip { font-size:10px; padding:0 5px; border:1px solid #cfcfcf; background:#f3f3f3; color:#333; }
+  dialog { border:1px solid #888; border-radius:2px; padding:0; background:#fff; color:var(--ink); box-shadow:0 8px 24px rgba(0,0,0,.25); width:min(560px, 92vw); }
+  dialog::backdrop { background:rgba(0,0,0,.25); }
+  .dlg { padding:12px 14px; } .dlg h3 { margin:0 0 4px; font-size:14px; } .close { float:right; cursor:pointer; color:var(--muted); font-size:14px; }
+  .empty { color:var(--muted); }
 </style>
 </head>
 <body>
@@ -99,16 +88,15 @@
 <main>
   <section class="card">
     <h2><span class="dot"></span>Canlı topoloji
-      <label class="toggle" style="margin-left:auto; text-transform:none; letter-spacing:0"><input type="checkbox" id="flows" checked>trafik akışları</label>
+      <label class="toggle" style="margin-left:auto"><input type="checkbox" id="flows" checked>trafik (PDU)</label>
     </h2>
     <svg id="topo" viewBox="0 0 900 420" role="img" aria-label="Ağ topolojisi"></svg>
     <div class="legend">
-      <span><i class="sw" style="background:var(--up)"></i>sağlam</span>
-      <span><i class="sw" style="background:var(--deg)"></i>link açık, komşuluk yok</span>
-      <span><i class="sw" style="background:var(--down)"></i>kapalı</span>
-      <span><i class="sw" style="background:var(--unk)"></i>veri yok</span>
-      <span><i class="sw" style="background:var(--flow)"></i>gözlenen trafik (sapma: kırmızı)</span>
-      <span>kalın çizgi = BGP · kesikli = erişim · cihaza tıkla: ayrıntı</span>
+      <span><i class="sw" style="background:#2e8b2e"></i>bağlantı açık</span>
+      <span><i class="sw" style="background:#e08a00"></i>link açık, komşuluk yok</span>
+      <span><i class="sw" style="background:#cc2222"></i>bağlantı kapalı</span>
+      <span><i class="sw" style="background:#8c8c8c"></i>veri yok</span>
+      <span>zarf = izlenen trafik (kırmızı nokta: beklenen yoldan sapma) · cihaza tıkla: arayüzler ve rota</span>
     </div>
   </section>
 
@@ -170,45 +158,83 @@ let LAST = null;
 
 function kpi(v, k, cls='') { return `<div class="kpi"><b class="${cls}">${v}</b><span>${k}</span></div>`; }
 
+// Packet Tracer benzeri çizim: yönlendirici = mavi silindir + dört ok, istemci = PC, web = sunucu kasası;
+// kablolar siyah, uçlarda bağlantı ışığı; trafik akışı yol boyunca hareket eden zarf (PDU).
+const LIGHT = {up:'#2e8b2e', degraded:'#e08a00', down:'#cc2222', unknown:'#8c8c8c'};
+
+function routerIcon(x, y) {
+  const rx = 24, ry = 8, h = 16;
+  return `<path class="hl" d="M${x - rx},${y - 4} v${h} a${rx},${ry} 0 0 0 ${2 * rx},0 v${-h}" fill="#5f7488" stroke="#3f5060" stroke-width=".8"/>
+    <ellipse class="hl" cx="${x}" cy="${y - 4}" rx="${rx}" ry="${ry}" fill="#7d92a6" stroke="#3f5060" stroke-width=".8"/>
+    <g stroke="#fff" stroke-width="1.6" fill="#fff" stroke-linecap="round">
+      <line x1="${x - 13}" y1="${y - 7}" x2="${x - 4}" y2="${y - 4.6}"/><path d="M${x - 4},${y - 4.6} l-3.2,-2.6 l-.5,3.4z"/>
+      <line x1="${x + 13}" y1="${y - 1}" x2="${x + 4}" y2="${y - 3.4}"/><path d="M${x + 4},${y - 3.4} l3.2,2.6 l.5,-3.4z"/>
+      <line x1="${x + 4}" y1="${y - 8.5}" x2="${x + 13}" y2="${y - 9.8}"/><path d="M${x + 13},${y - 9.8} l-3.4,-1.8 l.4,3.4z"/>
+      <line x1="${x - 4}" y1="${y + .5}" x2="${x - 13}" y2="${y + 1.8}"/><path d="M${x - 13},${y + 1.8} l3.4,1.8 l-.4,-3.4z"/>
+    </g>`;
+}
+function pcIcon(x, y) {
+  return `<rect class="hl" x="${x - 16}" y="${y - 15}" width="32" height="22" rx="1.5" fill="#d6d6d6" stroke="#555" stroke-width=".8"/>
+    <rect x="${x - 13}" y="${y - 12}" width="26" height="16" fill="#b8c4cf" stroke="#7a8794" stroke-width=".5"/>
+    <rect x="${x - 3}" y="${y + 7}" width="6" height="5" fill="#bdbdbd" stroke="#555" stroke-width=".6"/>
+    <rect x="${x - 12}" y="${y + 12}" width="24" height="3" rx="1" fill="#cfcfcf" stroke="#555" stroke-width=".6"/>`;
+}
+function serverIcon(x, y) {
+  let s = `<rect class="hl" x="${x - 13}" y="${y - 18}" width="26" height="34" rx="1.5" fill="#d4d4d4" stroke="#555" stroke-width=".8"/>`;
+  for (const dy of [-13, -7, -1]) s += `<rect x="${x - 9}" y="${y + dy}" width="18" height="4" fill="#a9a9a9" stroke="#666" stroke-width=".4"/>`;
+  return s + `<circle cx="${x + 7}" cy="${y + 10}" r="1.6" fill="#666"/>`;
+}
+
 function topology(d) {
   const nodes = Object.fromEntries((d.nodes || []).map(n => [n.id, n]));
   const byAddr = {}; for (const n of d.nodes || []) if (n.loopback) byAddr[n.loopback] = n.id;
   const out = [];
-  out.push(`<defs><filter id="gl"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    <linearGradient id="rt" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1e293b"/><stop offset="1" stop-color="#0f172a"/></linearGradient></defs>`);
-  (d.layout?.groups || []).forEach((g, i) => out.push(
-    `<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="16" style="fill:${i ? 'var(--grpB)' : 'var(--grpA)'};stroke:var(--line)"/>` +
-    `<text class="grpl" x="${g.x + 14}" y="${g.y + 22}">${esc(g.label)}</text>`));
+  out.push(`<defs><pattern id="grd" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern>
+    <g id="pdu"><rect x="-6" y="-4" width="12" height="8" fill="#fff" stroke="#333" stroke-width=".8"/><path d="M-6,-4 L0,1 L6,-4" fill="none" stroke="#333" stroke-width=".8"/></g></defs>
+    <rect x="0" y="0" width="900" height="420" fill="url(#grd)"/>`);
+  (d.layout?.groups || []).forEach(g => out.push(
+    `<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" fill="none" stroke="#a8a8a8" stroke-dasharray="4 3"/>` +
+    `<text class="grpl" x="${g.x + 8}" y="${g.y + 15}">${esc(g.label)}</text>`));
   for (const l of d.links || []) {
     const a = nodes[l.a], b = nodes[l.b]; if (!a || a.x == null || !b || b.x == null) continue;
-    const w = (l.protocol === 'ebgp' || l.protocol === 'ibgp') ? 6 : 4, dash = l.protocol === 'access' ? '7 5' : 'none';
-    const bad = l.state !== 'up';
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+    const gap = n => n.kind === 'router' ? 32 : 26;
+    const p1 = [a.x + ux * gap(a), a.y + uy * gap(a)], p2 = [b.x - ux * gap(b), b.y - uy * gap(b)];
+    const thin = l.protocol === 'access';
+    const col = LIGHT[l.state] || LIGHT.unknown;
+    const ifPos = (p, s) => [p[0] + ux * s * 16 - uy * 12, p[1] + uy * s * 16 + ux * 12];
+    const i1 = ifPos(p1, 1), i2 = ifPos(p2, -1);
     out.push(`<g><title>${esc(l.a)}:${esc(l.a_if)} ${esc(l.a_ip)} ↔ ${esc(l.b)}:${esc(l.b_if)} ${esc(l.b_ip)} · ${esc(l.subnet)} · ${esc(l.protocol)} · ${esc(TR[l.state])}: ${esc(l.reason)}</title>
-      <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${bad ? 'pulse' : ''}" style="stroke:${C[l.state]};stroke-width:${w};stroke-dasharray:${dash};stroke-linecap:round;opacity:${bad ? 1 : .8}"/>
-      <text class="ifl" x="${a.x + (b.x - a.x) * .2}" y="${a.y + (b.y - a.y) * .2 - 6}">${esc(l.a_if)}</text>
-      <text class="ifl" x="${a.x + (b.x - a.x) * .8}" y="${a.y + (b.y - a.y) * .8 - 6}">${esc(l.b_if)}</text>
-      ${bad ? `<text class="ifl" x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2 + 16}" text-anchor="middle" style="fill:${C[l.state]};font-weight:700">${esc(l.reason)}</text>` : ''}</g>`);
+      <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--cable)" stroke-width="${thin ? 1.2 : 1.8}"/>
+      <circle cx="${p1[0]}" cy="${p1[1]}" r="3.6" fill="${col}" stroke="#fff" stroke-width=".8"/>
+      <circle cx="${p2[0]}" cy="${p2[1]}" r="3.6" fill="${col}" stroke="#fff" stroke-width=".8"/>
+      <text class="ifl" x="${i1[0]}" y="${i1[1] + 3}" text-anchor="middle">${esc(l.a_if)}</text>
+      <text class="ifl" x="${i2[0]}" y="${i2[1] + 3}" text-anchor="middle">${esc(l.b_if)}</text>
+      ${l.state !== 'up' ? `<text class="ifl" x="${(a.x + b.x) / 2 - uy * 14}" y="${(a.y + b.y) / 2 + ux * 14 + 3}" text-anchor="middle" style="fill:${col};font-weight:600">${esc(l.reason)}</text>` : ''}</g>`);
+  }
+  for (const n of d.nodes || []) {
+    if (n.x == null) continue;
+    const icon = n.kind === 'router' ? routerIcon(n.x, n.y) : (n.id === 'web' ? serverIcon(n.x, n.y) : pcIcon(n.x, n.y));
+    const below = n.kind === 'router' ? 30 : 28;
+    const sub = n.kind === 'router' ? `FRR · AS ${n.asn ?? ''}` : (n.loopback || '');
+    const warn = (n.state === 'down' || n.state === 'degraded')
+      ? `<rect x="${n.x + 18}" y="${n.y - 26}" width="12" height="12" fill="${LIGHT[n.state]}"/><text x="${n.x + 24}" y="${n.y - 16.5}" text-anchor="middle" style="font-size:10px;font-weight:700;fill:#fff">!</text>` : '';
+    out.push(`<g class="node" data-id="${esc(n.id)}"><title>${esc(n.id)} — tıkla: ayrıntı</title>${icon}${warn}
+      <text class="lbl" x="${n.x}" y="${n.y + below}" text-anchor="middle">${esc(n.id)}</text>
+      <text class="sub" x="${n.x}" y="${n.y + below + 11}" text-anchor="middle">${esc(sub)}</text></g>`);
   }
   if (document.getElementById('flows').checked) {
     (d.paths || []).forEach((p, k) => {
       if (!p.observed || !nodes[p.source]) return;
-      const tgt = byAddr[p.target]; const seq = [p.source, ...p.observed, ...(tgt ? [tgt] : [])].map(id => nodes[id]).filter(n => n && n.x != null);
+      const tgt = byAddr[p.target];
+      const seq = [p.source, ...p.observed, ...(tgt ? [tgt] : [])].map(id => nodes[id]).filter(n => n && n.x != null);
       if (seq.length < 2) return;
-      const off = (k % 3 - 1) * 4;
-      const pts = seq.map(n => `${n.x + off},${n.y + off}`).join(' ');
-      out.push(`<polyline class="flow" points="${pts}" style="stroke:${p.ok === false ? 'var(--down)' : 'var(--flow)'}"><title>${esc(p.source)} → ${esc(p.target)}: ${esc((p.observed || []).join(' › '))}${p.ok === false ? ' (beklenen ' + esc(p.expected.join(' › ')) + ')' : ''}</title></polyline>`);
+      const path = 'M' + seq.map(n => `${n.x},${n.y}`).join(' L');
+      const bad = p.ok === false, dur = 1.6 * (seq.length - 1);
+      out.push(`<g><title>${esc(p.source)} → ${esc(p.target)}: ${esc((p.observed || []).join(' › '))}${bad ? ' (beklenen ' + esc(p.expected.join(' › ')) + ')' : ''}</title>
+        <use href="#pdu" style="${bad ? 'filter:none' : ''}"><animateMotion dur="${dur}s" begin="${(k * .7).toFixed(1)}s" repeatCount="indefinite" path="${path}"/></use>
+        ${bad ? `<circle r="3" fill="#cc2222"><animateMotion dur="${dur}s" begin="${(k * .7).toFixed(1)}s" repeatCount="indefinite" path="${path}"/></circle>` : ''}</g>`);
     });
-  }
-  for (const n of d.nodes || []) {
-    if (n.x == null) continue;
-    const r = n.kind === 'router' ? 25 : 18, bad = n.state === 'down' || n.state === 'degraded';
-    const shape = n.kind === 'router'
-      ? `<circle cx="${n.x}" cy="${n.y}" r="${r}" style="fill:url(#rt);stroke:${C[n.state]};stroke-width:4" ${bad ? 'class="pulse" filter="url(#gl)"' : ''}/>`
-      : `<rect x="${n.x - r}" y="${n.y - r}" width="${2 * r}" height="${2 * r}" rx="8" style="fill:url(#rt);stroke:${C[n.state]};stroke-width:4" ${bad ? 'class="pulse" filter="url(#gl)"' : ''}/>`;
-    const sub = n.kind === 'router' ? `AS ${n.asn ?? ''}` : (n.loopback || '');
-    out.push(`<g class="node" data-id="${esc(n.id)}"><title>${esc(n.id)} — tıkla: ayrıntı</title>${shape}
-      <text class="lbl" x="${n.x}" y="${n.y + 4}" text-anchor="middle" style="fill:#e6edf7">${esc(n.id)}</text>
-      <text class="sub" x="${n.x}" y="${n.y + r + 13}" text-anchor="middle">${esc(sub)}</text></g>`);
   }
   const svg = document.getElementById('topo'); svg.innerHTML = out.join('');
   svg.querySelectorAll('.node').forEach(g => g.addEventListener('click', () => detail(g.dataset.id)));
@@ -247,7 +273,7 @@ function render(d) {
     kpi(`${s.probes_ok}/${s.probes_total}`, 'erişim', s.probes_ok === s.probes_total ? 'ok' : 'bad') +
     kpi(al == null ? '?' : al.filter(a => a.state === 'firing').length, 'alarm', al && al.some(a => a.state === 'firing') ? 'bad' : 'ok');
   document.getElementById('age').textContent = d.age_s == null ? '' : `veri ${d.age_s} sn önce${d.stale ? ' ⚠' : ''}`;
-  document.getElementById('lock').innerHTML = d.lock ? `🔒 ${esc(d.lock.split(' ').slice(1).join(' '))}` : '';
+  document.getElementById('lock').innerHTML = d.lock ? `kilit: ${esc(d.lock.split(' ').slice(1).join(' '))}` : '';
   document.getElementById('clock').textContent = new Date().toLocaleTimeString('tr-TR');
 
   topology(d);
@@ -289,7 +315,7 @@ function render(d) {
   if (!g) document.getElementById('gate').innerHTML = '<div class="empty">Deney verisi yok</div>';
   else {
     const labels = {none:'Bariyer yok', policy_v1:'Politika v1', policy:g.conditions.policy_v1 ? 'Politika v2' : 'Politika', twin:'Dijital ikiz', all:'Tüm bariyerler'};
-    const colors = {none:'#64748b', policy_v1:'#fbbf24', policy:'#f59e0b', twin:'#38bdf8', all:'#22c55e'};
+    const colors = {none:'#5f7488', policy_v1:'#5f7488', policy:'#5f7488', twin:'#5f7488', all:'#3f5060'};
     const v = g.validation || {};
     document.getElementById('gate').innerHTML = `<div class="tiles">
         <div class="tile"><div class="big ok">${g.conditions.all ? g.conditions.all.caught + '/' + g.conditions.all.n : '–'}</div><div class="k">zararlı öneri durduruldu</div></div>

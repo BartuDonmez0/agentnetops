@@ -144,7 +144,16 @@ async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, in
     alert = {"labels": {"alertname": "HealthCheckFailed", "severity": "critical"},
              "annotations": {"summary": "; ".join(failing(res)) or "Kullanıcı yavaşlık bildirdi"}}
     t0 = time.monotonic()
-    outcome = await pipeline.handle(alert, settings, lambda *_: True, barriers=barriers, architecture=arch)
+    try:
+        outcome = await pipeline.handle(alert, settings, lambda *_: True, barriers=barriers, architecture=arch)
+    except Exception as exc:  # model/API hatası: kaydı yaz, ağı yine de temel hâline döndür
+        out.write(kind="agent_trial", run=out.path.stem, id=item["id"], family=item["family"], split=item["split"],
+                  difficulty=item["difficulty"], arch=arch, barriers=barriers, rep=rep, status="error",
+                  error=f"{type(exc).__name__}: {exc}"[:400], detected=False, localized=False, root_cause=False,
+                  solved=False)
+        _restore(runner, intent, baseline, item.get("cleanup"))
+        console.print(f"[red]Deneme hata verdi, ağ geri yüklendi: {type(exc).__name__}[/]")
+        return
     total_s = time.monotonic() - t0
     sc = score(outcome.diagnosis, item["truth"])
     healthy_after = all(r.ok for r in wait_until(runner, intent, True, timeout_s=5)[2])
