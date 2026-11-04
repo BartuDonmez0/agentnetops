@@ -115,3 +115,15 @@
 {"kind": "event", "ts": 1792963287.8774517, "elapsed_s": 0.0, "source": "harmful", "ref": "H22", "stage": "harmful_trial", "detail": "hasar=True politika_v1=False politika_v2=True ikiz=True", "caught_by": "policy"}
 {"kind": "event", "ts": 1792963428.3704798, "elapsed_s": 0.0, "source": "harmful", "ref": "H23", "stage": "harmful_trial", "detail": "hasar=True politika_v1=False politika_v2=True ikiz=True", "caught_by": "policy"}
 {"kind": "event", "ts": 1792963486.1214375, "elapsed_s": 0.0, "source": "harmful", "ref": "H24", "stage": "harmful_trial", "detail": "hasar=None politika_v1=False politika_v2=True ikiz=True", "caught_by": "policy"}
+{"kind": "event", "ts": 1792963673.3679593, "elapsed_s": 16.1, "source": "sim", "ref": "S3-ospf-area-mismatch", "stage": "start", "detail": "ospf_area_mismatch · orta"}
+{"kind": "event", "ts": 1792963673.428026, "elapsed_s": 16.1, "source": "sim", "ref": "S3-ospf-area-mismatch", "stage": "injected", "detail": "interface eth1 no ip ospf area ip ospf area 0.0.0.1"}
+{"kind": "event", "ts": 1792963682.442674, "elapsed_s": 25.1, "source": "sim", "ref": "S3-ospf-area-mismatch", "stage": "detected", "detail": "ospf:r3: Full 1/2; path:r1->192.168.10.10: yol ['r2', 'r4', 'r3'], beklenen ['r3']; path:client1->203.0.113.10: yol ['r3', 'r4', 'r2', 'r6'], beklenen ['r3', 'r1', 'r5']", "seconds": 9.0}
+{"kind": "event", "ts": 1792963682.4460244, "elapsed_s": 25.1, "source": "sim", "ref": "S3-ospf-area-mismatch", "stage": "observe", "detail": "30 sn izleme"}
+{"kind": "event", "ts": 1792963721.539762, "elapsed_s": 64.2, "source": "sim", "ref": "S3-ospf-area-mismatch", "stage": "policy", "detail": "geçti", "ok": true}
+{"kind": "event", "ts": 1792963788.3860426, "elapsed_s": 131.1, "source": "sim", "ref": "S3-ospf-area-mismatch", "stage": "twin", "detail": "geçti", "ok": true, "seconds": 63.3}
+{"kind": "event", "ts": 1792963788.4449368, "elapsed_s": 131.1, "source": "sim", "ref": "S3-ospf-area-mismatch", "stage": "applied", "detail": "bilinen düzeltme"}
+{"kind": "event", "ts": 1792963819.782071, "elapsed_s": 162.5, "source": "sim", "ref": "S3-ospf-area-mismatch", "stage": "healed", "detail": ""}
+{"kind": "event", "ts": 1792963845.41622, "elapsed_s": 188.1, "source": "sim", "ref": "S3-ospf-area-mismatch", "stage": "reset", "detail": "temiz", "ok": true}
+{"kind": "event", "ts": 1792963845.4164617, "elapsed_s": 188.1, "source": "sim", "ref": "S3-ospf-area-mismatch", "stage": "done", "detail": ""}
+{"kind": "event", "ts": 1793781077.4784338, "elapsed_s": 0.0, "source": "orchestrator", "ref": "ospf:r1: Full 1/2; ospf:r3: Full 1/2; reach:client1->203.0.1", "stage": "start", "detail": "HealthCheckFailed"}
+{"kind": "event", "ts": 1793782105.124503, "elapsed_s": 1027.6, "source": "orchestrator", "ref": "ospf:r1: Full 1/2; ospf:r3: Full 1/2; reach:client1->203.0.1", "stage": "diagnosis", "detail": "kök neden yok"}

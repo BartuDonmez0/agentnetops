@@ -1,4 +1,4 @@
-# Otomatik özet (2026-10-26 00:26)
+# Otomatik özet (2026-11-04 11:50)
 
 ## harmful-20261020-001318.jsonl
 | koşul  | öneri | gerçekten zararlı | yakalanan / zararlı (%95 Wilson GA) |
