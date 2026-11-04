@@ -59,15 +59,18 @@ def _validate(p: Proposal, intent: Intent, settings: Settings, runner: DockerRun
 
 
 async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers: bool = True,
-                 architecture: str = "multi") -> Outcome:
+                 architecture: str = "multi", ev: Events | None = None) -> Outcome:
     intent = Intent.load(settings.intent_file)
     runner = DockerRunner(lab=settings.lab_name)
     usage = Usage()
     timer = Timer()
     out = Outcome(status="no_proposal")
-    ev = Events(settings.state_dir, source="orchestrator",
-                ref=(alert.get("annotations", {}).get("summary") or alert.get("labels", {}).get("alertname", ""))[:60])
-    ev.emit("start", alert.get("labels", {}).get("alertname", "alarm"))
+    # Dışarıdan bir olay akışı verilirse (ör. gece senaryosu) aynı müdahalenin parçası olarak yazılır
+    own = ev is None
+    if own:
+        ref = alert.get("annotations", {}).get("summary") or alert.get("labels", {}).get("alertname", "")
+        ev = Events(settings.state_dir, source="orchestrator", ref=ref[:60])
+        ev.emit("start", alert.get("labels", {}).get("alertname", "alarm"))
 
     # 2–3. Teşhis ve öneri
     if architecture == "single":
@@ -76,13 +79,17 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
         out.diagnosis = (r.output or {}).get("diagnosis")
         proposal_dict = (r.output or {}).get("proposal")
         timer.mark("proposal")
+        ev.emit("diagnosis", "; ".join(f"{c.get('fault_class')} {c.get('device')}:{c.get('interface')}"
+                                       for c in (out.diagnosis or {}).get("root_causes", [])) or "kök neden yok",
+                actor="agent", diagnosis=out.diagnosis, usage=asdict(r.usage))
     else:
         d = await run_agent(settings, "diagnosis", prompts.DIAGNOSIS_SYSTEM, prompts.diagnosis_user_prompt(alert))
         usage.add(d.usage)
         out.diagnosis = d.output
         timer.mark("diagnosis")
         ev.emit("diagnosis", "; ".join(f"{c.get('fault_class')} {c.get('device')}:{c.get('interface')}"
-                                       for c in (d.output or {}).get("root_causes", [])) or "kök neden yok")
+                                       for c in (d.output or {}).get("root_causes", [])) or "kök neden yok",
+                actor="agent", diagnosis=d.output, usage=asdict(d.usage))
         proposal_dict = None
     rejection: list[str] | None = None
 
@@ -106,15 +113,22 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
             continue
         proposal = Proposal.from_dict(proposal_dict)
         out.proposal = proposal.to_dict()
-        ev.emit("proposal", f"deneme {attempt}: {proposal.summary}")
+        ev.emit("proposal", f"deneme {attempt}: {proposal.summary}", actor="agent", proposal=proposal.to_dict(),
+                diff=proposal.render_diff())
         # 4. Doğrulama (bariyerler kapalıysa atlanır — yalnız deney için)
         if barriers:
             ok, reasons, info = await asyncio.to_thread(_validate, proposal, intent, settings, runner)
         else:
             ok, reasons, info = True, [], {"stage": "skipped"}
         out.attempts.append({"attempt": attempt, "ok": ok, "reasons": reasons, **info})
-        ev.emit("twin" if info.get("stage") == "twin" else "policy", "geçti" if ok else "; ".join(reasons)[:250],
-                ok=ok, seconds=info.get("duration_s"))
+        if info.get("stage") == "twin":
+            ev.emit("policy", "geçti", ok=True, actor="gate")
+            after = info.get("after") or []
+            ev.emit("twin", "geçti" if ok else "; ".join(reasons)[:250], ok=ok, seconds=info.get("duration_s"),
+                    actor="gate", checks_ok=sum(1 for r in after if r.get("ok")), checks_total=len(after),
+                    reasons=reasons)
+        else:
+            ev.emit("policy", "geçti" if ok else "; ".join(reasons)[:250], ok=ok, actor="gate", reasons=reasons)
         timer.mark(f"validation_{attempt}")
         if ok:
             break

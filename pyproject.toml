@@ -26,6 +26,7 @@ agentnetops-fault = "agentnetops.faults.inject:main"
 agentnetops-validate = "agentnetops.faults.validate:main"
 agentnetops-exp = "agentnetops.experiments.run:main"
 agentnetops-sim = "agentnetops.sim:main"
+agentnetops-demo = "agentnetops.demo:main"
 agentnetops-viewer = "agentnetops.viewer.__main__:main"
 
 [build-system]

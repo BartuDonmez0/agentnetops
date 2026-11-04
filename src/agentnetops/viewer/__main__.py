@@ -4,21 +4,32 @@
     agentnetops-viewer          # make viewer
     GET /            konsol sayfası
     GET /state.json  topoloji + "ne oldu?" açıklamaları + alarmlar + aktif müdahale + geçmiş + güvenlik kapısı
+                     + müdahale sırasındaki MCP çağrıları + dijital ikizin ayakta olup olmadığı
+    GET /cli?device=r1&cmd=ospf_neighbors[&interface=eth1|&peer=…|&prefix=…]
+                     cihaz paneli için SALT OKUNUR komut: MCP ile aynı izin listesi (allowlist.render)
+    GET /cli/catalog izinli komut anahtarları
+    POST /demo/<adım>[?arg=…]  konsol düğmeleri (demo_actions.py); yalnız "X-Demo: 1" başlığıyla, sabit adımlar
 """
 
 from __future__ import annotations
 
 import json
+import subprocess
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 
 from .. import events, insights
 from ..config import load_settings
+from ..intent import Intent
 from ..lablock import holder
+from ..netops import allowlist
+from ..netops.runner import DockerRunner
 from ..reporting import harmful_runs, mean, validation_latest
+from .demo_actions import DemoSession
 
 PAGE = Path(__file__).with_name("page.html")
 _CACHE: dict = {"ts": 0.0, "value": None}
@@ -84,6 +95,57 @@ def gate_stats(runs_dir: Path) -> dict | None:
     return value
 
 
+def mcp_calls(state_dir: Path, since: float, limit: int = 40) -> list[dict]:
+    """Denetim kaydından (state/audit/tools.jsonl) verilen andan sonraki MCP çağrıları."""
+    path = state_dir / "audit" / "tools.jsonl"
+    try:
+        with path.open("rb") as fh:
+            fh.seek(0, 2)
+            fh.seek(max(0, fh.tell() - 200_000))
+            lines = fh.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if r.get("ts", 0) >= since:
+            out.append({k: r.get(k) for k in ("ts", "role", "tool", "params", "status", "error", "duration_ms")})
+    return out[-limit:]
+
+
+def twin_up(lab: str) -> int:
+    """Dijital ikiz lab'ının ayakta olan container sayısı (doğrulama sırasında kurulur, sonra kaldırılır)."""
+    try:
+        r = subprocess.run(["docker", "ps", "-q", "--filter", f"name=clab-{lab}-twin-"], capture_output=True,
+                           text=True, timeout=3)
+        return len(r.stdout.split())
+    except (OSError, subprocess.TimeoutExpired):
+        return 0
+
+
+def cli(settings, query: dict) -> tuple[int, str]:
+    """Salt okunur cihaz komutu; yalnız izin listesindeki anahtarlar ve doğrulanmış parametreler."""
+    q = {k: v[0] for k, v in query.items()}
+    device, key = q.pop("device", ""), q.pop("cmd", "")
+    intent = Intent.load(settings.intent_file)
+    if device not in intent.routers:
+        return 400, f"bilinmeyen yönlendirici: {device}"
+    try:
+        kind, argv = allowlist.render(key, q or None)
+    except allowlist.NotAllowed as exc:
+        return 403, str(exc)
+    runner = DockerRunner(settings.lab_name)
+    out = runner.vtysh(device, argv[0], check=False) if kind == "vtysh" else runner.netns(device, argv, check=False)
+    shown = argv[0] if kind == "vtysh" else " ".join(argv)
+    return 200, f"{device}# {shown}\n{out}"
+
+
+DEMO: DemoSession | None = None
+
+
 def collect(settings) -> dict:
     topo_path = settings.state_dir / "topology.json"
     try:
@@ -105,6 +167,14 @@ def collect(settings) -> dict:
     rows = events.tail(settings.state_dir, 300)
     incs = incidents(rows)
     topo["incident"] = incs[-1] if incs and (not incs[-1]["done"] or time.time() - incs[-1]["started"] < 900) else None
+    inc = topo["incident"]
+    if inc:
+        key = (inc["source"], inc["ref"])
+        inc["events"] = [e for e in rows if e.get("ts", 0) >= inc["started"] - 1
+                         and (e.get("source"), e.get("ref")) == key][-40:]
+        inc["mcp"] = mcp_calls(settings.state_dir, inc["started"] - 1)
+    topo["twin_containers"] = twin_up(settings.lab_name)
+    topo["demo"] = DEMO.status() if DEMO else None
     topo["history"] = [i for i in incs if i["done"]][-8:][::-1]
     topo["events"] = rows[-25:]
     topo["lock"] = holder(settings.state_dir)
@@ -114,11 +184,44 @@ def collect(settings) -> dict:
 
 
 def main() -> None:
+    global DEMO
     settings = load_settings()
+    DEMO = DemoSession(settings)
 
     class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            url = urlparse(self.path)
+            # Özel başlık zorunlu: tarayıcı başka bir siteden bu isteği ön kontrolsüz gönderemez (CORS yok)
+            if not url.path.startswith("/demo/") or self.headers.get("X-Demo") != "1":
+                self.send_error(403)
+                return
+            q = parse_qs(url.query)
+            arg = (q.get("arg") or [None])[0]
+            if url.path == "/demo/oneri":
+                n = min(int(self.headers.get("Content-Length") or 0), 4000)
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                code, text = DEMO.cli_proposal((q.get("device") or [""])[0], body)
+            else:
+                code, text = DEMO.start(url.path.removeprefix("/demo/"), arg)
+            self.send_response(code)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(text.encode())
+
         def do_GET(self):  # noqa: N802
-            if self.path.startswith("/state.json"):
+            url = urlparse(self.path)
+            if url.path == "/cli/catalog":
+                body = json.dumps(allowlist.catalog(), ensure_ascii=False).encode()
+                ctype = "application/json; charset=utf-8"
+            elif url.path == "/cli":
+                code, text = cli(settings, parse_qs(url.query))
+                self.send_response(code)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(text.encode())
+                return
+            elif self.path.startswith("/state.json"):
                 body = json.dumps(collect(settings), ensure_ascii=False, default=str).encode()
                 ctype = "application/json; charset=utf-8"
             elif self.path == "/" or self.path.startswith("/?"):

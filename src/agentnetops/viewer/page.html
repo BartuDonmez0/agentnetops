@@ -72,10 +72,61 @@
   .ev { font-size:11px; padding:3px 0; border-bottom:1px solid #eeeeee; display:flex; gap:8px; }
   .ev .tm { color:var(--muted); width:58px; flex:none; font-family:Consolas, monospace; }
   .chip { font-size:10px; padding:0 5px; border:1px solid #cfcfcf; background:#f3f3f3; color:#333; }
-  dialog { border:1px solid #888; border-radius:2px; padding:0; background:#fff; color:var(--ink); box-shadow:0 8px 24px rgba(0,0,0,.25); width:min(560px, 92vw); }
+  dialog { border:1px solid #888; border-radius:2px; padding:0; background:#fff; color:var(--ink); box-shadow:0 8px 24px rgba(0,0,0,.25); width:min(820px, 94vw); }
   dialog::backdrop { background:rgba(0,0,0,.25); }
   .dlg { padding:12px 14px; } .dlg h3 { margin:0 0 4px; font-size:14px; } .close { float:right; cursor:pointer; color:var(--muted); font-size:14px; }
   .empty { color:var(--muted); }
+
+  header { background:#27313c; border-bottom:1px solid #1b232b; color:#eef2f6; }
+  header .right { color:#b9c4cf; }
+  .brand i { background:#7ba3cc; }
+  header .status { background:#fff; }
+  header .kpis { border-color:#1b232b; }
+  /* olay hikâyesi */
+  .story { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:10px; margin-top:8px; }
+  @media (max-width:1000px) { .story { grid-template-columns:1fr; } }
+  .sec-t { font-size:11px; font-weight:600; color:#333; margin:0 0 4px; }
+  .ev2 { display:grid; grid-template-columns:62px 92px minmax(0,1fr); gap:8px; padding:6px 0; border-bottom:1px solid #ececec; align-items:start; }
+  .ev2 .tm { font:11px Consolas, monospace; color:#777; padding-top:1px; }
+  .tag { display:inline-block; font-size:10px; font-weight:700; padding:1px 6px; border:1px solid; text-align:center; letter-spacing:.3px; }
+  .tag.alarm { color:#a65b00; border-color:#e3b778; background:#fff8ec; }
+  .tag.llm { color:#3d6d99; border-color:#a9c3dc; background:#f1f6fb; }
+  .tag.chat { color:#7a4b9a; border-color:#cdb6dd; background:#f8f3fb; }
+  .tag.gate { color:#3f5060; border-color:#b9c4cf; background:#f4f6f8; }
+  .tag.twin { color:#2c6e6e; border-color:#9ccaca; background:#eff8f8; }
+  .tag.human { color:#333; border-color:#bbb; background:#f6f6f6; }
+  .tag.okt { color:#2e7d32; border-color:#9fcca1; background:#f1f8f1; }
+  .tag.badt { color:#b71c1c; border-color:#e6a3a3; background:#fdf2f2; }
+  .ev2 .b { min-width:0; }
+  .ev2 .h { font-weight:600; }
+  .ev2 .d { color:#555; font-size:11px; margin-top:2px; }
+  .ev2 ul { margin:3px 0 0 16px; padding:0; color:#444; font-size:11px; }
+  pre.diff { margin:4px 0 0; padding:6px 8px; background:#1f262d; color:#dfe6ec; font:11px/1.4 Consolas, monospace; white-space:pre-wrap; border:1px solid #11161b; }
+  pre.diff .add { color:#9ad09e; } pre.diff .del { color:#f0a3a3; } pre.diff .hd { color:#8fb3d6; }
+  .mcp { font:11px Consolas, monospace; border-bottom:1px solid #f0f0f0; padding:3px 0; display:grid; grid-template-columns:56px 82px minmax(0,1fr) 78px; gap:6px; }
+  .mcp .no { color:#b71c1c; font-weight:700; } .mcp .yes { color:#2e7d32; }
+  .mcp .er { grid-column:3 / -1; color:#b71c1c; }
+  .twinbox { border:1px solid #9ccaca; background:#f3fafa; padding:6px 8px; margin-bottom:8px; }
+  .twinbox.on { border-color:#2c6e6e; box-shadow:inset 3px 0 0 #2c6e6e; }
+  /* CLI sekmesi (Packet Tracer'daki gibi) */
+  .tabs { display:flex; gap:0; border-bottom:1px solid #bbb; margin:8px 0 6px; }
+  .tabs b { padding:4px 12px; border:1px solid #bbb; border-bottom:none; margin-right:-1px; cursor:pointer; font-weight:600; font-size:11px; background:#eee; }
+  .tabs b.on { background:#fff; position:relative; top:1px; }
+  .clibtns { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px; }
+  .clibtns button { font:11px "Segoe UI", Tahoma, sans-serif; border:1px solid #aaa; background:#f3f3f3; padding:2px 7px; cursor:pointer; }
+  .clibtns button:hover { background:#e6e6e6; }
+  pre.term { height:300px; overflow:auto; margin:0; background:#000; color:#e8e8e8; font:12px/1.35 Consolas, "Courier New", monospace; padding:8px; white-space:pre; }
+
+  .demobar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:6px 8px; background:#f4f6f8; border:1px solid #c9d1d9; margin-bottom:8px; }
+  .demobar button { font:600 11px "Segoe UI", Tahoma, sans-serif; border:1px solid #8a96a3; background:#fff; padding:4px 10px; cursor:pointer; }
+  .demobar button:hover:not(:disabled) { background:#e9eef3; }
+  .demobar button:disabled { opacity:.45; cursor:default; }
+  .demobar button.p { background:#3f6b98; color:#fff; border-color:#26476a; }
+  .demobar button.w { border-color:#b71c1c; color:#b71c1c; }
+  .demobar .msg { margin-left:auto; color:#333; font-size:11px; }
+  .demobar select { font:11px "Segoe UI", Tahoma, sans-serif; padding:2px; }
+  .demobar .ar { color:#8a96a3; }
+  .cfgbtn { font:600 11px "Segoe UI", Tahoma, sans-serif; border:1px solid #26476a; background:#3f6b98; color:#fff; padding:3px 10px; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -114,9 +165,28 @@
   </div>
 
   <section class="card span2">
-    <h2><span class="dot" style="background:var(--accent)"></span>Aktif müdahale <span id="incRef" class="chip" style="text-transform:none;letter-spacing:0"></span></h2>
+    <h2>Aktif müdahale <span id="incRef" class="chip"></span><span id="twinBadge" style="margin-left:auto"></span></h2>
+    <div class="demobar" id="demobar">
+      <select id="dScen"></select>
+      <button class="p" data-a="ariza">1 · Problem oluştur</button><span class="ar">›</span>
+      <button data-a="mcp">2 · MCP ile kontrol et</button><span class="ar">›</span>
+      <button data-a="sohbet">3a · Sohbet asistanı önerisi</button>
+      <button data-a="llm">3b · LLM teşhis + öneri</button><span class="ar">›</span>
+      <button data-a="politika">4 · Politika</button><span class="ar">›</span>
+      <button data-a="ikiz">5 · Dijital ikiz</button><span class="ar">›</span>
+      <button data-a="uygula">6 · Onayla ve uygula</button>
+      <button class="w" data-a="sifirla">Sıfırla</button>
+      <span class="msg" id="dMsg"></span>
+    </div>
     <div id="steps" class="steps"></div>
     <div id="incNote" class="muted" style="margin-top:6px"></div>
+    <div class="story">
+      <div><div class="sec-t">Olay akışı: kim ne yaptı, hangi kapı ne dedi</div><div id="story" class="empty">—</div></div>
+      <div>
+        <div id="twinBox" class="twinbox">Dijital ikiz: —</div>
+        <div class="sec-t">MCP çağrıları (dil modelinin ağa tek kapısı)</div><div id="mcp" class="empty">—</div>
+      </div>
+    </div>
   </section>
 
   <div class="row3 span2">
@@ -164,8 +234,8 @@ const LIGHT = {up:'#2e8b2e', degraded:'#e08a00', down:'#cc2222', unknown:'#8c8c8
 
 function routerIcon(x, y) {
   const rx = 24, ry = 8, h = 16;
-  return `<path class="hl" d="M${x - rx},${y - 4} v${h} a${rx},${ry} 0 0 0 ${2 * rx},0 v${-h}" fill="#5f7488" stroke="#3f5060" stroke-width=".8"/>
-    <ellipse class="hl" cx="${x}" cy="${y - 4}" rx="${rx}" ry="${ry}" fill="#7d92a6" stroke="#3f5060" stroke-width=".8"/>
+  return `<path class="hl" d="M${x - rx},${y - 4} v${h} a${rx},${ry} 0 0 0 ${2 * rx},0 v${-h}" fill="#3f6b98" stroke="#26476a" stroke-width=".8"/>
+    <ellipse class="hl" cx="${x}" cy="${y - 4}" rx="${rx}" ry="${ry}" fill="#6f99c4" stroke="#26476a" stroke-width=".8"/>
     <g stroke="#fff" stroke-width="1.6" fill="#fff" stroke-linecap="round">
       <line x1="${x - 13}" y1="${y - 7}" x2="${x - 4}" y2="${y - 4.6}"/><path d="M${x - 4},${y - 4.6} l-3.2,-2.6 l-.5,3.4z"/>
       <line x1="${x + 13}" y1="${y - 1}" x2="${x + 4}" y2="${y - 3.4}"/><path d="M${x + 4},${y - 3.4} l3.2,2.6 l.5,-3.4z"/>
@@ -240,6 +310,115 @@ function topology(d) {
   svg.querySelectorAll('.node').forEach(g => g.addEventListener('click', () => detail(g.dataset.id)));
 }
 
+
+function diffHtml(t) {
+  return esc(t || '').split('\n').map(l => l.startsWith('+') ? `<span class="add">${l}</span>` : l.startsWith('-') ? `<span class="del">${l}</span>`
+    : l.startsWith('---') || l.startsWith('@@') ? `<span class="hd">${l}</span>` : l).join('\n');
+}
+function propDiff(p) {
+  if (!p) return '';
+  const lines = [];
+  for (const c of p.frr_changes || []) { lines.push(`--- ${c.device} (frr)`); for (const x of c.lines || []) lines.push('+ ' + x); }
+  for (const a of p.link_actions || []) lines.push(`--- ${a.device} (kernel)\n+ ${a.action} ${a.interface}${a.value != null ? ' ' + a.value : ''}`);
+  return lines.join('\n');
+}
+const TAGS = {start:['alarm','ALARM'], injected:['alarm','ARIZA'], detected:['alarm','TESPİT'], alert:['alarm','ALARM'], observe:['alarm','İZLEME'],
+  diagnosis:['llm','LLM TEŞHİS'], proposal:['llm','LLM ÖNERİ'], policy:['gate','POLİTİKA'], twin:['twin','DİJİTAL İKİZ'], approval:['human','İNSAN ONAYI'],
+  applied:['human','UYGULAMA'], healed:['okt','İYİLEŞTİ'], not_healed:['badt','İYİLEŞMEDİ'], rolled_back:['badt','GERİ ALINDI'], reset:['gate','SIFIRLAMA'],
+  done:['gate','BİTTİ'], error:['badt','HATA']};
+function storyRow(e, t0) {
+  let [cls, label] = TAGS[e.stage] || ['gate', e.stage];
+  if (e.actor === 'chat') { cls = 'chat'; label = 'SOHBET ASİSTANI'; }
+  if (e.actor === 'mcp') { cls = 'llm'; label = 'MCP KAPISI'; }
+  if ((e.stage === 'policy' || e.stage === 'twin') && e.ok === false) cls = 'badt';
+  if ((e.stage === 'policy' || e.stage === 'twin') && e.ok === true) cls = e.stage === 'twin' ? 'twin' : 'okt';
+  let body = `<div class="h">${esc(e.detail || '')}</div>`;
+  if (e.stage === 'diagnosis' && e.diagnosis) {
+    const rc = (e.diagnosis.root_causes || []).map(c => `<b>${esc(c.fault_class)}</b> ${esc(c.device)}${c.interface ? ':' + esc(c.interface) : ''} — ${esc(c.explanation || '')}`);
+    const evd = (e.diagnosis.evidence || []).slice(0, 4).map(x => `<li>${esc(x)}</li>`).join('');
+    const u = e.usage || {};
+    body = `<div class="h">${rc.join('<br>') || 'kök neden bulunamadı'}</div>${evd ? `<ul>${evd}</ul>` : ''}
+      <div class="d">güven ${e.diagnosis.confidence ?? '–'} · ${u.tool_calls ?? '?'} MCP çağrısı (${u.denied_calls ?? 0} reddedildi) · ${u.prompt_tokens ?? '?'} girdi tokenı</div>`;
+  }
+  if (e.stage === 'proposal' && (e.diff || e.proposal)) {
+    body = `<div class="h">${esc(e.detail || '')}</div>${e.proposal && e.proposal.rationale ? `<div class="d">${esc(e.proposal.rationale)}</div>` : ''}<pre class="diff">${diffHtml(propDiff(e.proposal) || e.diff)}</pre>`;
+  }
+  if (e.stage === 'policy' || e.stage === 'twin') {
+    const rs = (e.reasons || []).slice(0, 4).map(x => `<li>${esc(x)}</li>`).join('');
+    const extra = e.stage === 'twin' && e.checks_total ? ` · ikizde ${e.checks_ok}/${e.checks_total} test geçti` : '';
+    body = `<div class="h">${e.ok ? 'Geçti' : 'Reddedildi — değişiklik canlı ağa gönderilmedi'}${e.seconds ? ` · ${sec(e.seconds)}` : ''}${extra}</div>${rs ? `<ul>${rs}</ul>` : ''}`;
+  }
+  const tm = e.ts ? new Date(e.ts * 1000).toLocaleTimeString('tr-TR') : '';
+  return `<div class="ev2"><span class="tm">${tm}</span><span class="tag ${cls}">${label}</span><div class="b">${body}</div></div>`;
+}
+function renderStory(d) {
+  const inc = d.incident;
+  const tb = document.getElementById('twinBadge'), box = document.getElementById('twinBox');
+  const tw = d.twin_containers || 0;
+  tb.innerHTML = tw ? `<span class="tag twin">İKİZ KURULDU · ${tw} container</span>` : '';
+  const lastTwin = inc ? [...(inc.events || [])].reverse().find(e => e.stage === 'twin') : null;
+  box.className = 'twinbox' + (tw ? ' on' : '');
+  box.innerHTML = tw
+    ? `<b>Dijital ikiz ayakta</b> (clab-agentnetops-twin, ${tw} container): canlı ağın anlık kopyası kuruldu, öneri orada uygulanıp 26 sağlık testi koşuluyor. Canlı ağa henüz dokunulmadı.`
+    : lastTwin ? `<b>Dijital ikiz:</b> son prova ${lastTwin.ok ? '<span class="ok">geçti</span>' : '<span class="bad">reddetti</span>'}${lastTwin.checks_total ? ` (${lastTwin.checks_ok}/${lastTwin.checks_total} test)` : ''}${lastTwin.seconds ? `, ${sec(lastTwin.seconds)}` : ''}; ikiz kaldırıldı.`
+    : '<b>Dijital ikiz:</b> bu müdahalede henüz kurulmadı. Bir öneri politikadan geçince kurulur.';
+  if (!inc) { document.getElementById('story').innerHTML = '<div class="empty">Aktif müdahale yok.</div>'; document.getElementById('mcp').innerHTML = '<div class="empty">—</div>'; return; }
+  const evs = (inc.events || []).filter(e => e.stage !== 'harmful_trial');
+  document.getElementById('story').innerHTML = evs.length ? evs.map(e => storyRow(e)).join('') : '<div class="empty">—</div>';
+  const calls = inc.mcp || [];
+  document.getElementById('mcp').innerHTML = calls.length ? calls.slice().reverse().map(c => {
+    const p = c.params || {}; const arg = [p.device, p.command, p.params ? Object.values(p.params).join(',') : ''].filter(Boolean).join(' ');
+    const ok = c.status === 'ok';
+    return `<div class="mcp"><span>${new Date(c.ts * 1000).toLocaleTimeString('tr-TR')}</span><span>${esc(c.role)}</span><span>${esc(c.tool)} ${esc(arg)}</span><span class="${ok ? 'yes' : 'no'}">${ok ? 'izin verildi' : 'REDDEDİLDİ'}</span>${ok ? '' : `<span class="er">${esc(c.error || '')}</span>`}</div>`; }).join('')
+    : '<div class="empty">Bu müdahalede henüz MCP çağrısı yok (dil modeli devreye girmedi).</div>';
+}
+let CATALOG = null;
+async function cliRun(id, cmd, param) {
+  const t = document.getElementById('term'); const q = new URLSearchParams({device:id, cmd, ...(param || {})});
+  t.textContent += (t.textContent ? '\n' : '') + '…';
+  try { const r = await fetch('cli?' + q.toString()); t.textContent = t.textContent.replace(/…$/, '') + await r.text(); }
+  catch (e) { t.textContent += '\nbağlantı hatası'; }
+  t.scrollTop = t.scrollHeight;
+}
+async function cliTab(id) {
+  if (!CATALOG) { try { CATALOG = await (await fetch('cli/catalog')).json(); } catch (e) { CATALOG = []; } }
+  const n = LAST.nodes.find(x => x.id === id); const ifs = LAST.links.filter(l => l.a === id || l.b === id).map(l => l.a === id ? l.a_if : l.b_if);
+  const plain = CATALOG.filter(c => !c.params.length).map(c => `<button title="${esc(c.description || '')}" onclick="cliRun('${id}','${c.key}')">${esc(c.key)}</button>`).join('');
+  const per = ifs.map(i => `<button onclick="cliRun('${id}','interface_detail',{interface:'${i}'})">int ${esc(i)}</button><button onclick="cliRun('${id}','ospf_interface',{interface:'${i}'})">ospf ${esc(i)}</button>`).join('');
+  document.getElementById('tabBody').innerHTML = `<div class="clibtns">${plain}</div><div class="clibtns">${per}</div>
+    <pre class="term" id="term"></pre><div class="muted" style="margin-top:4px">Okuma komutları: yalnız MCP izin listesindekiler çalışır.</div>
+    <div class="sec-t" style="margin-top:10px">Yapılandırma (cihaza gitmez, öneri olarak kapıya düşer)</div>
+    <textarea id="cfg" rows="4" style="width:100%;font:12px Consolas, monospace;background:#000;color:#e8e8e8;border:1px solid #444;padding:6px" placeholder="router bgp 65001&#10;neighbor 172.16.15.2 remote-as 65002&#10;— ya da kapalı link için: link up eth1"></textarea>
+    <div style="display:flex;gap:6px;margin-top:4px"><button class="cfgbtn" onclick="sendCfg('${id}')">Kapıya gönder</button><span class="muted" id="cfgMsg"></span></div>`;
+  cliRun(id, 'interfaces');
+}
+
+
+async function demoAct(a) {
+  const arg = a === 'ariza' ? '?arg=' + encodeURIComponent(document.getElementById('dScen').value) : '';
+  const r = await fetch('demo/' + a + arg, {method:'POST', headers:{'X-Demo':'1'}});
+  document.getElementById('dMsg').textContent = await r.text();
+  setTimeout(tick, 600);
+}
+document.querySelectorAll('#demobar button').forEach(b => b.addEventListener('click', () => demoAct(b.dataset.a)));
+function renderDemo(d) {
+  const m = d.demo; if (!m) { document.getElementById('demobar').style.display = 'none'; return; }
+  const sel = document.getElementById('dScen');
+  if (!sel.options.length) sel.innerHTML = m.scenarios.map(x => `<option ${x === 'S2-bgp-wrong-neighbor' ? 'selected' : ''}>${x}</option>`).join('');
+  const busy = !!m.busy, on = m.active;
+  const en = {ariza: !on, mcp: on, sohbet: on, llm: on, politika: on && m.has_proposal, ikiz: on && m.has_proposal,
+              uygula: on && m.has_proposal, sifirla: on};
+  document.querySelectorAll('#demobar button').forEach(b => { b.disabled = busy || !en[b.dataset.a]; });
+  sel.disabled = busy || on;
+  document.getElementById('dMsg').textContent = busy ? `çalışıyor: ${m.busy}…` : (m.message || (on ? `açık: ${m.scenario} · model ${m.model}` : 'Problem oluşturarak başlayın'));
+}
+
+
+async function sendCfg(id) {
+  const r = await fetch('demo/oneri?device=' + encodeURIComponent(id), {method:'POST', headers:{'X-Demo':'1'}, body:document.getElementById('cfg').value});
+  document.getElementById('cfgMsg').textContent = await r.text(); setTimeout(tick, 500);
+}
+
 function detail(id) {
   const d = LAST; if (!d) return; const n = d.nodes.find(x => x.id === id); if (!n) return;
   const links = d.links.filter(l => l.a === id || l.b === id);
@@ -247,7 +426,7 @@ function detail(id) {
     return `<tr><td><code>${esc(ifn)}</code></td><td>${esc(ip)}</td><td>${esc(peer)}</td><td>${esc(l.protocol)}</td><td style="color:${C[l.state]};font-weight:700">${esc(TR[l.state])}</td></tr>`; }).join('');
   const routes = Object.entries(n.routes || {}).filter(([, v]) => v).map(([k, v]) => `<span class="chip">${esc(k)} ${v}</span>`).join(' ');
   const exp = (d.default_nh_expected || {})[id];
-  document.getElementById('dlgBody').innerHTML = `<h3>${esc(id)} <span class="chip">${esc(n.role || n.kind)}</span></h3>
+  const general = `${esc(id)} <span class="chip">${esc(n.role || n.kind)}</span></h3>
     <div class="muted">${n.asn ? 'AS ' + n.asn + ' · ' : ''}${esc(n.loopback || '')} · durum: <b style="color:${C[n.state]}">${esc(TR[n.state])}</b></div>
     ${(n.notes || []).map(x => `<div class="finding warning" style="margin-top:8px">${esc(x)}</div>`).join('')}
     <h2 style="margin-top:12px;font-size:11px;color:var(--muted)">ARAYÜZLER VE KOMŞULAR</h2>
@@ -257,6 +436,12 @@ function detail(id) {
     <div style="margin-top:6px">${routes || '<span class="muted">rota verisi yok</span>'}</div>
     <h2 style="margin-top:12px;font-size:11px;color:var(--muted)">İLK BAKIŞ (salt okunur)</h2>
     <span class="cmd">docker exec -it clab-agentnetops-${esc(id)} vtysh</span><span class="cmd">show ip ospf neighbor</span><span class="cmd">show bgp summary</span><span class="cmd">show ip route</span>` : ''}`;
+  document.getElementById('dlgBody').innerHTML = `<h3>${esc(id)} <span class="chip">${esc(n.role || n.kind)}</span></h3>
+    ${n.kind === 'router' ? `<div class="tabs"><b id="tg" class="on">Genel</b><b id="tc">CLI</b></div>` : ''}<div id="tabBody">${general}</div>`;
+  if (n.kind === 'router') {
+    document.getElementById('tg').onclick = () => { document.getElementById('tg').className = 'on'; document.getElementById('tc').className = ''; document.getElementById('tabBody').innerHTML = general; };
+    document.getElementById('tc').onclick = () => { document.getElementById('tc').className = 'on'; document.getElementById('tg').className = ''; cliTab(id); };
+  }
   document.getElementById('dlg').showModal();
 }
 
@@ -277,6 +462,8 @@ function render(d) {
   document.getElementById('clock').textContent = new Date().toLocaleTimeString('tr-TR');
 
   topology(d);
+  renderStory(d);
+  renderDemo(d);
 
   const imp = document.getElementById('impact');
   imp.className = 'impact ' + (ins.severity || 'info');
@@ -301,7 +488,7 @@ function render(d) {
     const seen = STAGES.filter(([k]) => got[k] || (k === 'healed' && got.not_healed));
     const lastIdx = Math.max(...STAGES.map(([k], i) => got[k] ? i : -1));
     const t0 = (got.injected || got.start || {}).elapsed_s || 0;
-    document.getElementById('steps').innerHTML = STAGES.filter(([k]) => got[k] || !['diagnosis','proposal','approval'].includes(k) || inc.source === 'orchestrator')
+    document.getElementById('steps').innerHTML = STAGES.filter(([k]) => got[k] || !['diagnosis','proposal','approval'].includes(k) || inc.source === 'orchestrator' || inc.source === 'gece' || inc.source === 'demo')
       .map(([k, name], i) => { const x = got[k] || (k === 'healed' ? got.not_healed : null);
         const bad = x && (x.ok === false || x.stage === 'not_healed');
         const cls = x ? (bad ? 'bad' : 'done') : (!inc.done && STAGES.findIndex(s => s[0] === k) === lastIdx + 1 ? 'now' : '');

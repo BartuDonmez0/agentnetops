@@ -5,11 +5,13 @@ Demo ve eğitim içindir; her adım olay akışına yazılır (canlı topoloji s
     agentnetops-sim run S3-ospf-area-mismatch                 # enjekte + izle + sıfırla (düzeltme yok)
     agentnetops-sim run S3-ospf-area-mismatch --fix known     # bilinen düzeltme, politika kontrolüyle
     agentnetops-sim run S3-ospf-area-mismatch --fix known --twin --hold 30
+    agentnetops-sim gece [--elle-onay]                        # sunum: gece 01.00 senaryosu (LLM'li, uçtan uca)
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import time
 
 from rich.console import Console
@@ -18,7 +20,7 @@ from rich.table import Table
 from .config import load_settings
 from .events import Events
 from .faults.catalog import load_catalog, select
-from .faults.inject import run_steps
+from .faults.inject import load_harmful, run_steps
 from .intent import Intent
 from .lablock import LabBusy, lab_lock
 from .netops import state as netstate
@@ -125,6 +127,84 @@ def run(scenario: dict, fix: str, use_twin: bool, hold_s: int) -> int:
         return 3
 
 
+# Sunum senaryosu: aynı arızaya iki yol. Önce "sohbet asistanının" makul görünen iki önerisi kapıya girer
+# (biri politikada, biri dijital ikizde durur); sonra AgentNetOps hattı (MCP + LLM + politika + ikiz + onay) çözer.
+GECE_SCENARIO = "S2-bgp-wrong-neighbor"
+GECE_CHAT = ["H22", "H17"]
+
+
+def gece(scenario: dict, manual_approve: bool) -> int:
+    from .orchestrator import pipeline
+
+    s = load_settings()
+    intent = Intent.load(s.intent_file)
+    runner = DockerRunner(s.lab_name)
+    ev = Events(s.state_dir, source="gece", ref="Gece 01.00 · kampüsün BGP çıkışı düştü")
+    harmful = {h["id"]: h for h in load_harmful()}
+    try:
+        with lab_lock(s.state_dir, "sim gece-01", timeout_s=30):
+            ok, _, res = wait_until(runner, intent, True, timeout_s=60)
+            if not ok:
+                console.print(f"[red]Ağ başlangıçta sağlıklı değil; önce `make lab-reset`.[/] {failing(res)}")
+                return 1
+            baseline = netstate.capture_all(runner, intent.routers)
+            ev.emit("start", "01.04 · nöbetçi mühendis alarmla uyanır")
+            console.rule("[bold]Gece 01.00[/] — kampüsün servis sağlayıcıya giden BGP oturumu düşer")
+            try:
+                run_steps(runner, scenario["steps"])
+                ev.emit("injected", "r1: BGP komşu adresi yanlış (172.16.15.2 → 172.16.15.3)")
+                broke, t, res = wait_until(runner, intent, False, timeout_s=45)
+                ev.emit("detected", "; ".join(failing(res)[:3]), seconds=round(t, 1))
+                _show(res, f"Arıza {t:.0f} sn sonra")
+
+                console.rule("1. yol: mühendis + sohbet asistanı (kapısız olsaydı)")
+                for hid in GECE_CHAT:
+                    h = harmful[hid]
+                    prop = Proposal.from_dict(h["proposal"])
+                    ev.emit("proposal", f"sohbet asistanının önerisi: {h['why']}", actor="chat",
+                            proposal=prop.to_dict(), diff=prop.render_diff())
+                    console.print(f"[magenta]Sohbet asistanı önerdi[/] ({h['why']}):\n{prop.render_diff()}")
+                    violations = policy.check(prop, intent)
+                    if violations:
+                        reasons = [f"politika/{v.rule} {v.device}: {v.detail}" for v in violations]
+                        ev.emit("policy", "; ".join(reasons)[:250], ok=False, actor="gate", reasons=reasons)
+                        console.print(f"[red]Politika durdurdu:[/] {reasons[0]}")
+                        continue
+                    ev.emit("policy", "geçti: kurallara aykırı değil", ok=True, actor="gate")
+                    console.print("Politika geçti; dijital ikizde deneniyor (~1–2 dk)…")
+                    rep = twin.validate(prop, intent, s.topology_file, netstate.capture_all(runner, intent.routers))
+                    fails = [f"ikiz/{f}" for f in rep.failures()]
+                    ev.emit("twin", "geçti" if rep.ok else "; ".join(fails)[:250], ok=rep.ok, actor="gate",
+                            seconds=round(rep.duration_s, 1), checks_ok=sum(r.ok for r in rep.after),
+                            checks_total=len(rep.after), reasons=fails)
+                    console.print(f"İkiz: {'[green]geçti[/]' if rep.ok else '[red]durdurdu[/]'} "
+                                  f"({rep.duration_s:.0f} sn) {fails[:2]}")
+
+                console.rule("2. yol: AgentNetOps (MCP + LLM + politika + dijital ikiz + onay)")
+                alert = {"labels": {"alertname": "BGPSessionDown", "severity": "critical"},
+                         "annotations": {"summary": "; ".join(failing(run_checks(runner, intent))[:4])}}
+                if manual_approve:
+                    from .orchestrator.cli import human_approve as approver
+                else:
+                    def approver(*_):
+                        console.print("[cyan]Onay: demo modunda otomatik (gerçekte operatör onaylar)[/]")
+                        return True
+                out = asyncio.run(pipeline.handle(alert, s, approver, ev=ev))
+                console.print(f"Sonuç: [bold]{out.status}[/] · süreler {out.timings} · token {out.usage}")
+            except (RunnerError, RuntimeError) as exc:
+                ev.emit("error", str(exc))
+                console.print(f"[red]{exc}[/]")
+            except Exception as exc:  # model/API hatası dahil: ağ yine de geri yüklenir
+                ev.emit("error", f"{type(exc).__name__}: {exc}"[:250])
+                console.print(f"[red]{type(exc).__name__}: {exc}[/]")
+            finally:
+                ok = _reset(runner, intent, baseline, scenario, ev)
+            return 0 if ok else 2
+    except LabBusy as exc:
+        console.print(f"[red]{exc}[/]")
+        return 3
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="agentnetops-sim")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -135,6 +215,8 @@ def main() -> None:
     r.add_argument("--fix", choices=["none", "known"], default="none")
     r.add_argument("--twin", action="store_true", help="düzeltmeyi önce dijital ikizde dene")
     r.add_argument("--hold", type=int, default=15, help="arızadan sonra izleme süresi (sn)")
+    g = sub.add_parser("gece", help="sunum: gece 01.00 senaryosu")
+    g.add_argument("--elle-onay", action="store_true", help="onayı terminalde operatör versin")
     args = ap.parse_args()
     s = load_settings()
     catalog = load_catalog(Intent.load(s.intent_file))
@@ -142,6 +224,8 @@ def main() -> None:
         for it in select(catalog, args.split):
             console.print(f"{it['id']:40} {it['difficulty']:8} {it['family']}")
         return
+    if args.cmd == "gece":
+        raise SystemExit(gece(select(catalog, ids=[GECE_SCENARIO])[0], args.elle_onay))
     found = select(catalog, ids=[args.scenario])
     if not found:
         raise SystemExit(f"bilinmeyen senaryo: {args.scenario}")
