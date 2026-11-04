@@ -211,7 +211,8 @@ def main() -> None:
         def do_GET(self):  # noqa: N802
             url = urlparse(self.path)
             if url.path == "/cli/catalog":
-                body = json.dumps(allowlist.catalog(), ensure_ascii=False).encode()
+                cat = [{**c, "command": allowlist.SHOW_COMMANDS[c["key"]].template} for c in allowlist.catalog()]
+                body = json.dumps(cat, ensure_ascii=False).encode()
                 ctype = "application/json; charset=utf-8"
             elif url.path == "/cli":
                 code, text = cli(settings, parse_qs(url.query))

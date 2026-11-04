@@ -383,8 +383,8 @@ async function cliRun(id, cmd, param) {
 async function cliTab(id) {
   if (!CATALOG) { try { CATALOG = await (await fetch('cli/catalog')).json(); } catch (e) { CATALOG = []; } }
   const n = LAST.nodes.find(x => x.id === id); const ifs = LAST.links.filter(l => l.a === id || l.b === id).map(l => l.a === id ? l.a_if : l.b_if);
-  const plain = CATALOG.filter(c => !c.params.length).map(c => `<button title="${esc(c.description || '')}" onclick="cliRun('${id}','${c.key}')">${esc(c.key)}</button>`).join('');
-  const per = ifs.map(i => `<button onclick="cliRun('${id}','interface_detail',{interface:'${i}'})">int ${esc(i)}</button><button onclick="cliRun('${id}','ospf_interface',{interface:'${i}'})">ospf ${esc(i)}</button>`).join('');
+  const plain = CATALOG.filter(c => !c.params.length).map(c => `<button title="${esc(c.description || c.key)}" onclick="cliRun('${id}','${c.key}')">${esc(c.command || c.key)}</button>`).join('');
+  const per = ifs.map(i => `<button title="arayüz durumu, MTU, sayaçlar" onclick="cliRun('${id}','interface_detail',{interface:'${i}'})">show interface ${esc(i)}</button><button title="OSPF alanı, zamanlayıcılar, ağ tipi" onclick="cliRun('${id}','ospf_interface',{interface:'${i}'})">show ip ospf interface ${esc(i)}</button>`).join('');
   document.getElementById('tabBody').innerHTML = `<div class="clibtns">${plain}</div><div class="clibtns">${per}</div>
     <pre class="term" id="term"></pre><div class="muted" style="margin-top:4px">Okuma komutları: yalnız MCP izin listesindekiler çalışır.</div>
     <div class="sec-t" style="margin-top:10px">Yapılandırma (cihaza gitmez, öneri olarak kapıya düşer)</div>

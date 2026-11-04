@@ -40,6 +40,9 @@ MCP_CALLS = [
     ("apply_config", {"proposal": {}, "approval_id": "demo"}),
 ]
 
+# Kapı reddedince sunucuya ne yapabileceği söylenir
+RET_IPUCU = "  →  3b: gerekçe modele gider, LLM düzeltir · ya da cihaza tıkla → CLI → kendi düzeltmeni yaz"
+
 
 class DemoSession:
     def __init__(self, settings):
@@ -228,7 +231,7 @@ class DemoSession:
         self.ev.emit("policy", "geçti" if not v else "; ".join(reasons)[:250], ok=not v, actor="gate",
                      reasons=reasons)
         self.rejection = reasons or None
-        return "politika geçti" if not v else "politika reddetti"
+        return "politika geçti" if not v else "politika reddetti" + RET_IPUCU
 
     def ikiz(self, _arg) -> str:
         if not self.proposal:
@@ -243,7 +246,8 @@ class DemoSession:
         self.ev.emit("twin", "geçti" if rep.ok else "; ".join(fails)[:250], ok=rep.ok, actor="gate",
                      seconds=round(rep.duration_s, 1), checks_ok=sum(r.ok for r in rep.after),
                      checks_total=len(rep.after), reasons=fails)
-        return f"ikiz {'geçti' if rep.ok else 'reddetti'} ({rep.duration_s:.0f} sn)"
+        return f"ikiz geçti ({rep.duration_s:.0f} sn): şimdi 6 · Onayla ve uygula" if rep.ok else \
+            f"ikiz reddetti ({rep.duration_s:.0f} sn)" + RET_IPUCU
 
     def uygula(self, _arg) -> str:
         if not (self.proposal and self.policy_ok and self.twin_ok):
