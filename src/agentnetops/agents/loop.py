@@ -67,7 +67,8 @@ async def run_agent(settings: Settings, role: str, system_prompt: str, user_prom
                     max_steps: int = 15, temperature: float = 0.0) -> AgentResult:
     if not settings.llm_api_key or not settings.llm_model:
         raise RuntimeError("LLM_API_KEY ve LLM_MODEL tanımlı değil (/home/tasarimproje/state/.env)")
-    client = AsyncOpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url)
+    # ücretsiz katmanlarda (Gemini, Groq) dakikalık sınır var: 429 gelince üstel bekleyerek yeniden dene
+    client = AsyncOpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url, max_retries=8)
     params = StdioServerParameters(command=sys.executable,
                                    args=["-m", "agentnetops.mcp.server", "--role", role])
     usage = Usage()
