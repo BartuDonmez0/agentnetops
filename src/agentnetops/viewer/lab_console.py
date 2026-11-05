@@ -18,6 +18,7 @@ import fcntl
 import json
 import math
 import random
+import re
 import subprocess
 import threading
 import time
@@ -90,8 +91,36 @@ def model(settings) -> dict:
                       "site": meta.get("site"), "asn": meta.get("asn"), "operator": meta.get("operator"),
                       "loopback": meta.get("loopback"), "address": meta.get("address"), "desc": meta.get("desc"),
                       "frr": name in intent.devices, "icon": layout.get("icons", {}).get(name)})
+    exp = intent.expected
     return {"lab": intent.lab, "view": layout.get("view", [0, 0, 1240, 760]), "groups": layout.get("groups", []),
-            "nodes": nodes, "cables": cables, "zones": intent.firewalls}
+            "nodes": nodes, "cables": cables, "zones": intent.firewalls, "ifaces": _ifaces(intent),
+            "flows": exp.get("flows", []), "reach": exp.get("reachability", [])}
+
+
+def _ifaces(intent: Intent) -> dict[str, list[dict]]:
+    """Terminal açılış mesajındaki arayüz tablosu: adres, komşu, protokol/maliyet/hat."""
+    proto = {"ospf": "OSPF", "ebgp": "eBGP", "access": "erişim (pasif)"}
+    out: dict[str, list[dict]] = {}
+    for link in intent.links:
+        prefix = link.subnet.split("/")[1]
+        for me, other in ((link.a, link.b), (link.b, link.a)):
+            note = proto.get(link.protocol, link.protocol)
+            if link.protocol == "ospf":
+                note += f" cost {link.cost or intent.defaults.get('ospf_cost', 10)}"
+            note += "".join(x for x in (f" · VLAN {link.vlan}" if link.vlan else "",
+                                        f" · {link.carrier}" if link.carrier else "") if x)
+            out.setdefault(me.node, []).append({"if": me.interface, "ip": f"{me.ip}/{prefix}", "peer": other.node,
+                                                "proto": link.protocol, "note": note})
+    for c in intent.cabling:
+        for me, other in ((c["a"], c["b"]), (c["b"], c["a"])):
+            node, ifc = me.split(":")
+            if node in intent.switches:
+                vl = c.get("vlans") or c.get("vlan") or ""
+                out.setdefault(node, []).append({"if": ifc, "ip": "-", "peer": other.split(":")[0], "proto": "l2",
+                                                 "note": f"{c['mode']}" + (f" VLAN {vl}" if vl else "")})
+    for v in out.values():
+        v.sort(key=lambda f: [int(x) for x in f["if"].removeprefix("eth").split(".") if x.isdigit()] or [0])
+    return out
 
 
 def _audit(settings, row: dict) -> None:
@@ -104,6 +133,24 @@ def _audit(settings, row: dict) -> None:
 def _readonly_vtysh(cmd: str, ctx: list[str]) -> bool:
     c = cmd.strip().lower()
     return not ctx and c.startswith(("show", "sh ", "ping", "traceroute", "do show"))
+
+
+# Kilitliyken de çalışabilen salt okunur kabuk komutları (durumu değiştirmez); yönlendirme/zincirleme yok
+READONLY_SH = re.compile(
+    r"^(ip( -\S+)* (addr|a|link|l|route|r|neigh|n|rule)( show| list)?( \S+)*"
+    r"|nft( -a)? list( \S+)*|conntrack -[LCS]( \S+)*|bridge( -\S+)* (vlan|link|fdb)( show)?( \S+)*"
+    r"|tc( -s)? qdisc show( \S+)*|ping( \S+)*|traceroute( \S+)*|curl( \S+)*|ss( -\S+)*|tcpdump( \S+)*"
+    r"|mtr( \S+)*|swanctl --list-\S+( \S+)*"
+    r"|(ls|cat|head|tail|grep|wc|ps|df|free|uname|whoami|id|pwd|date|hostname|uptime|env|dig|nslookup)( \S+)*)$")
+MUTATING = {"set", "add", "del", "delete", "flush", "change", "replace", "append", "insert", "reset", "-f", "-F",
+            "-D", "-U", "-I"}
+
+
+def _readonly_sh(cmd: str) -> bool:
+    c = " ".join(cmd.split())
+    if any(ch in c for ch in ";&|`$<>") or not READONLY_SH.match(c):
+        return False
+    return not MUTATING & set(c.split()[1:])
 
 
 def run(settings, body: dict, chaos_owned: bool) -> tuple[int, str]:
@@ -120,8 +167,9 @@ def run(settings, body: dict, chaos_owned: bool) -> tuple[int, str]:
     if mode not in ("vtysh", "sh", "netshoot"):
         return 400, f"bilinmeyen kip: {mode}"
     busy = "" if chaos_owned else lab_busy(settings.state_dir)
-    if busy and not (mode == "vtysh" and _readonly_vtysh(cmd, ctx)):
-        return 409, f"lab şu an kilitli ({busy}); yalnız show/ping komutları çalışır"
+    readonly = _readonly_vtysh(cmd, ctx) if mode == "vtysh" else _readonly_sh(cmd)
+    if busy and not readonly:
+        return 409, f"% lab şu an kilitli ({busy}); yalnız okuma komutları (show, ip, nft list, ping…) çalışır"
     container = f"clab-{settings.lab_name}-{device}"
     if mode == "vtysh":
         if cmd.lower().startswith("do "):
