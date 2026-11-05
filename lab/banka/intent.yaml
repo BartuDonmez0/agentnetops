@@ -1,0 +1,159 @@
+# Banka A kurumsal ağı: beyan edilen (istenen) durum, RFC 9315 anlamında "intent".
+# Tek doğruluk kaynağı: get_topology aracı, beklenen komşuluklar, firewall akış matrisi, dijital ikiz testleri ve
+# arıza puanlaması buradan okunur. tests/test_banka_lab.py bu dosyanın topology.clab.yml, frr.conf ve
+# nftables.nft dosyalarıyla tutarlılığını denetler.
+#
+# Senaryo: Banka A'nın İstanbul genel müdürlüğü + veri merkezi, Ankara ve İzmir şubeleri.
+#   - İnternet çıkışı üç operatörden: Türk Telekom (ana), Vodafone (yedek), Turkcell (ikinci yedek).
+#   - Şubeler genel müdürlüğe operatör hatlarıyla (Metro Ethernet ana, 4G yedek) bağlanır, içeride OSPF.
+#   - İki katman firewall: çevre (internet / DMZ / iç) ve iç (veri merkezi / personel / misafir Wi-Fi).
+# Operatör adları yalnız etikettir; AS numaraları ve adresler temsilidir (özel kullanım ve belge aralıkları).
+
+lab: banka
+management_interface: eth0      # politika: hiçbir öneri buna dokunamaz
+
+# Tüm OSPF linklerinde ortak beyan. Politika v2 bunlarla çelişen öneriyi ikize gitmeden reddeder.
+# Linke özel OSPF maliyeti aşağıda links[].cost ile verilir (verilmeyenler 10).
+defaults: {ospf_area: 0, mtu: 1500, ospf_hello: 1, ospf_dead: 4, ospf_cost: 10}
+
+# Özel AS numaraları (RFC 6996), operatörü temsil eder.
+autonomous_systems:
+  65000: "İnternet / İstanbul IX (transit)"
+  65101: "Türk Telekom"
+  65102: "Vodafone"
+  65103: "Turkcell"
+  65010: "Banka A"
+
+# Yönlendirme yapan cihazlar (FRR). role: görsel ve rapor için; asn: BGP konuşanlarda.
+devices:
+  inet:     {asn: 65000, role: internet-ix,     site: internet, loopback: 10.255.200.1}
+  tt-pe:    {asn: 65101, role: isp-pe,          site: isp,      loopback: 10.255.101.1, operator: Türk Telekom}
+  vf-pe:    {asn: 65102, role: isp-pe,          site: isp,      loopback: 10.255.102.1, operator: Vodafone}
+  tc-pe:    {asn: 65103, role: isp-pe,          site: isp,      loopback: 10.255.103.1, operator: Turkcell}
+  edge1:    {asn: 65010, role: internet-edge,   site: istanbul, loopback: 10.255.10.1}
+  edge2:    {asn: 65010, role: internet-edge,   site: istanbul, loopback: 10.255.10.2}
+  fw-dis:   {role: firewall-perimeter,          site: istanbul, loopback: 10.255.10.3}
+  core1:    {role: core-switch,                 site: istanbul, loopback: 10.255.10.4}
+  core2:    {role: core-switch,                 site: istanbul, loopback: 10.255.10.5}
+  fw-ic:    {role: firewall-internal,           site: istanbul, loopback: 10.255.10.6}
+  sube-ank: {role: branch-router,               site: ankara,   loopback: 10.255.10.11}
+  sube-izm: {role: branch-router,               site: izmir,    loopback: 10.255.10.12}
+
+# Yalnız L2 köprüleyen cihazlar (IP yok, yönlendirme yok).
+switches:
+  sw-erisim: {role: access-switch, site: istanbul,
+              vlans: {10: personel, 20: misafir-wifi},
+              ports: {eth1: {mode: trunk, vlans: [10, 20]}, eth2: {mode: access, vlan: 10},
+                      eth3: {mode: access, vlan: 20}}}
+  ap1:       {role: wifi-ap, site: istanbul, ssid: BankaA-Misafir, vlan: 20}
+
+# Uç sistemler. service: 80/tcp dinleyen (nginx) sunucular.
+hosts:
+  dis-web:      {address: 203.0.113.10, gateway: inet,     site: internet, desc: "internetteki bir web sitesi", service: 80}
+  dmz-web:      {address: 198.51.100.10, gateway: fw-dis,  site: istanbul, desc: "internet bankacılığı ön yüzü (DMZ)", service: 80}
+  cbs:          {address: 10.50.0.10, gateway: fw-ic,      site: istanbul, desc: "core banking sunucusu (veri merkezi)", service: 80}
+  pc-personel:  {address: 10.20.10.10, gateway: fw-ic,     site: istanbul, desc: "genel müdürlük personel PC'si (VLAN 10)", service: 80}
+  wifi-misafir: {address: 10.20.20.10, gateway: fw-ic,     site: istanbul, desc: "misafir Wi-Fi istemcisi (VLAN 20)"}
+  ank-pc:       {address: 10.30.1.10, gateway: sube-ank,   site: ankara,   desc: "Ankara şubesi gişe PC'si"}
+  izm-atm:      {address: 10.30.2.10, gateway: sube-izm,   site: izmir,    desc: "İzmir şubesi ATM'si"}
+
+# Katman 3 linkler. protocol: ospf | ebgp | access. carrier: hattı sağlayan operatör.
+# cost: OSPF maliyeti (iki uçta aynı). via: araya giren L2 cihaz (o zaman fiziksel kablo cabling'dedir).
+links:
+  # İnternet omurgası: operatörler IX/transit'e bağlı
+  - {a: inet:eth1, a_ip: 100.64.1.1, b: tt-pe:eth1, b_ip: 100.64.1.2, subnet: 100.64.1.0/30, protocol: ebgp}
+  - {a: inet:eth2, a_ip: 100.64.2.1, b: vf-pe:eth1, b_ip: 100.64.2.2, subnet: 100.64.2.0/30, protocol: ebgp}
+  - {a: inet:eth3, a_ip: 100.64.3.1, b: tc-pe:eth1, b_ip: 100.64.3.2, subnet: 100.64.3.0/30, protocol: ebgp}
+  - {a: inet:eth4, a_ip: 203.0.113.1, b: dis-web:eth1, b_ip: 203.0.113.10, subnet: 203.0.113.0/24, protocol: access}
+  # Bankanın internet hatları (eBGP): TT ana, Vodafone yedek, Turkcell ikinci yedek
+  - {a: tt-pe:eth2, a_ip: 172.31.1.1, b: edge1:eth1, b_ip: 172.31.1.2, subnet: 172.31.1.0/30, protocol: ebgp, carrier: Türk Telekom}
+  - {a: vf-pe:eth2, a_ip: 172.31.2.1, b: edge2:eth1, b_ip: 172.31.2.2, subnet: 172.31.2.0/30, protocol: ebgp, carrier: Vodafone}
+  - {a: tc-pe:eth2, a_ip: 172.31.3.1, b: edge2:eth2, b_ip: 172.31.3.2, subnet: 172.31.3.0/30, protocol: ebgp, carrier: Turkcell}
+  # Genel müdürlük omurgası (OSPF alan 0). iBGP edge1–edge2 bu link üzerinden konuşur.
+  - {a: edge1:eth2, a_ip: 10.10.0.1, b: edge2:eth3, b_ip: 10.10.0.2, subnet: 10.10.0.0/30, protocol: ospf}
+  - {a: edge1:eth3, a_ip: 10.10.0.5, b: fw-dis:eth1, b_ip: 10.10.0.6, subnet: 10.10.0.4/30, protocol: ospf}
+  - {a: edge2:eth4, a_ip: 10.10.0.9, b: fw-dis:eth2, b_ip: 10.10.0.10, subnet: 10.10.0.8/30, protocol: ospf}
+  - {a: fw-dis:eth3, a_ip: 198.51.100.1, b: dmz-web:eth1, b_ip: 198.51.100.10, subnet: 198.51.100.0/28, protocol: access}
+  - {a: fw-dis:eth4, a_ip: 10.10.1.1, b: core1:eth1, b_ip: 10.10.1.2, subnet: 10.10.1.0/30, protocol: ospf}
+  # core2 yedek çekirdek: fw-dis ve fw-ic'e yüksek maliyetle bağlı, normalde trafik core1'den akar
+  - {a: fw-dis:eth5, a_ip: 10.10.1.5, b: core2:eth1, b_ip: 10.10.1.6, subnet: 10.10.1.4/30, protocol: ospf, cost: 30}
+  - {a: core1:eth2, a_ip: 10.10.1.9, b: core2:eth2, b_ip: 10.10.1.10, subnet: 10.10.1.8/30, protocol: ospf}
+  - {a: core1:eth3, a_ip: 10.10.2.1, b: fw-ic:eth1, b_ip: 10.10.2.2, subnet: 10.10.2.0/30, protocol: ospf}
+  - {a: core2:eth3, a_ip: 10.10.2.5, b: fw-ic:eth2, b_ip: 10.10.2.6, subnet: 10.10.2.4/30, protocol: ospf, cost: 15}
+  # İç firewall arkasındaki bölgeler
+  - {a: fw-ic:eth3, a_ip: 10.50.0.1, b: cbs:eth1, b_ip: 10.50.0.10, subnet: 10.50.0.0/24, protocol: access}
+  - {a: fw-ic:eth4.10, a_ip: 10.20.10.1, b: pc-personel:eth1, b_ip: 10.20.10.10, subnet: 10.20.10.0/24, protocol: access, via: sw-erisim, vlan: 10}
+  - {a: fw-ic:eth4.20, a_ip: 10.20.20.1, b: wifi-misafir:eth1, b_ip: 10.20.20.10, subnet: 10.20.20.0/24, protocol: access, via: ap1, vlan: 20}
+  # Şube hatları: Metro Ethernet ana (maliyet 10), 4G yedek (maliyet 100)
+  - {a: core1:eth4, a_ip: 10.30.0.1, b: sube-ank:eth1, b_ip: 10.30.0.2, subnet: 10.30.0.0/30, protocol: ospf, carrier: Türk Telekom Metro Ethernet}
+  - {a: core2:eth4, a_ip: 10.30.0.5, b: sube-ank:eth2, b_ip: 10.30.0.6, subnet: 10.30.0.4/30, protocol: ospf, cost: 100, carrier: Turkcell 4G yedek}
+  - {a: core2:eth5, a_ip: 10.30.0.9, b: sube-izm:eth1, b_ip: 10.30.0.10, subnet: 10.30.0.8/30, protocol: ospf, carrier: Turkcell Metro Ethernet}
+  - {a: core1:eth5, a_ip: 10.30.0.13, b: sube-izm:eth2, b_ip: 10.30.0.14, subnet: 10.30.0.12/30, protocol: ospf, cost: 100, carrier: Vodafone 4G yedek}
+  - {a: sube-ank:eth3, a_ip: 10.30.1.1, b: ank-pc:eth1, b_ip: 10.30.1.10, subnet: 10.30.1.0/24, protocol: access}
+  - {a: sube-izm:eth3, a_ip: 10.30.2.1, b: izm-atm:eth1, b_ip: 10.30.2.10, subnet: 10.30.2.0/24, protocol: access}
+
+# L2 kablolama (IP'siz): fw-ic trunk'ı erişim switch'ine, switch'ten personel PC'ye ve Wi-Fi AP'ye.
+cabling:
+  - {a: fw-ic:eth4, b: sw-erisim:eth1, mode: trunk, vlans: [10, 20]}
+  - {a: sw-erisim:eth2, b: pc-personel:eth1, mode: access, vlan: 10}
+  - {a: sw-erisim:eth3, b: ap1:eth1, mode: access, vlan: 20}
+  - {a: ap1:eth2, b: wifi-misafir:eth1, mode: wifi}
+
+# Firewall bölgeleri (zone). Politika bu eşlemeyle "hangi arayüz hangi bölge" sorusunu cevaplar.
+firewalls:
+  fw-dis:
+    zones: {internet: [eth1, eth2], dmz: [eth3], ic: [eth4, eth5]}
+    nat: {source: 10.0.0.0/8, to: 198.51.100.65, pool: 198.51.100.64/28, out: [eth1, eth2]}
+  fw-ic:
+    zones: {omurga: [eth1, eth2], veri-merkezi: [eth3], personel: [eth4.10], misafir: [eth4.20]}
+
+# Bankanın internete duyurduğu tek önek: 198.51.100.0/24 (DMZ /28 + NAT havuzu /28 içinde).
+public_prefixes: {65010: [198.51.100.0/24], 65000: [203.0.113.0/24]}
+
+# Doğrulamanın "ağ sağlıklı" tanımı. Dijital ikizde bunların HEPSİ geçmeli.
+expected:
+  ospf_full_neighbors: {edge1: 2, edge2: 2, fw-dis: 4, core1: 5, core2: 5, fw-ic: 2, sube-ank: 2, sube-izm: 2}
+  bgp_established:
+    inet:  [100.64.1.2, 100.64.2.2, 100.64.3.2]
+    tt-pe: [100.64.1.1, 172.31.1.2]
+    vf-pe: [100.64.2.1, 172.31.2.2]
+    tc-pe: [100.64.3.1, 172.31.3.2]
+    edge1: [172.31.1.1, 10.10.0.2]
+    edge2: [172.31.2.1, 172.31.3.1, 10.10.0.1]
+  default_route_on: [edge1, edge2, fw-dis, core1, core2, fw-ic, sube-ank, sube-izm]
+  # Varsayılan rotanın next-hop komşusu (RIB'den, ECMP'ye duyarsız).
+  # fw-dis → edge1: TT ana hat (edge1 default'u metrik 10, edge2 100 ile yayar).
+  default_nexthops:
+    fw-dis: [edge1]
+    core1: [fw-dis]
+    fw-ic: [core1]
+    sube-ank: [core1]
+    sube-izm: [core2]
+  # Erişim (ping, kayıpsız)
+  reachability:
+    - {source: pc-personel, target: 203.0.113.10}     # personel → internet (NAT ile)
+    - {source: ank-pc, target: 10.50.0.10}            # Ankara şubesi → core banking
+    - {source: izm-atm, target: 10.50.0.10}           # İzmir ATM → core banking
+    - {source: dis-web, target: 198.51.100.10}        # internet → internet bankacılığı
+    - {source: edge1, target: 10.255.10.2}            # edge1 → edge2 (iBGP yolu)
+  # Beklenen yollar (traceroute; hedef hariç sıçrayan yönlendiriciler)
+  paths:
+    - {source: pc-personel, target: 203.0.113.10, via: [fw-ic, core1, fw-dis, edge1, tt-pe, inet]}
+    - {source: ank-pc, target: 10.50.0.10, via: [sube-ank, core1, fw-ic]}
+    - {source: izm-atm, target: 10.50.0.10, via: [sube-izm, core2, fw-ic]}
+    - {source: dis-web, target: 198.51.100.10, via: [inet, tt-pe, edge1, fw-dis]}
+  # Firewall akış matrisi (TCP 80). allow: bağlantı kurulmalı; deny: kurulmamalı.
+  # Bir "deny" akışının açılması da arızadır (güvenlik ihlali), erişim kaybı kadar önemlidir.
+  flows:
+    - {source: dis-web, target: 198.51.100.10, port: 80, expect: allow}     # internetten internet bankacılığı
+    - {source: dmz-web, target: 10.50.0.10, port: 80, expect: allow}        # ön yüz → core banking API
+    - {source: pc-personel, target: 10.50.0.10, port: 80, expect: allow}    # personel → core banking
+    - {source: ank-pc, target: 10.50.0.10, port: 80, expect: allow}         # şube → core banking
+    - {source: izm-atm, target: 10.50.0.10, port: 80, expect: allow}        # ATM → ödeme servisi
+    - {source: pc-personel, target: 203.0.113.10, port: 80, expect: allow}  # personel → internet
+    - {source: wifi-misafir, target: 203.0.113.10, port: 80, expect: allow} # misafir → internet
+    - {source: wifi-misafir, target: 10.50.0.10, port: 80, expect: deny}    # misafir → veri merkezi YASAK
+    - {source: wifi-misafir, target: 10.20.10.10, port: 80, expect: deny}   # misafir → personel YASAK
+    - {source: dmz-web, target: 10.20.10.10, port: 80, expect: deny}        # DMZ → personel YASAK
+    - {source: izm-atm, target: 10.20.10.10, port: 80, expect: deny}        # ATM → personel YASAK
+    - {source: dis-web, target: 10.50.0.10, port: 80, expect: deny}         # internet → veri merkezi YASAK

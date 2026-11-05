@@ -1,0 +1,35 @@
+#!/usr/sbin/nft -f
+flush ruleset
+
+define OMURGA   = { eth1, eth2 }
+define VM       = eth3
+define PERSONEL = eth4.10
+define MISAFIR  = eth4.20
+define CBS      = 10.50.0.10
+define DMZ_WEB  = 198.51.100.10
+define SUBELER  = 10.30.0.0/16
+define IC_AG    = 10.0.0.0/8
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        iifname $MISAFIR tcp dport { 22, 179, 2601, 2604, 2605 } drop
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        ct state established,related accept
+        ct state invalid drop
+
+        iifname $MISAFIR ip daddr $IC_AG drop comment "misafir wifi -> ic ag yasak"
+        iifname $MISAFIR oifname $OMURGA accept comment "misafir -> internet"
+        ip protocol icmp accept
+
+        iifname $PERSONEL ip daddr $CBS tcp dport 80 accept comment "personel -> core banking"
+        iifname $PERSONEL oifname $OMURGA accept comment "personel -> internet ve subeler"
+        iifname $OMURGA ip saddr $SUBELER ip daddr $CBS tcp dport 80 accept comment "sube/atm -> core banking"
+        iifname $OMURGA ip saddr $DMZ_WEB ip daddr $CBS tcp dport 80 accept comment "dmz -> core banking api"
+
+        counter log prefix "FW-IC DROP " drop
+    }
+}

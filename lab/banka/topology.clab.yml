@@ -1,0 +1,239 @@
+# Banka A kurumsal ağı (lab/banka/intent.yaml ile birebir)
+# İnternet/IX + 3 operatör PE + çift internet kenarı + çevre firewall + çift çekirdek + iç firewall
+# + erişim switch'i (VLAN 10/20) + misafir Wi-Fi AP + Ankara/İzmir şubeleri.
+# Kurulum: sudo containerlab deploy -t lab/banka/topology.clab.yml
+# Firewall imajı: docker build -t agentnetops/frr-fw:10.2.1 lab/banka/images/frr-fw
+
+name: banka
+
+mgmt:
+  network: clab-banka
+  ipv4-subnet: 172.20.40.0/24
+
+topology:
+  defaults:
+    kind: linux
+  kinds:
+    linux:
+      image: quay.io/frrouting/frr:10.2.1
+
+  nodes:
+    inet:
+      binds:
+        - configs/inet/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    tt-pe:
+      binds:
+        - configs/tt-pe/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    vf-pe:
+      binds:
+        - configs/vf-pe/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    tc-pe:
+      binds:
+        - configs/tc-pe/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    edge1:
+      binds:
+        - configs/edge1/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    edge2:
+      binds:
+        - configs/edge2/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    fw-dis:
+      image: agentnetops/frr-fw:10.2.1
+      binds:
+        - configs/fw-dis/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - configs/fw-dis/nftables.nft:/etc/nftables.nft:ro
+      exec:
+        - ip route del default dev eth0
+        - nft -f /etc/nftables.nft
+    core1:
+      binds:
+        - configs/core1/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    core2:
+      binds:
+        - configs/core2/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    fw-ic:
+      image: agentnetops/frr-fw:10.2.1
+      binds:
+        - configs/fw-ic/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - configs/fw-ic/nftables.nft:/etc/nftables.nft:ro
+      exec:
+        - ip route del default dev eth0
+        - ip link add link eth4 name eth4.10 type vlan id 10
+        - ip link set eth4.10 up
+        - ip link add link eth4 name eth4.20 type vlan id 20
+        - ip link set eth4.20 up
+        - nft -f /etc/nftables.nft
+    sube-ank:
+      binds:
+        - configs/sube-ank/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    sube-izm:
+      binds:
+        - configs/sube-izm/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+
+    sw-erisim:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip link add br0 type bridge vlan_filtering 1
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - bridge vlan del dev eth1 vid 1
+        - bridge vlan add dev eth1 vid 10
+        - bridge vlan add dev eth1 vid 20
+        - bridge vlan del dev eth2 vid 1
+        - bridge vlan add dev eth2 vid 10 pvid untagged
+        - bridge vlan del dev eth3 vid 1
+        - bridge vlan add dev eth3 vid 20 pvid untagged
+        - ip link set br0 up
+    ap1:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip link add br0 type bridge
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set br0 up
+    dis-web:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 203.0.113.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 203.0.113.1 dev eth1
+        - nginx
+    dmz-web:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 198.51.100.10/28 dev eth1
+        - ip route del default
+        - ip route add default via 198.51.100.1 dev eth1
+        - nginx
+    cbs:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.50.0.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.50.0.1 dev eth1
+        - nginx
+    pc-personel:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.20.10.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.20.10.1 dev eth1
+        - nginx
+    wifi-misafir:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.20.20.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.20.20.1 dev eth1
+    ank-pc:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.30.1.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.30.1.1 dev eth1
+    izm-atm:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.30.2.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.30.2.1 dev eth1
+
+  links:
+    - endpoints: ["inet:eth1", "tt-pe:eth1"]
+      mtu: 1500   # 100.64.1.0/30
+    - endpoints: ["inet:eth2", "vf-pe:eth1"]
+      mtu: 1500   # 100.64.2.0/30
+    - endpoints: ["inet:eth3", "tc-pe:eth1"]
+      mtu: 1500   # 100.64.3.0/30
+    - endpoints: ["inet:eth4", "dis-web:eth1"]
+      mtu: 1500   # 203.0.113.0/24
+    - endpoints: ["tt-pe:eth2", "edge1:eth1"]
+      mtu: 1500   # 172.31.1.0/30 · Türk Telekom
+    - endpoints: ["vf-pe:eth2", "edge2:eth1"]
+      mtu: 1500   # 172.31.2.0/30 · Vodafone
+    - endpoints: ["tc-pe:eth2", "edge2:eth2"]
+      mtu: 1500   # 172.31.3.0/30 · Turkcell
+    - endpoints: ["edge1:eth2", "edge2:eth3"]
+      mtu: 1500   # 10.10.0.0/30
+    - endpoints: ["edge1:eth3", "fw-dis:eth1"]
+      mtu: 1500   # 10.10.0.4/30
+    - endpoints: ["edge2:eth4", "fw-dis:eth2"]
+      mtu: 1500   # 10.10.0.8/30
+    - endpoints: ["fw-dis:eth3", "dmz-web:eth1"]
+      mtu: 1500   # 198.51.100.0/28
+    - endpoints: ["fw-dis:eth4", "core1:eth1"]
+      mtu: 1500   # 10.10.1.0/30
+    - endpoints: ["fw-dis:eth5", "core2:eth1"]
+      mtu: 1500   # 10.10.1.4/30
+    - endpoints: ["core1:eth2", "core2:eth2"]
+      mtu: 1500   # 10.10.1.8/30
+    - endpoints: ["core1:eth3", "fw-ic:eth1"]
+      mtu: 1500   # 10.10.2.0/30
+    - endpoints: ["core2:eth3", "fw-ic:eth2"]
+      mtu: 1500   # 10.10.2.4/30
+    - endpoints: ["fw-ic:eth3", "cbs:eth1"]
+      mtu: 1500   # 10.50.0.0/24
+    - endpoints: ["core1:eth4", "sube-ank:eth1"]
+      mtu: 1500   # 10.30.0.0/30 · Türk Telekom Metro Ethernet
+    - endpoints: ["core2:eth4", "sube-ank:eth2"]
+      mtu: 1500   # 10.30.0.4/30 · Turkcell 4G yedek
+    - endpoints: ["core2:eth5", "sube-izm:eth1"]
+      mtu: 1500   # 10.30.0.8/30 · Turkcell Metro Ethernet
+    - endpoints: ["core1:eth5", "sube-izm:eth2"]
+      mtu: 1500   # 10.30.0.12/30 · Vodafone 4G yedek
+    - endpoints: ["sube-ank:eth3", "ank-pc:eth1"]
+      mtu: 1500   # 10.30.1.0/24
+    - endpoints: ["sube-izm:eth3", "izm-atm:eth1"]
+      mtu: 1500   # 10.30.2.0/24
+    - endpoints: ["fw-ic:eth4", "sw-erisim:eth1"]
+      mtu: 1500   # L2 trunk
+    - endpoints: ["sw-erisim:eth2", "pc-personel:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["sw-erisim:eth3", "ap1:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["ap1:eth2", "wifi-misafir:eth1"]
+      mtu: 1500   # L2 wifi

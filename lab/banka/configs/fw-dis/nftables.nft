@@ -1,0 +1,36 @@
+#!/usr/sbin/nft -f
+flush ruleset
+
+define INTERNET = { eth1, eth2 }
+define DMZ      = eth3
+define IC       = { eth4, eth5 }
+define DMZ_WEB  = 198.51.100.10
+define CBS      = 10.50.0.10
+define NAT_IP   = 198.51.100.65
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy accept;
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        ct state established,related accept
+        ct state invalid drop
+        ip protocol icmp accept
+
+        iifname $INTERNET ip daddr $DMZ_WEB tcp dport { 80, 443 } accept comment "internet -> internet bankaciligi"
+        iifname $IC ip daddr $DMZ_WEB tcp dport { 80, 443 } accept comment "ic -> internet bankaciligi"
+        iifname $DMZ ip saddr $DMZ_WEB ip daddr $CBS tcp dport 80 accept comment "dmz -> core banking api"
+        iifname $IC oifname $INTERNET accept comment "ic -> internet"
+
+        counter log prefix "FW-DIS DROP " drop
+    }
+}
+
+table ip nat {
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        oifname $INTERNET ip saddr 10.0.0.0/8 snat to $NAT_IP
+    }
+}

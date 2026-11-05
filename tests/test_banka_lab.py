@@ -1,0 +1,228 @@
+"""Banka A lab'ı: intent.yaml, topology.clab.yml, frr.conf ve nftables.nft dosyalarının birbiriyle tutarlılığı.
+Ağ gerektirmez; config yazım hatalarını lab kurulmadan yakalar."""
+
+import ipaddress
+import re
+
+import yaml
+
+from agentnetops.config import REPO_ROOT
+from agentnetops.intent import Intent
+
+LAB = REPO_ROOT / "lab" / "banka"
+INTENT = Intent.load(LAB / "intent.yaml")
+TOPO = yaml.safe_load((LAB / "topology.clab.yml").read_text())
+
+
+def _frr(device):
+    return (LAB / "configs" / device / "frr.conf").read_text()
+
+
+def _iface_block(device, iface):
+    m = re.search(rf"^interface {re.escape(iface)}\n((?: .*\n)*)", _frr(device), re.MULTILINE)
+    return m.group(1) if m else None
+
+
+def _bgp_block(device):
+    m = re.search(r"^router bgp (\d+)\n((?:[ !].*\n)*)", _frr(device), re.MULTILINE)
+    return (int(m.group(1)), m.group(2)) if m else (None, "")
+
+
+def test_nodes_match_topology():
+    assert set(TOPO["topology"]["nodes"]) == set(INTENT.nodes)
+
+
+def test_physical_links_match_topology():
+    """Topolojideki kablolar = aradaki L2 cihazı olmayan L3 linkler + L2 kablolama."""
+    topo = {frozenset(l["endpoints"]) for l in TOPO["topology"]["links"]}
+    l3 = {frozenset([f"{l.a.node}:{l.a.interface}", f"{l.b.node}:{l.b.interface}"]) for l in INTENT.links if not l.via}
+    l2 = {frozenset([c["a"], c["b"]]) for c in INTENT.cabling}
+    assert topo == l3 | l2
+
+
+def test_no_interface_used_twice():
+    seen = set()
+    for l in INTENT.links:
+        for ep in (l.a, l.b):
+            key = (ep.node, ep.interface)
+            assert key not in seen, key
+            seen.add(key)
+
+
+def test_link_ips_in_subnet_and_unique():
+    ips = []
+    for l in INTENT.links:
+        net = ipaddress.ip_network(l.subnet)
+        for ep in (l.a, l.b):
+            assert ipaddress.ip_address(ep.ip) in net, l
+            ips.append(ep.ip)
+    assert len(ips) == len(set(ips))
+
+
+def test_subnets_do_not_overlap():
+    nets = [ipaddress.ip_network(l.subnet) for l in INTENT.links]
+    for i, a in enumerate(nets):
+        for b in nets[i + 1:]:
+            assert not a.overlaps(b), (a, b)
+
+
+def test_router_interfaces_configured():
+    for l in INTENT.links:
+        for ep in (l.a, l.b):
+            if ep.node in INTENT.devices:
+                block = _iface_block(ep.node, ep.interface)
+                assert block, f"{ep.node} {ep.interface} tanımsız"
+                prefix = ipaddress.ip_network(l.subnet).prefixlen
+                assert f"ip address {ep.ip}/{prefix}" in block, f"{ep.node} {ep.interface}"
+
+
+def test_loopbacks_configured():
+    for device, info in INTENT.devices.items():
+        assert f"ip address {info['loopback']}/32" in _iface_block(device, "lo"), device
+
+
+def test_ospf_links_have_intent_timers_and_cost():
+    d = INTENT.defaults
+    for l in INTENT.links:
+        if l.protocol != "ospf":
+            continue
+        want_cost = l.cost or d["ospf_cost"]
+        for ep in (l.a, l.b):
+            block = _iface_block(ep.node, ep.interface)
+            assert f"ip ospf area {d['ospf_area']}" in block, (ep, l.subnet)
+            assert f"ip ospf hello-interval {d['ospf_hello']}" in block, ep
+            assert f"ip ospf dead-interval {d['ospf_dead']}" in block, ep
+            assert f"ip ospf cost {want_cost}" in block, (ep, want_cost)
+
+
+def test_access_links_on_routers_are_passive():
+    for l in INTENT.links:
+        if l.protocol != "access":
+            continue
+        for ep in (l.a, l.b):
+            if ep.node in INTENT.devices and ep.node != "inet":
+                assert "ip ospf passive" in _iface_block(ep.node, ep.interface), ep
+
+
+def test_ebgp_links_have_no_ospf():
+    for l in INTENT.links:
+        if l.protocol == "ebgp":
+            for ep in (l.a, l.b):
+                assert "ip ospf" not in _iface_block(ep.node, ep.interface), ep
+
+
+def test_ospf_neighbor_counts():
+    for device, want in INTENT.expected["ospf_full_neighbors"].items():
+        assert len([l for l in INTENT.links_of(device) if l.protocol == "ospf"]) == want, device
+
+
+def test_bgp_asn_and_neighbors_match_intent():
+    owners = INTENT.ip_owners()
+    for device, peers in INTENT.expected["bgp_established"].items():
+        asn, block = _bgp_block(device)
+        assert asn == INTENT.devices[device]["asn"], device
+        for peer in peers:
+            peer_asn = INTENT.devices[owners[peer]]["asn"]
+            assert f"neighbor {peer} remote-as {peer_asn}" in block, f"{device} → {peer}"
+            assert f"neighbor {peer} activate" in block, f"{device} → {peer}"
+
+
+def test_bgp_sessions_symmetric():
+    owners = INTENT.ip_owners()
+    exp = INTENT.expected["bgp_established"]
+    for device, peers in exp.items():
+        for peer in peers:
+            other = owners[peer]
+            mine = {l.other(other).ip for l in INTENT.links_of(other) if l.other(other).node == device}
+            assert set(exp[other]) & mine, f"{device}↔{other} tek yönlü"
+
+
+def test_route_maps_and_prefix_lists_defined():
+    for device in INTENT.devices:
+        conf = _frr(device)
+        for name in set(re.findall(r"route-map (\S+) (?:in|out)$", conf, re.MULTILINE)):
+            assert re.search(rf"^route-map {re.escape(name)} permit", conf, re.MULTILINE), (device, name)
+        for name in set(re.findall(r"match ip address prefix-list (\S+)", conf)):
+            assert f"ip prefix-list {name} seq" in conf, (device, name)
+
+
+def test_bank_announces_only_public_prefix():
+    for edge in ("edge1", "edge2"):
+        conf = _frr(edge)
+        assert "ip prefix-list BANKA-A-PUBLIC seq 10 permit 198.51.100.0/24" in conf
+        assert "ip route 198.51.100.0/24 Null0" in conf          # BGP network komutu için RIB'de tam önek
+        for peer in INTENT.expected["bgp_established"][edge]:
+            if INTENT.ip_owners()[peer].endswith("-pe"):
+                assert re.search(rf"neighbor {peer} route-map \S+-OUT out", conf), (edge, peer)
+
+
+def test_isp_preference_order():
+    """TT ana (local-pref 200), Vodafone 150, Turkcell 100; içeri gelen trafik için yedekler AS-path uzatır."""
+    e1, e2 = _frr("edge1"), _frr("edge2")
+    assert re.search(r"route-map TT-IN permit 10\n(?: .*\n)* set local-preference 200", e1)
+    assert re.search(r"route-map VF-IN permit 10\n(?: .*\n)* set local-preference 150", e2)
+    assert re.search(r"route-map TC-IN permit 10\n(?: .*\n)* set local-preference 100", e2)
+    assert "set as-path prepend 65010\n" in e2 and "set as-path prepend 65010 65010" in e2
+    assert "default-information originate metric 10" in e1
+    assert "default-information originate metric 100" in e2
+
+
+def test_firewall_zones_cover_all_interfaces():
+    for fw, spec in INTENT.firewalls.items():
+        zoned = {i for ifaces in spec["zones"].values() for i in ifaces}
+        assert zoned == set(INTENT.interfaces(fw)), fw
+        assert TOPO["topology"]["nodes"][fw]["image"].startswith("agentnetops/frr-fw")
+
+
+def test_nftables_default_drop_and_zone_names():
+    for fw, spec in INTENT.firewalls.items():
+        nft = (LAB / "configs" / fw / "nftables.nft").read_text()
+        assert re.search(r"hook forward priority filter; policy drop;", nft), fw
+        assert "ct state established,related accept" in nft, fw
+        assert not re.search(r"^\s*accept\s*$", nft, re.MULTILINE), f"{fw}: koşulsuz accept"
+        for ifaces in spec["zones"].values():
+            for i in ifaces:
+                assert re.search(rf"\b{re.escape(i)}\b", nft), (fw, i)
+
+
+def test_nat_pool_routed_and_inside_public_prefix():
+    nat = INTENT.firewalls["fw-dis"]["nat"]
+    pool = ipaddress.ip_network(nat["pool"])
+    assert ipaddress.ip_address(nat["to"]) in pool
+    assert pool.subnet_of(ipaddress.ip_network("198.51.100.0/24"))
+    assert f"ip route {nat['pool']} Null0" in _frr("fw-dis") and "redistribute static" in _frr("fw-dis")
+    assert "snat to $NAT_IP" in (LAB / "configs" / "fw-dis" / "nftables.nft").read_text()
+
+
+def test_vlans_consistent():
+    sw = INTENT.switches["sw-erisim"]
+    trunk = next(c for c in INTENT.cabling if c["mode"] == "trunk")
+    assert set(trunk["vlans"]) == set(sw["vlans"])
+    fw_node, fw_if = trunk["a"].split(":")
+    for l in INTENT.links:
+        if l.vlan:
+            assert l.a.node == fw_node and l.a.interface == f"{fw_if}.{l.vlan}", l
+    execs = TOPO["topology"]["nodes"][fw_node]["exec"]
+    for v in sw["vlans"]:
+        assert f"ip link add link {fw_if} name {fw_if}.{v} type vlan id {v}" in execs
+
+
+def test_expected_references_known_nodes_and_addresses():
+    owners = INTENT.ip_owners()
+    exp = INTENT.expected
+    for r in exp["reachability"] + exp["paths"] + exp["flows"]:
+        assert r["source"] in INTENT.nodes and r["target"] in owners, r
+    for p in exp["paths"]:
+        assert all(v in INTENT.devices for v in p["via"]), p
+    for f in exp["flows"]:
+        assert f["expect"] in ("allow", "deny") and INTENT.hosts[owners[f["target"]]].get("service") == f["port"], f
+    for device, nhs in exp["default_nexthops"].items():
+        neighbors = {l.other(device).node for l in INTENT.links_of(device)}
+        assert set(nhs) <= neighbors, device
+
+
+def test_hosts_have_gateway_on_link():
+    for host, info in INTENT.hosts.items():
+        (link,) = INTENT.links_of(host)
+        assert link.other(host).node == info["gateway"], host
+        assert link.b.ip == info["address"] or link.a.ip == info["address"], host

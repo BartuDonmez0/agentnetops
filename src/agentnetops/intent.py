@@ -26,6 +26,10 @@ class Link:
     b: Endpoint
     subnet: str
     protocol: str
+    cost: int | None = None       # OSPF maliyeti (verilmezse defaults.ospf_cost)
+    carrier: str | None = None    # hattı sağlayan operatör (yalnız bilgi)
+    via: str | None = None        # araya giren L2 cihaz (switch/AP); fiziksel kablo cabling bölümündedir
+    vlan: int | None = None
 
     def other(self, node: str) -> Endpoint:
         return self.b if self.a.node == node else self.a
@@ -40,16 +44,21 @@ class Intent:
     links: list[Link]
     expected: dict = field(default_factory=dict)
     defaults: dict = field(default_factory=dict)   # tüm linklerde ortak beyan: ospf_area, mtu, zamanlayıcılar
+    switches: dict[str, dict] = field(default_factory=dict)   # yalnız L2 köprüleyen cihazlar (IP yok)
+    cabling: list[dict] = field(default_factory=list)         # L2 kablolar (IP'siz fiziksel bağlantılar)
+    firewalls: dict[str, dict] = field(default_factory=dict)  # firewall cihazı → bölge (zone) → arayüzler
 
     @classmethod
     def load(cls, path: Path) -> Intent:
         raw = yaml.safe_load(path.read_text())
         links = [
-            Link(Endpoint.parse(l["a"], l["a_ip"]), Endpoint.parse(l["b"], l["b_ip"]), l["subnet"], l["protocol"])
+            Link(Endpoint.parse(l["a"], l["a_ip"]), Endpoint.parse(l["b"], l["b_ip"]), l["subnet"], l["protocol"],
+                 l.get("cost"), l.get("carrier"), l.get("via"), l.get("vlan"))
             for l in raw["links"]
         ]
         return cls(raw["lab"], raw["management_interface"], raw["devices"], raw["hosts"], links,
-                   raw.get("expected", {}), raw.get("defaults", {}))
+                   raw.get("expected", {}), raw.get("defaults", {}), raw.get("switches", {}),
+                   raw.get("cabling", []), raw.get("firewalls", {}))
 
     @property
     def routers(self) -> list[str]:
@@ -57,7 +66,14 @@ class Intent:
 
     @property
     def nodes(self) -> list[str]:
-        return sorted([*self.devices, *self.hosts])
+        return sorted([*self.devices, *self.switches, *self.hosts])
+
+    def zone_of(self, device: str, interface: str) -> str | None:
+        """Firewall arayüzünün bölgesi (firewall değilse ya da bölgesiz arayüzse None)."""
+        for zone, ifaces in self.firewalls.get(device, {}).get("zones", {}).items():
+            if interface in ifaces:
+                return zone
+        return None
 
     def link_protocol(self, node: str, interface: str) -> str | None:
         for link in self.links:
