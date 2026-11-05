@@ -14,7 +14,7 @@ import time
 from prometheus_client import Gauge, start_http_server
 
 from .. import topology_state as ts
-from ..config import REPO_ROOT, load_settings
+from ..config import load_settings
 from ..intent import Intent
 from ..netops.runner import DockerRunner, RunnerError
 from ..validation.checks import _default_nexthops, _ospf_full_ips, _ping, _trace
@@ -133,7 +133,7 @@ def publish(state_path, intent: Intent, layout: dict) -> None:
 def main() -> None:
     s = load_settings()
     intent = Intent.load(s.intent_file)
-    layout = ts.load_layout(REPO_ROOT / "lab" / "layout.yaml")
+    layout = ts.load_layout(s.lab_dir / "layout.yaml")
     runner = DockerRunner(s.lab_name, timeout_s=10)
     start_http_server(9342, addr="127.0.0.1")
 

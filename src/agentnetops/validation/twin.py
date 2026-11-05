@@ -53,6 +53,9 @@ def build_topology(live_topology: Path, snapshot: dict[str, netstate.DeviceState
             (workdir / node / "frr.conf").write_text(snapshot[node].running_config)
             spec["binds"] = [f"{node}/frr.conf:/etc/frr/frr.conf", "daemons:/etc/frr/daemons",
                              "vtysh.conf:/etc/frr/vtysh.conf"]
+            if snapshot[node].firewall:   # canlıdaki (belki arızalı) kurallar, depodaki değil
+                (workdir / node / "nftables.nft").write_text("flush ruleset\n" + snapshot[node].firewall)
+                spec["binds"].append(f"{node}/nftables.nft:/etc/nftables.nft")
     path = workdir / "twin.clab.yml"
     path.write_text(yaml.safe_dump(twin, sort_keys=False, allow_unicode=True))
     return path

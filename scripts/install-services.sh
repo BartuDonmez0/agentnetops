@@ -76,7 +76,7 @@ EOF
   unit exporter "exporter" "$ROOT/.venv/bin/agentnetops-exporter"
   unit listen "Alertmanager webhook" "$ROOT/.venv/bin/agentnetops listen"
   unit viewer "operasyon konsolu" "$ROOT/.venv/bin/agentnetops-viewer"
-  unit graph "containerlab graph" "/usr/bin/containerlab graph -t lab/topology.clab.yml --srv 127.0.0.1:50080"
+  unit graph "containerlab graph" "/usr/bin/containerlab graph -t lab/banka/topology.clab.yml --srv 127.0.0.1:50080"
   systemctl --user daemon-reload
 
   # tmux düzeninden geçiş: aynı portları tutan oturumları kapat

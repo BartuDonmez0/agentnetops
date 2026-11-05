@@ -51,7 +51,7 @@ def expand_templates(intent: Intent, templates: list[dict]) -> list[dict]:
                 if ep.node not in intent.devices:
                     continue
                 other = link.other(ep.node)
-                asn = intent.devices[ep.node]["asn"]
+                asn = intent.devices[ep.node].get("asn")
                 route_in, route_out = _route_maps(asn)
                 values = {
                     "device": ep.node, "iface": ep.interface, "local_ip": ep.ip, "peer_ip": other.ip,

@@ -30,6 +30,7 @@ class DeviceState:
     device: str
     running_config: str
     links: dict[str, LinkState] = field(default_factory=dict)
+    firewall: str = ""       # `nft list ruleset` (firewall olmayan cihazda boş)
 
 
 _HEADER = ("Building configuration...", "Current configuration:")
@@ -57,7 +58,8 @@ def capture(runner: DockerRunner, device: str) -> DeviceState:
             opts = q.get("options", {})
             loss = opts.get("loss-random", {}).get("loss", 0)
             links[dev].qdisc = f"netem loss {round(float(loss) * 100, 2)}%"
-    return DeviceState(device, config, links)
+    rc, out, _ = runner.exec_rc(device, ["nft", "list", "ruleset"])
+    return DeviceState(device, config, links, out if rc == 0 else "")
 
 
 def capture_all(runner: DockerRunner, devices: list[str]) -> dict[str, DeviceState]:
@@ -73,7 +75,8 @@ def save_snapshot(states: dict[str, DeviceState], directory: Path) -> Path:
 
 def load_snapshot(path: Path) -> dict[str, DeviceState]:
     raw = json.loads(path.read_text())
-    return {d: DeviceState(d, s["running_config"], {n: LinkState(**l) for n, l in s["links"].items()})
+    return {d: DeviceState(d, s["running_config"], {n: LinkState(**l) for n, l in s["links"].items()},
+                           s.get("firewall", ""))
             for d, s in raw.items()}
 
 
@@ -109,6 +112,8 @@ def restore(runner: DockerRunner, state: DeviceState) -> None:
     # olarak salt okunur bağlı olduğundan bu son adım başarısız olur. Yalnız bu hata beklenen kabul edilir.
     if rc != 0 and 'for command "write"' not in err:
         raise RunnerError(f"{state.device}: frr-reload başarısız: {err.strip()[-500:]}")
+    if state.firewall:
+        runner.exec_stdin(state.device, ["nft", "-f", "-"], "flush ruleset\n" + state.firewall)
     for link in state.links.values():
         runner.netns(state.device, ["ip", "link", "set", link.name, "mtu", str(link.mtu)])
         runner.netns(state.device, ["ip", "link", "set", link.name, "up" if link.up else "down"])

@@ -88,7 +88,8 @@ _HOP_RE = re.compile(r"^\s*\d+\s+(\d+\.\d+\.\d+\.\d+)", re.M)
 
 def _trace(runner: DockerRunner, intent: Intent, source: str, target: str) -> list[str]:
     """Hedefe giden yol üzerindeki yönlendiriciler (hedefin kendisi hariç)."""
-    out = runner.netns(source, ["traceroute", "-n", "-q", "1", "-w", "1", "-m", "8", target], check=False)
+    # ICMP: firewall'lar izleme için ICMP'ye izin verir, UDP traceroute sondalarını keser
+    out = runner.netns(source, ["traceroute", "-I", "-n", "-q", "1", "-w", "1", "-m", "10", target], check=False)
     owners = intent.ip_owners()
     hops = []
     for ip in _HOP_RE.findall(out):
@@ -97,6 +98,13 @@ def _trace(runner: DockerRunner, intent: Intent, source: str, target: str) -> li
             continue
         hops.append(node)
     return hops
+
+
+def _tcp_open(runner: DockerRunner, source: str, target: str, port: int) -> bool:
+    """source'tan target:port'a HTTP bağlantısı kurulabiliyor mu (firewall akış testi)."""
+    out = runner.netns(source, ["curl", "-s", "-o", "/dev/null", "-m", "2", "-w", "%{http_code}",
+                                f"http://{target}:{port}/"], check=False)
+    return out.strip().startswith(("2", "3"))
 
 
 def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0) -> list[CheckResult]:
@@ -142,6 +150,17 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
             continue
         results.append(CheckResult(f"path:{p['source']}->{p['target']}", got == p["via"],
                                    f"yol {got}, beklenen {p['via']}"))
+    # Firewall akış matrisi: "deny" akışın açılması da arızadır (güvenlik ihlali)
+    for f in exp.get("flows", []):
+        name = f"flow:{f['source']}->{f['target']}:{f['port']}"
+        try:
+            is_open = _tcp_open(runner, f["source"], f["target"], f["port"])
+        except RunnerError as exc:
+            results.append(CheckResult(name, False, str(exc)))
+            continue
+        want_open = f["expect"] == "allow"
+        detail = ("açık" if is_open else "kapalı") + f", beklenen {'açık' if want_open else 'kapalı'}"
+        results.append(CheckResult(name, is_open == want_open, detail))
     return results
 
 

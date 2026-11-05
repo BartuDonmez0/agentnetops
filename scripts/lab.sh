@@ -6,8 +6,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TOPO="$ROOT/lab/topology.clab.yml"
-LAB=agentnetops
+LAB_DIR="${AGENTNETOPS_LAB_DIR:-$ROOT/lab/banka}"
+TOPO="$LAB_DIR/topology.clab.yml"
+LAB="${AGENTNETOPS_LAB:-banka}"
 LOCK="${AGENTNETOPS_STATE:-/home/tasarimproje/state}/lab.lock"
 
 with_lock() {
@@ -21,21 +22,9 @@ with_lock() {
 }
 
 wait_converged() {
-  # BGP iki eBGP oturumu ve OSPF tam komşulukları kurulana kadar bekle (en fazla 90 sn)
-  for _ in $(seq 1 45); do
-    up=0
-    for r in r1 r2; do
-      docker exec "clab-$LAB-$r" vtysh -c "show bgp summary json" 2>/dev/null \
-        | jq -e '.ipv4Unicast.peers | to_entries | all(.value.state == "Established")' >/dev/null && up=$((up+1))
-    done
-    if [[ $up -eq 2 ]]; then
-      # BGP kuruldu; OSPF, erişim ve yol testleri de geçene kadar bekle
-      "$ROOT/.venv/bin/agentnetops" check --wait 90 && { echo "Ağ yakınsadı, tüm testler geçti"; return 0; }
-      return 1
-    fi
-    sleep 2
-  done
-  echo "Uyarı: 90 sn içinde yakınsamadı"; return 1
+  # Tüm sağlık testleri (OSPF, BGP, varsayılan rota, erişim, yol, firewall akışı) geçene kadar bekle
+  "$ROOT/.venv/bin/agentnetops" check --wait 180 && { echo "Ağ yakınsadı, tüm testler geçti"; return 0; }
+  echo "Uyarı: 180 sn içinde yakınsamadı"; return 1
 }
 
 case "${1:-}" in

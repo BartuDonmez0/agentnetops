@@ -11,7 +11,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-IFACE_RE = re.compile(r"^(eth([1-9]|[1-9][0-9])|lo)$")   # eth0 (yönetim) bilerek dışarıda
+# eth0 (yönetim) bilerek dışarıda; eth4.10 gibi VLAN alt arayüzleri (802.1Q, 1–4094) kabul edilir
+IFACE_RE = re.compile(r"^(eth([1-9]|[1-9][0-9])(\.([1-9][0-9]{0,2}|[1-3][0-9]{3}|40[0-8][0-9]|409[0-4]))?|lo)$")
 
 
 class NotAllowed(ValueError):
@@ -70,6 +71,13 @@ SHOW_COMMANDS: dict[str, ShowSpec] = {
                                      description="Kernel arayüz durumu, MTU, hata/düşme sayaçları"),
     "qdisc":                ShowSpec("tc qdisc show dev {interface}", {"interface": _iface}, kind="linux",
                                      description="Trafik denetimi (netem kayıp/gecikme)"),
+    "firewall_rules":       ShowSpec("nft list ruleset", {}, kind="linux",
+                                     description="Firewall kuralları ve sayaçları (yalnız firewall cihazlarında)"),
+    "firewall_forward":     ShowSpec("nft list chain inet filter forward", {}, kind="linux",
+                                     description="Geçiş zinciri: izin/ret kuralları, drop sayacı"),
+    "firewall_nat":         ShowSpec("nft list table ip nat", {}, kind="linux", description="NAT kuralları"),
+    "vlan_interfaces":      ShowSpec("ip -d link show type vlan", {}, kind="linux",
+                                     description="802.1Q alt arayüzleri ve VLAN numaraları"),
 }
 
 
