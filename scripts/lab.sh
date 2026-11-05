@@ -21,6 +21,11 @@ with_lock() {
   "$@"
 }
 
+# Cihazların startup-config'i depodaki configs/'ın çalışma kopyasıdır (runtime/, git dışı):
+# write memory kalıcı olur; reset bu kopyaları depodaki temiz hâle döndürür (fabrika ayarı).
+fresh_runtime() { rm -rf "$LAB_DIR/runtime/configs"; mkdir -p "$LAB_DIR/runtime"; cp -a "$LAB_DIR/configs" "$LAB_DIR/runtime/configs"; }
+ensure_runtime() { [ -d "$LAB_DIR/runtime/configs" ] || fresh_runtime; }
+
 wait_converged() {
   # Tüm sağlık testleri (OSPF, BGP, varsayılan rota, erişim, yol, firewall akışı) geçene kadar bekle
   "$ROOT/.venv/bin/agentnetops" check --wait 180 && { echo "Ağ yakınsadı, tüm testler geçti"; return 0; }
@@ -28,9 +33,9 @@ wait_converged() {
 }
 
 case "${1:-}" in
-  up)     with_lock containerlab deploy -t "$TOPO" --reconfigure && wait_converged ;;
+  up)     ensure_runtime; with_lock containerlab deploy -t "$TOPO" --reconfigure && wait_converged ;;
   down)   with_lock containerlab destroy -t "$TOPO" --cleanup ;;
-  reset)  with_lock bash -c "containerlab destroy -t '$TOPO' --cleanup; containerlab deploy -t '$TOPO'" && wait_converged ;;
+  reset)  with_lock bash -c "containerlab destroy -t '$TOPO' --cleanup; $(declare -f fresh_runtime); LAB_DIR='$LAB_DIR' fresh_runtime; containerlab deploy -t '$TOPO'" && wait_converged ;;
   status) containerlab inspect -t "$TOPO" ;;
   shell)  docker exec -it "clab-$LAB-${2:?node adı}" vtysh ;;
   *) echo "kullanım: $0 up|down|reset|status|shell <node>"; exit 2 ;;

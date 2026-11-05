@@ -13,8 +13,9 @@ w = out.append
 w("""# Banka A kurumsal ağı (lab/banka/intent.yaml'dan üretilir; elle düzenleme yapılmaz)
 # İnternet/IX + 3 operatör PE + çift internet kenarı + çevre firewall + çift çekirdek + kampüs ve veri merkezi
 # firewall'ları + WAN toplama + Ankara/İzmir şubeleri + Ankara felaket kurtarma merkezi.
-# Kurulum: sudo containerlab deploy -t lab/banka/topology.clab.yml
-# Firewall imajı: docker build -t agentnetops/frr-fw:10.2.1 lab/banka/images/frr-fw
+# Kurulum: scripts/lab.sh reset (runtime/ çalışma kopyalarını configs/'dan tazeler, sonra deploy)
+# Cihazların startup-config'i runtime/configs/<cihaz>/: write memory oraya yazar, reload oradan okur.
+# Cihaz imajı: docker build -t agentnetops/frr-sec:10.2.1 lab/banka/images/frr-sec
 
 name: banka
 
@@ -39,14 +40,13 @@ for link in it["links"]:
         subifs.setdefault(node, []).append((parent, int(vid)))
 for d in it["devices"]:
     w(f"    {d}:")
-    if d in fw:
-        w("      image: agentnetops/frr-fw:10.2.1")
+    w("      image: agentnetops/frr-sec:10.2.1")   # FRR + nftables + tcpdump + strongSwan + keepalived
     w("      binds:")
-    w(f"        - configs/{d}/frr.conf:/etc/frr/frr.conf:ro")
+    w(f"        - runtime/configs/{d}/frr.conf:/etc/frr/frr.conf")   # startup-config (write memory buraya)
     w("        - configs/daemons:/etc/frr/daemons:ro")
     w("        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro")
     if d in fw:
-        w(f"        - configs/{d}/nftables.nft:/etc/nftables.nft:ro")
+        w(f"        - runtime/configs/{d}/nftables.nft:/etc/nftables.nft")
     w("      exec:")
     w("        - ip route del default dev eth0")
     for parent, vid in subifs.get(d, []):

@@ -55,8 +55,8 @@ def lab_busy(state_dir: Path) -> str:
 
 
 def _kind(intent: Intent, name: str) -> str:
-    if name in intent.firewalls:
-        return "firewall"
+    if name in intent.firewalls and str(intent.devices[name].get("role", "")).startswith("firewall"):
+        return "firewall"       # şube router'ı da kural uygular ama simgesi router (ISR + bölge tabanlı firewall)
     if name in intent.devices:
         return "router" if intent.managed(name) else "isp"
     if name in intent.switches:
@@ -210,6 +210,11 @@ def reset_to_intent(settings) -> str:
     for dev in intent.devices:
         conf = (settings.lab_dir / "configs" / dev / "frr.conf").read_text()
         nft = settings.lab_dir / "configs" / dev / "nftables.nft"
+        # startup-config de fabrika hâline döner. Dosyayı cihaz içinden yaz: write memory sonrası sahibi
+        # container'daki frr kullanıcısıdır, dışarıdan yazılamaz
+        runner.exec_stdin(dev, ["sh", "-c", "cat > /etc/frr/frr.conf"], conf)
+        if nft.exists():
+            runner.exec_stdin(dev, ["sh", "-c", "cat > /etc/nftables.nft"], nft.read_text())
         links = {i: netstate.LinkState(i, True, mtu) for i in intent.interfaces(dev)}
         netstate.restore(runner, netstate.DeviceState(dev, conf, links, nft.read_text() if nft.exists() else ""))
     for sw, spec in intent.switches.items():
@@ -221,6 +226,46 @@ def reset_to_intent(settings) -> str:
     for host in intent.hosts:
         runner.netns(host, ["ip", "link", "set", "eth1", "up"], check=False)
     return "ağ beyan edilen hâline döndü (lab yeniden kurulmadı)"
+
+
+def reload_device(settings, device: str, outage_s: float = 6.0) -> tuple[int, str]:
+    """Cihazı yeniden başlat (reload) emülasyonu: portlar düşer (açılış süresi boyunca komşuluklar kopar), çalışan
+    konfigürasyon startup-config ile değiştirilir (kaydedilmemiş değişiklikler kaybolur), firewall kuralları dosyadan
+    yüklenir, portlar geri gelir. Container yeniden başlatılmaz: süreç yeniden başlarsa containerlab'ın taktığı
+    sanal kablolar kopar (gerçek cihazda reload fiziksel portları sökmez)."""
+    intent = Intent.load(settings.intent_file)
+    if device not in intent.devices:
+        return 400, "yalnız yönlendirici/firewall yeniden başlatılabilir"
+    runner = DockerRunner(settings.lab_name)
+    ports = [i for i in intent.interfaces(device) if i != "lo" and "." not in i]
+    for i in ports:
+        runner.netns(device, ["ip", "link", "set", i, "down"], check=False)
+    startup = runner.exec(device, ["cat", "/etc/frr/frr.conf"])
+    rc, _, err = runner.exec_rc(device, ["/usr/lib/frr/frr-reload.py", "--reload", "/etc/frr/frr.conf"])
+    ok = rc == 0 or 'for command "write"' in err
+    msg = [f"{device}: running-config ← startup-config ({len(startup.splitlines())} satır)" if ok
+           else f"FRR: {err.strip()[-300:]}"]
+    if device in intent.firewalls:
+        rc2, _, err2 = runner.exec_rc(device, ["nft", "-f", "/etc/nftables.nft"])
+        msg.append("firewall kuralları /etc/nftables.nft'ten yüklendi" if rc2 == 0 else f"nft: {err2.strip()[-300:]}")
+    time.sleep(outage_s)
+    for i in ports:
+        runner.netns(device, ["ip", "link", "set", i, "up"], check=False)
+    _audit(settings, {"ts": time.time(), "device": device, "mode": "reload", "cmd": "reload", "rc": rc})
+    return (200 if ok else 500), "; ".join(msg) + f"; {outage_s:.0f} sn kesinti sonrası portlar açıldı"
+
+
+def cable(settings, a: str, b: str, up: bool) -> tuple[int, str]:
+    """Fiziksel kabloyu çek/tak: iki uçta da arayüz düşer/kalkar (taşıyıcı kaybı)."""
+    topo = yaml.safe_load(settings.topology_file.read_text())
+    if sorted([a, b]) not in [sorted(c["endpoints"]) for c in topo["topology"]["links"]]:
+        return 400, "böyle bir kablo yok"
+    runner = DockerRunner(settings.lab_name)
+    for end in (a, b):
+        node, iface = end.split(":")
+        runner.netns(node, ["ip", "link", "set", iface, "up" if up else "down"], check=False)
+    _audit(settings, {"ts": time.time(), "device": f"{a}|{b}", "mode": "kablo", "cmd": "tak" if up else "çek"})
+    return 200, f"kablo {'takıldı' if up else 'çekildi'}: {a} ↔ {b}"
 
 
 class FailureModel:

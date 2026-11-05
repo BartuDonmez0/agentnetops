@@ -7,7 +7,8 @@ import yaml
 B = sys.argv[1]
 it = yaml.safe_load(open(f"{B}/intent.yaml"))
 D = it["defaults"]
-GEN = ["core1", "core2", "fw-ic", "fw-dc", "wan1", "wan2", "sube-ank", "sube-izm", "dr-rtr"]
+GEN = ["core1", "core2", "fw-ic", "fw-dc", "wan1", "wan2", "sube-ank", "sube-izm", "sube-brs", "avm-rtr",
+       "dr-rtr"]
 SHORT = {"Türk Telekom": "TT", "Vodafone": "VF", "Turkcell": "TC"}
 
 
@@ -15,7 +16,8 @@ def desc(peer: str, carrier: str | None, vlan: int | None) -> str:
     d = peer.upper()
     if carrier:
         op = next((v for k, v in SHORT.items() if carrier.startswith(k)), "")
-        kind = "METRO" if "Metro" in carrier else "4G-YEDEK" if "4G" in carrier else "DCI" if "DCI" in carrier else ""
+        kind = ("METRO" if "Metro" in carrier else "4G-YEDEK" if "4G yedek" in carrier else "4G" if "4G" in carrier
+                else "DCI" if "DCI" in carrier else "")
         d += "-" + "-".join(x for x in (op, kind) if x)
     if vlan:
         d += f"-VLAN{vlan}"

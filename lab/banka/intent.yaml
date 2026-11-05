@@ -8,7 +8,10 @@
 #   - Çevre firewall: internet / DMZ / iç bölge; NAT yalnız internete.
 #   - Çekirdek: çift çekirdek, OSPF alan 0, açık maliyetler.
 #   - WAN toplama: şube ve felaket kurtarma devreleri çekirdeğe değil wan1/wan2'ye bağlanır (Cisco SAFE WAN kenarı).
-#   - Şubeler: Metro Ethernet ana + 4G yedek, farklı operatörlerden (ortak fiber riskini azaltır).
+#   - Şubeler (Cisco Unified Branch profilleri): Ankara büyük, İzmir orta, Bursa küçük şube; Metro Ethernet ana +
+#     4G yedek, farklı operatörlerden. Şube router'ı aynı zamanda şube firewall'udur: gişe, ATM (PCI DSS kart
+#     verisi ortamı) ve CCTV ayrı VLAN; ATM yalnız kart otorizasyonuna gidebilir.
+#   - Şube dışı ATM (İstanbul AVM): yalnız 4G, çift operatör SIM (Turkcell ana, Vodafone yedek).
 #   - Kampüs firewall'u: personel ve misafir Wi-Fi VLAN'ları.
 #   - Veri merkezi firewall'u: uygulama, veritabanı, kart sistemleri (PCI DSS kart verisi ortamı), SWIFT güvenli
 #     bölgesi (SWIFT CSP: erişim yalnız jump sunucusundan), yönetim (jump/PAM) ve log (SIEM) segmentleri.
@@ -46,9 +49,11 @@ devices:
   wan1:     {role: wan-aggregation,             site: istanbul, loopback: 10.255.10.7}
   wan2:     {role: wan-aggregation,             site: istanbul, loopback: 10.255.10.8}
   fw-dc:    {role: firewall-datacenter,         site: istanbul, loopback: 10.255.10.9}
-  sube-ank: {role: branch-router,               site: ankara,   loopback: 10.255.10.11}
-  sube-izm: {role: branch-router,               site: izmir,    loopback: 10.255.10.12}
+  sube-ank: {role: branch-router,               site: ankara,   loopback: 10.255.10.11, profile: büyük şube}
+  sube-izm: {role: branch-router,               site: izmir,    loopback: 10.255.10.12, profile: orta şube}
   dr-rtr:   {role: dr-router,                   site: ankara-fkm, loopback: 10.255.10.13}
+  sube-brs: {role: branch-router,               site: bursa,    loopback: 10.255.10.14, profile: küçük şube}
+  avm-rtr:  {role: atm-router,                  site: istanbul-avm, loopback: 10.255.10.15, profile: şube dışı ATM}
 
 # Yalnız L2 köprüleyen cihazlar (IP yok, yönlendirme yok).
 switches:
@@ -57,6 +62,15 @@ switches:
               ports: {eth1: {mode: trunk, vlans: [10, 20]}, eth2: {mode: access, vlan: 10},
                       eth3: {mode: access, vlan: 20}}}
   ap1:       {role: wifi-ap, site: istanbul, ssid: BankaA-Misafir, vlan: 20}
+  sw-ank:    {role: branch-switch, site: ankara, vlans: {110: gise, 120: atm, 130: cctv},
+              ports: {eth1: {mode: trunk, vlans: [110, 120, 130]}, eth2: {mode: access, vlan: 110},
+                      eth3: {mode: access, vlan: 120}, eth4: {mode: access, vlan: 130}}}
+  sw-izm:    {role: branch-switch, site: izmir, vlans: {110: gise, 120: atm},
+              ports: {eth1: {mode: trunk, vlans: [110, 120]}, eth2: {mode: access, vlan: 110},
+                      eth3: {mode: access, vlan: 120}}}
+  sw-brs:    {role: branch-switch, site: bursa, vlans: {110: gise, 120: atm},
+              ports: {eth1: {mode: trunk, vlans: [110, 120]}, eth2: {mode: access, vlan: 110},
+                      eth3: {mode: access, vlan: 120}}}
   dc-sw:     {role: datacenter-switch, site: istanbul,
               vlans: {50: uygulama, 51: veritabani, 52: kart-cde, 53: swift, 99: yonetim},
               ports: {eth1: {mode: trunk, vlans: [50, 51, 52, 53, 99]}, eth2: {mode: access, vlan: 50},
@@ -75,8 +89,14 @@ hosts:
   siem:         {address: 10.99.0.130, gateway: fw-dc,     site: istanbul, desc: "log toplama / SIEM", service: 80}
   pc-personel:  {address: 10.20.10.10, gateway: fw-ic,     site: istanbul, desc: "genel müdürlük personel PC'si (VLAN 10)", service: 80}
   wifi-misafir: {address: 10.20.20.10, gateway: fw-ic,     site: istanbul, desc: "misafir Wi-Fi istemcisi (VLAN 20)"}
-  ank-pc:       {address: 10.30.1.10, gateway: sube-ank,   site: ankara,   desc: "Ankara şubesi gişe PC'si"}
-  izm-atm:      {address: 10.30.2.10, gateway: sube-izm,   site: izmir,    desc: "İzmir şubesi ATM'si"}
+  ank-gise:     {address: 10.30.1.10, gateway: sube-ank,   site: ankara,   desc: "Ankara Kızılay şubesi gişe PC'si (VLAN 110)"}
+  ank-atm:      {address: 10.30.11.10, gateway: sube-ank,  site: ankara,   desc: "Ankara Kızılay şubesi ATM'si (VLAN 120)"}
+  ank-cctv:     {address: 10.30.21.10, gateway: sube-ank,  site: ankara,   desc: "Ankara şubesi güvenlik kamerası (VLAN 130)"}
+  izm-gise:     {address: 10.30.2.10, gateway: sube-izm,   site: izmir,    desc: "İzmir Alsancak şubesi gişe PC'si (VLAN 110)"}
+  izm-atm:      {address: 10.30.12.10, gateway: sube-izm,  site: izmir,    desc: "İzmir Alsancak şubesi ATM'si (VLAN 120)"}
+  brs-gise:     {address: 10.30.3.10, gateway: sube-brs,   site: bursa,    desc: "Bursa Nilüfer şubesi gişe PC'si (VLAN 110)"}
+  brs-atm:      {address: 10.30.13.10, gateway: sube-brs,  site: bursa,    desc: "Bursa Nilüfer şubesi ATM'si (VLAN 120)"}
+  avm-atm:      {address: 10.30.14.10, gateway: avm-rtr,   site: istanbul-avm, desc: "İstanbul AVM şube dışı ATM (yalnız 4G)"}
   dr-db:        {address: 10.40.1.10, gateway: dr-rtr,     site: ankara-fkm, desc: "felaket kurtarma veritabanı (replika)", service: 5432}
 
 # Katman 3 linkler. protocol: ospf | ebgp | access. carrier: hattı sağlayan operatör.
@@ -123,8 +143,19 @@ links:
   - {a: wan2:eth3, a_ip: 10.30.0.5, b: sube-ank:eth2, b_ip: 10.30.0.6, subnet: 10.30.0.4/30, protocol: ospf, cost: 100, carrier: Turkcell 4G yedek}
   - {a: wan2:eth4, a_ip: 10.30.0.9, b: sube-izm:eth1, b_ip: 10.30.0.10, subnet: 10.30.0.8/30, protocol: ospf, carrier: Turkcell Metro Ethernet}
   - {a: wan1:eth4, a_ip: 10.30.0.13, b: sube-izm:eth2, b_ip: 10.30.0.14, subnet: 10.30.0.12/30, protocol: ospf, cost: 100, carrier: Vodafone 4G yedek}
-  - {a: sube-ank:eth3, a_ip: 10.30.1.1, b: ank-pc:eth1, b_ip: 10.30.1.10, subnet: 10.30.1.0/24, protocol: access}
-  - {a: sube-izm:eth3, a_ip: 10.30.2.1, b: izm-atm:eth1, b_ip: 10.30.2.10, subnet: 10.30.2.0/24, protocol: access}
+  - {a: wan1:eth6, a_ip: 10.30.0.17, b: sube-brs:eth1, b_ip: 10.30.0.18, subnet: 10.30.0.16/30, protocol: ospf, carrier: Türk Telekom Metro Ethernet}
+  - {a: wan2:eth6, a_ip: 10.30.0.21, b: sube-brs:eth2, b_ip: 10.30.0.22, subnet: 10.30.0.20/30, protocol: ospf, cost: 100, carrier: Vodafone 4G yedek}
+  - {a: wan2:eth7, a_ip: 10.30.0.25, b: avm-rtr:eth1, b_ip: 10.30.0.26, subnet: 10.30.0.24/30, protocol: ospf, cost: 100, carrier: Turkcell 4G}
+  - {a: wan1:eth7, a_ip: 10.30.0.29, b: avm-rtr:eth2, b_ip: 10.30.0.30, subnet: 10.30.0.28/30, protocol: ospf, cost: 150, carrier: Vodafone 4G yedek}
+  # Şube LAN'ları: şube router'ında VLAN alt arayüzleri (router-on-a-stick), şube switch'i üzerinden
+  - {a: sube-ank:eth3.110, a_ip: 10.30.1.1, b: ank-gise:eth1, b_ip: 10.30.1.10, subnet: 10.30.1.0/24, protocol: access, via: sw-ank, vlan: 110}
+  - {a: sube-ank:eth3.120, a_ip: 10.30.11.1, b: ank-atm:eth1, b_ip: 10.30.11.10, subnet: 10.30.11.0/24, protocol: access, via: sw-ank, vlan: 120}
+  - {a: sube-ank:eth3.130, a_ip: 10.30.21.1, b: ank-cctv:eth1, b_ip: 10.30.21.10, subnet: 10.30.21.0/24, protocol: access, via: sw-ank, vlan: 130}
+  - {a: sube-izm:eth3.110, a_ip: 10.30.2.1, b: izm-gise:eth1, b_ip: 10.30.2.10, subnet: 10.30.2.0/24, protocol: access, via: sw-izm, vlan: 110}
+  - {a: sube-izm:eth3.120, a_ip: 10.30.12.1, b: izm-atm:eth1, b_ip: 10.30.12.10, subnet: 10.30.12.0/24, protocol: access, via: sw-izm, vlan: 120}
+  - {a: sube-brs:eth3.110, a_ip: 10.30.3.1, b: brs-gise:eth1, b_ip: 10.30.3.10, subnet: 10.30.3.0/24, protocol: access, via: sw-brs, vlan: 110}
+  - {a: sube-brs:eth3.120, a_ip: 10.30.13.1, b: brs-atm:eth1, b_ip: 10.30.13.10, subnet: 10.30.13.0/24, protocol: access, via: sw-brs, vlan: 120}
+  - {a: avm-rtr:eth3, a_ip: 10.30.14.1, b: avm-atm:eth1, b_ip: 10.30.14.10, subnet: 10.30.14.0/24, protocol: access}
   # Felaket kurtarma merkezi (Ankara): iki operatörden veri merkezleri arası devre (DCI)
   - {a: wan1:eth5, a_ip: 10.40.0.1, b: dr-rtr:eth1, b_ip: 10.40.0.2, subnet: 10.40.0.0/30, protocol: ospf, carrier: Türk Telekom DCI}
   - {a: wan2:eth5, a_ip: 10.40.0.5, b: dr-rtr:eth2, b_ip: 10.40.0.6, subnet: 10.40.0.4/30, protocol: ospf, cost: 20, carrier: Turkcell DCI}
@@ -142,6 +173,16 @@ cabling:
   - {a: dc-sw:eth4, b: kart-otr:eth1, mode: access, vlan: 52}
   - {a: dc-sw:eth5, b: swift-gw:eth1, mode: access, vlan: 53}
   - {a: dc-sw:eth6, b: jump:eth1, mode: access, vlan: 99}
+  - {a: sube-ank:eth3, b: sw-ank:eth1, mode: trunk, vlans: [110, 120, 130]}
+  - {a: sw-ank:eth2, b: ank-gise:eth1, mode: access, vlan: 110}
+  - {a: sw-ank:eth3, b: ank-atm:eth1, mode: access, vlan: 120}
+  - {a: sw-ank:eth4, b: ank-cctv:eth1, mode: access, vlan: 130}
+  - {a: sube-izm:eth3, b: sw-izm:eth1, mode: trunk, vlans: [110, 120]}
+  - {a: sw-izm:eth2, b: izm-gise:eth1, mode: access, vlan: 110}
+  - {a: sw-izm:eth3, b: izm-atm:eth1, mode: access, vlan: 120}
+  - {a: sube-brs:eth3, b: sw-brs:eth1, mode: trunk, vlans: [110, 120]}
+  - {a: sw-brs:eth2, b: brs-gise:eth1, mode: access, vlan: 110}
+  - {a: sw-brs:eth3, b: brs-atm:eth1, mode: access, vlan: 120}
 
 # Firewall bölgeleri (zone). Politika bu eşlemeyle "hangi arayüz hangi bölge" sorusunu cevaplar.
 # remote: firewall'a doğrudan bağlı olmayan ağlar hangi bölgeden gelir (sırayla ilk eşleşen).
@@ -158,14 +199,27 @@ firewalls:
     zones: {omurga: [eth1, eth2], uygulama: [eth3.50], veritabani: [eth3.51], kart: [eth3.52], swift: [eth3.53],
             yonetim: [eth3.99], log: [eth4]}
     remote: {omurga: [0.0.0.0/0]}
+  # Şube router'ları şube firewall'udur (zone-based firewall): ATM VLAN'ı yalnız kart otorizasyonuna
+  sube-ank:
+    zones: {wan: [eth1, eth2], gise: [eth3.110], atm: [eth3.120], cctv: [eth3.130]}
+    remote: {wan: [0.0.0.0/0]}
+  sube-izm:
+    zones: {wan: [eth1, eth2], gise: [eth3.110], atm: [eth3.120]}
+    remote: {wan: [0.0.0.0/0]}
+  sube-brs:
+    zones: {wan: [eth1, eth2], gise: [eth3.110], atm: [eth3.120]}
+    remote: {wan: [0.0.0.0/0]}
+  avm-rtr:
+    zones: {wan: [eth1, eth2], atm: [eth3]}
+    remote: {wan: [0.0.0.0/0]}
 
 # Bankanın internete duyurduğu tek önek: 198.51.100.0/24 (DMZ /28 + NAT havuzu /28 içinde).
 public_prefixes: {65010: [198.51.100.0/24], 65000: [203.0.113.0/24]}
 
 # Doğrulamanın "ağ sağlıklı" tanımı. Dijital ikizde bunların HEPSİ geçmeli.
 expected:
-  ospf_full_neighbors: {edge1: 2, edge2: 2, fw-dis: 4, core1: 5, core2: 5, fw-ic: 2, fw-dc: 2, wan1: 5, wan2: 5,
-                        sube-ank: 2, sube-izm: 2, dr-rtr: 2}
+  ospf_full_neighbors: {edge1: 2, edge2: 2, fw-dis: 4, core1: 5, core2: 5, fw-ic: 2, fw-dc: 2, wan1: 7, wan2: 7,
+                        sube-ank: 2, sube-izm: 2, sube-brs: 2, avm-rtr: 2, dr-rtr: 2}
   bgp_established:
     inet:  [100.64.1.2, 100.64.2.2, 100.64.3.2]
     tt-pe: [100.64.1.1, 172.31.1.2]
@@ -173,7 +227,8 @@ expected:
     tc-pe: [100.64.3.1, 172.31.3.2]
     edge1: [172.31.1.1, 10.10.0.2]
     edge2: [172.31.2.1, 172.31.3.1, 10.10.0.1]
-  default_route_on: [edge1, edge2, fw-dis, core1, core2, fw-ic, fw-dc, wan1, wan2, sube-ank, sube-izm, dr-rtr]
+  default_route_on: [edge1, edge2, fw-dis, core1, core2, fw-ic, fw-dc, wan1, wan2, sube-ank, sube-izm, sube-brs,
+                     avm-rtr, dr-rtr]
   # Varsayılan rotanın next-hop komşusu (RIB'den, ECMP'ye duyarsız).
   # fw-dis → edge1: TT ana hat (edge1 default'u metrik 10, edge2 100 ile yayar).
   default_nexthops:
@@ -184,19 +239,24 @@ expected:
     wan1: [core1]
     sube-ank: [wan1]
     sube-izm: [wan2]
+    sube-brs: [wan1]
+    avm-rtr: [wan2]
     dr-rtr: [wan1]
     # wan2: core2 ve wan1 üzerinden eşit maliyetli (ECMP) iki yol; tek next-hop beklenmez
   # Erişim (ping, kayıpsız)
   reachability:
     - {source: pc-personel, target: 203.0.113.10}     # personel → internet (NAT ile)
-    - {source: ank-pc, target: 10.50.0.10}            # Ankara şubesi → core banking
+    - {source: ank-gise, target: 10.50.0.10}          # Ankara şubesi gişe → core banking
     - {source: izm-atm, target: 10.52.0.10}           # İzmir ATM → kart otorizasyon
+    - {source: avm-atm, target: 10.52.0.10}           # AVM ATM (4G) → kart otorizasyon
+    - {source: brs-gise, target: 10.50.0.10}          # Bursa şubesi gişe → core banking
     - {source: dis-web, target: 198.51.100.10}        # internet → internet bankacılığı
     - {source: cbs-db, target: 10.40.1.10}            # veritabanı → felaket kurtarma replikası
   # Beklenen yollar (traceroute; hedef hariç sıçrayan yönlendiriciler)
   paths:
     - {source: pc-personel, target: 203.0.113.10, via: [fw-ic, core1, fw-dis, edge1, tt-pe, inet]}
-    - {source: ank-pc, target: 10.50.0.10, via: [sube-ank, wan1, core1, fw-dc]}
+    - {source: ank-gise, target: 10.50.0.10, via: [sube-ank, wan1, core1, fw-dc]}
+    - {source: avm-atm, target: 10.52.0.10, via: [avm-rtr, wan2, core2, fw-dc]}
     - {source: izm-atm, target: 10.52.0.10, via: [sube-izm, wan2, core2, fw-dc]}
     - {source: dis-web, target: 198.51.100.10, via: [inet, tt-pe, edge1, fw-dis]}
     - {source: cbs-db, target: 10.40.1.10, via: [fw-dc, core1, wan1, dr-rtr]}
@@ -206,8 +266,12 @@ expected:
     - {source: dis-web, target: 198.51.100.10, port: 80, expect: allow}      # internet → internet bankacılığı
     - {source: dmz-web, target: 10.50.0.10, port: 8080, expect: allow}       # ön yüz → core banking API
     - {source: pc-personel, target: 10.50.0.10, port: 8080, expect: allow}   # personel → core banking
-    - {source: ank-pc, target: 10.50.0.10, port: 8080, expect: allow}        # şube → core banking
+    - {source: ank-gise, target: 10.50.0.10, port: 8080, expect: allow}      # şube gişe → core banking
+    - {source: brs-gise, target: 10.50.0.10, port: 8080, expect: allow}      # küçük şube gişe → core banking
     - {source: izm-atm, target: 10.52.0.10, port: 8583, expect: allow}       # ATM → kart otorizasyon
+    - {source: ank-atm, target: 10.52.0.10, port: 8583, expect: allow}       # ATM → kart otorizasyon
+    - {source: brs-atm, target: 10.52.0.10, port: 8583, expect: allow}       # ATM → kart otorizasyon
+    - {source: avm-atm, target: 10.52.0.10, port: 8583, expect: allow}       # şube dışı ATM (4G) → kart
     - {source: cbs-app, target: 10.51.0.10, port: 5432, expect: allow}       # uygulama → veritabanı
     - {source: cbs-app, target: 10.52.0.10, port: 8583, expect: allow}       # uygulama → kart sistemi
     - {source: cbs-app, target: 10.53.0.10, port: 443, expect: allow}        # back office → SWIFT
@@ -224,6 +288,10 @@ expected:
     - {source: dmz-web, target: 10.20.10.10, port: 80, expect: deny}         # DMZ → personel YASAK
     - {source: izm-atm, target: 10.50.0.10, port: 8080, expect: deny}        # ATM yalnız kart sistemine
     - {source: izm-atm, target: 10.20.10.10, port: 80, expect: deny}         # ATM → personel YASAK
-    - {source: ank-pc, target: 10.52.0.10, port: 8583, expect: deny}         # şube PC → kart ortamı YASAK
+    - {source: ank-gise, target: 10.52.0.10, port: 8583, expect: deny}       # şube PC → kart ortamı YASAK
+    - {source: ank-atm, target: 10.50.0.10, port: 8080, expect: deny}        # ATM → core banking YASAK
+    - {source: avm-atm, target: 10.20.10.10, port: 80, expect: deny}         # şube dışı ATM → personel YASAK
+    - {source: ank-cctv, target: 10.50.0.10, port: 8080, expect: deny}       # kamera → veri merkezi YASAK
+    - {source: ank-cctv, target: 10.52.0.10, port: 8583, expect: deny}       # kamera → kart ortamı YASAK
     - {source: dis-web, target: 10.50.0.10, port: 8080, expect: deny}        # internet → veri merkezi YASAK
     - {source: wifi-misafir, target: 10.99.0.10, port: 80, expect: deny}     # misafir → yönetim YASAK

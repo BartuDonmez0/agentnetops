@@ -1,8 +1,9 @@
 # Banka A kurumsal ağı (lab/banka/intent.yaml'dan üretilir; elle düzenleme yapılmaz)
 # İnternet/IX + 3 operatör PE + çift internet kenarı + çevre firewall + çift çekirdek + kampüs ve veri merkezi
 # firewall'ları + WAN toplama + Ankara/İzmir şubeleri + Ankara felaket kurtarma merkezi.
-# Kurulum: sudo containerlab deploy -t lab/banka/topology.clab.yml
-# Firewall imajı: docker build -t agentnetops/frr-fw:10.2.1 lab/banka/images/frr-fw
+# Kurulum: scripts/lab.sh reset (runtime/ çalışma kopyalarını configs/'dan tazeler, sonra deploy)
+# Cihazların startup-config'i runtime/configs/<cihaz>/: write memory oraya yazar, reload oradan okur.
+# Cihaz imajı: docker build -t agentnetops/frr-sec:10.2.1 lab/banka/images/frr-sec
 
 name: banka
 
@@ -19,78 +20,86 @@ topology:
 
   nodes:
     inet:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/inet/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/inet/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
     tt-pe:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/tt-pe/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/tt-pe/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
     vf-pe:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/vf-pe/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/vf-pe/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
     tc-pe:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/tc-pe/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/tc-pe/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
     edge1:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/edge1/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/edge1/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
     edge2:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/edge2/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/edge2/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
     fw-dis:
-      image: agentnetops/frr-fw:10.2.1
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/fw-dis/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/fw-dis/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
-        - configs/fw-dis/nftables.nft:/etc/nftables.nft:ro
+        - runtime/configs/fw-dis/nftables.nft:/etc/nftables.nft
       exec:
         - ip route del default dev eth0
         - nft -f /etc/nftables.nft
     core1:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/core1/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/core1/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
     core2:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/core2/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/core2/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
     fw-ic:
-      image: agentnetops/frr-fw:10.2.1
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/fw-ic/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/fw-ic/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
-        - configs/fw-ic/nftables.nft:/etc/nftables.nft:ro
+        - runtime/configs/fw-ic/nftables.nft:/etc/nftables.nft
       exec:
         - ip route del default dev eth0
         - ip link add link eth3 name eth3.10 type vlan id 10
@@ -99,26 +108,28 @@ topology:
         - ip link set eth3.20 up
         - nft -f /etc/nftables.nft
     wan1:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/wan1/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/wan1/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
     wan2:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/wan2/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/wan2/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
     fw-dc:
-      image: agentnetops/frr-fw:10.2.1
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/fw-dc/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/fw-dc/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
-        - configs/fw-dc/nftables.nft:/etc/nftables.nft:ro
+        - runtime/configs/fw-dc/nftables.nft:/etc/nftables.nft
       exec:
         - ip route del default dev eth0
         - ip link add link eth3 name eth3.50 type vlan id 50
@@ -133,26 +144,67 @@ topology:
         - ip link set eth3.99 up
         - nft -f /etc/nftables.nft
     sube-ank:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/sube-ank/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/sube-ank/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - runtime/configs/sube-ank/nftables.nft:/etc/nftables.nft
       exec:
         - ip route del default dev eth0
+        - ip link add link eth3 name eth3.110 type vlan id 110
+        - ip link set eth3.110 up
+        - ip link add link eth3 name eth3.120 type vlan id 120
+        - ip link set eth3.120 up
+        - ip link add link eth3 name eth3.130 type vlan id 130
+        - ip link set eth3.130 up
+        - nft -f /etc/nftables.nft
     sube-izm:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/sube-izm/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/sube-izm/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - runtime/configs/sube-izm/nftables.nft:/etc/nftables.nft
       exec:
         - ip route del default dev eth0
+        - ip link add link eth3 name eth3.110 type vlan id 110
+        - ip link set eth3.110 up
+        - ip link add link eth3 name eth3.120 type vlan id 120
+        - ip link set eth3.120 up
+        - nft -f /etc/nftables.nft
     dr-rtr:
+      image: agentnetops/frr-sec:10.2.1
       binds:
-        - configs/dr-rtr/frr.conf:/etc/frr/frr.conf:ro
+        - runtime/configs/dr-rtr/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
+    sube-brs:
+      image: agentnetops/frr-sec:10.2.1
+      binds:
+        - runtime/configs/sube-brs/frr.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - runtime/configs/sube-brs/nftables.nft:/etc/nftables.nft
+      exec:
+        - ip route del default dev eth0
+        - ip link add link eth3 name eth3.110 type vlan id 110
+        - ip link set eth3.110 up
+        - ip link add link eth3 name eth3.120 type vlan id 120
+        - ip link set eth3.120 up
+        - nft -f /etc/nftables.nft
+    avm-rtr:
+      image: agentnetops/frr-sec:10.2.1
+      binds:
+        - runtime/configs/avm-rtr/frr.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - runtime/configs/avm-rtr/nftables.nft:/etc/nftables.nft
+      exec:
+        - ip route del default dev eth0
+        - nft -f /etc/nftables.nft
     sw-erisim:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
@@ -174,6 +226,55 @@ topology:
         - ip link add br0 type bridge
         - ip link set eth1 master br0
         - ip link set eth2 master br0
+        - ip link set br0 up
+    sw-ank:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip link add br0 type bridge vlan_filtering 1
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - ip link set eth4 master br0
+        - bridge vlan del dev eth1 vid 1
+        - bridge vlan add dev eth1 vid 110
+        - bridge vlan add dev eth1 vid 120
+        - bridge vlan add dev eth1 vid 130
+        - bridge vlan del dev eth2 vid 1
+        - bridge vlan add dev eth2 vid 110 pvid untagged
+        - bridge vlan del dev eth3 vid 1
+        - bridge vlan add dev eth3 vid 120 pvid untagged
+        - bridge vlan del dev eth4 vid 1
+        - bridge vlan add dev eth4 vid 130 pvid untagged
+        - ip link set br0 up
+    sw-izm:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip link add br0 type bridge vlan_filtering 1
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - bridge vlan del dev eth1 vid 1
+        - bridge vlan add dev eth1 vid 110
+        - bridge vlan add dev eth1 vid 120
+        - bridge vlan del dev eth2 vid 1
+        - bridge vlan add dev eth2 vid 110 pvid untagged
+        - bridge vlan del dev eth3 vid 1
+        - bridge vlan add dev eth3 vid 120 pvid untagged
+        - ip link set br0 up
+    sw-brs:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip link add br0 type bridge vlan_filtering 1
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - bridge vlan del dev eth1 vid 1
+        - bridge vlan add dev eth1 vid 110
+        - bridge vlan add dev eth1 vid 120
+        - bridge vlan del dev eth2 vid 1
+        - bridge vlan add dev eth2 vid 110 pvid untagged
+        - bridge vlan del dev eth3 vid 1
+        - bridge vlan add dev eth3 vid 120 pvid untagged
         - ip link set br0 up
     dc-sw:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
@@ -289,18 +390,54 @@ topology:
         - ip addr add 10.20.20.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.20.20.1 dev eth1
-    ank-pc:
+    ank-gise:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.30.1.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.1.1 dev eth1
-    izm-atm:
+    ank-atm:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.30.11.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.30.11.1 dev eth1
+    ank-cctv:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.30.21.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.30.21.1 dev eth1
+    izm-gise:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.30.2.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.2.1 dev eth1
+    izm-atm:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.30.12.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.30.12.1 dev eth1
+    brs-gise:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.30.3.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.30.3.1 dev eth1
+    brs-atm:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.30.13.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.30.13.1 dev eth1
+    avm-atm:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip addr add 10.30.14.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.30.14.1 dev eth1
     dr-db:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
@@ -364,10 +501,16 @@ topology:
       mtu: 1500   # 10.30.0.8/30 · Turkcell Metro Ethernet
     - endpoints: ["wan1:eth4", "sube-izm:eth2"]
       mtu: 1500   # 10.30.0.12/30 · Vodafone 4G yedek
-    - endpoints: ["sube-ank:eth3", "ank-pc:eth1"]
-      mtu: 1500   # 10.30.1.0/24
-    - endpoints: ["sube-izm:eth3", "izm-atm:eth1"]
-      mtu: 1500   # 10.30.2.0/24
+    - endpoints: ["wan1:eth6", "sube-brs:eth1"]
+      mtu: 1500   # 10.30.0.16/30 · Türk Telekom Metro Ethernet
+    - endpoints: ["wan2:eth6", "sube-brs:eth2"]
+      mtu: 1500   # 10.30.0.20/30 · Vodafone 4G yedek
+    - endpoints: ["wan2:eth7", "avm-rtr:eth1"]
+      mtu: 1500   # 10.30.0.24/30 · Turkcell 4G
+    - endpoints: ["wan1:eth7", "avm-rtr:eth2"]
+      mtu: 1500   # 10.30.0.28/30 · Vodafone 4G yedek
+    - endpoints: ["avm-rtr:eth3", "avm-atm:eth1"]
+      mtu: 1500   # 10.30.14.0/24
     - endpoints: ["wan1:eth5", "dr-rtr:eth1"]
       mtu: 1500   # 10.40.0.0/30 · Türk Telekom DCI
     - endpoints: ["wan2:eth5", "dr-rtr:eth2"]
@@ -393,4 +536,24 @@ topology:
     - endpoints: ["dc-sw:eth5", "swift-gw:eth1"]
       mtu: 1500   # L2 access
     - endpoints: ["dc-sw:eth6", "jump:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["sube-ank:eth3", "sw-ank:eth1"]
+      mtu: 1500   # L2 trunk
+    - endpoints: ["sw-ank:eth2", "ank-gise:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["sw-ank:eth3", "ank-atm:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["sw-ank:eth4", "ank-cctv:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["sube-izm:eth3", "sw-izm:eth1"]
+      mtu: 1500   # L2 trunk
+    - endpoints: ["sw-izm:eth2", "izm-gise:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["sw-izm:eth3", "izm-atm:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["sube-brs:eth3", "sw-brs:eth1"]
+      mtu: 1500   # L2 trunk
+    - endpoints: ["sw-brs:eth2", "brs-gise:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["sw-brs:eth3", "brs-atm:eth1"]
       mtu: 1500   # L2 access

@@ -17,8 +17,8 @@ define SIEM       = 10.99.0.130
 define DR_DB      = 10.40.1.10
 define DMZ_WEB    = 198.51.100.10
 define PERSONEL   = 10.20.10.0/24
-define SUBE_LAN   = 10.30.1.0/24
-define ATM        = 10.30.2.10
+define SUBE_GISE  = 10.30.0.0/22
+define ATM_AG     = 10.30.8.0/21
 
 table inet filter {
     chain input {
@@ -32,8 +32,8 @@ table inet filter {
         ct state invalid drop
         ip protocol icmp accept
 
-        iifname $OMURGA ip saddr { $PERSONEL, $SUBE_LAN, $DMZ_WEB } ip daddr $CBS_APP tcp dport 8080 accept comment "kullanici, sube ve dmz -> core banking"
-        iifname $OMURGA ip saddr $ATM ip daddr $KART_OTR tcp dport 8583 accept comment "atm -> kart otorizasyon"
+        iifname $OMURGA ip saddr { $PERSONEL, $SUBE_GISE, $DMZ_WEB } ip daddr $CBS_APP tcp dport 8080 accept comment "kullanici, sube ve dmz -> core banking"
+        iifname $OMURGA ip saddr $ATM_AG ip daddr $KART_OTR tcp dport 8583 accept comment "atm -> kart otorizasyon"
         iifname $UYGULAMA ip saddr $CBS_APP ip daddr $CBS_DB tcp dport 5432 accept comment "uygulama -> veritabani"
         iifname $UYGULAMA ip saddr $CBS_APP ip daddr $KART_OTR tcp dport 8583 accept comment "uygulama -> kart"
         iifname $UYGULAMA ip saddr $CBS_APP ip daddr $SWIFT_GW tcp dport 443 accept comment "back office -> swift"

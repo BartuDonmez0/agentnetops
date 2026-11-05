@@ -11,8 +11,9 @@
     POST /demo/<adım>[?arg=…]  konsol düğmeleri (demo_actions.py); yalnız "X-Demo: 1" başlığıyla, sabit adımlar
     GET /lab         operatör laboratuvarı: diyagram + cihaz terminali + sağlık testi + arıza modeli (lab_console.py)
     GET /lab/model.json · GET /lab/arizalar · GET /lab/pty?device=… (WebSocket, etkileşimli terminal)
-    POST /lab/run (JSON) · /lab/tavsiye (JSON: LLM tavsiyesini doğrula)
-        · /lab/check · /lab/reset · /lab/arizalar/start|stop|reveal  ("X-Demo: 1" ile)
+    POST /lab/run (JSON) · /lab/tavsiye (JSON: LLM tavsiyesini doğrula) · /lab/sohbet (Gemini)
+        · /lab/reload?device= · /lab/cable?a=&b=&up=0|1 · /lab/check · /lab/reset
+        · /lab/arizalar/start|stop|reveal  ("X-Demo: 1" ile)
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ from ..lablock import holder
 from ..netops import allowlist
 from ..netops.runner import DockerRunner
 from ..reporting import harmful_runs, mean, validation_latest
-from . import advice, lab_console, pty_ws
+from . import advice, chat, lab_console, pty_ws
 from .demo_actions import DemoSession
 
 PAGE = Path(__file__).with_name("page.html")
@@ -219,6 +220,13 @@ def main() -> None:
                 except json.JSONDecodeError:
                     return self._send(400, "geçersiz JSON")
                 return self._send(*lab_console.run(settings, body, own))
+            if url.path == "/lab/sohbet":
+                n = min(int(self.headers.get("Content-Length") or 0), 60000)
+                try:
+                    body = json.loads(self.rfile.read(n) or b"{}")
+                except json.JSONDecodeError:
+                    return self._send(400, "geçersiz JSON")
+                return self._send(*chat.ask(settings, body))
             if url.path == "/lab/tavsiye":
                 n = min(int(self.headers.get("Content-Length") or 0), 20000)
                 try:
@@ -226,6 +234,11 @@ def main() -> None:
                 except json.JSONDecodeError:
                     return self._send(400, "geçersiz JSON")
                 return self._send(*advice.start(settings, body))
+            if url.path == "/lab/reload":
+                return self._send(*lab_console.reload_device(settings, (q.get("device") or [""])[0]))
+            if url.path == "/lab/cable":
+                return self._send(*lab_console.cable(settings, (q.get("a") or [""])[0], (q.get("b") or [""])[0],
+                                                     (q.get("up") or ["0"])[0] == "1"))
             if url.path == "/lab/check":
                 return self._send(200, lab_console.health(settings))
             if url.path == "/lab/reset":

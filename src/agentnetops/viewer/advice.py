@@ -30,6 +30,8 @@ from ..netops.runner import DockerRunner
 from ..validation import policy, twin
 from .lab_console import _audit
 
+SHOW = re.compile(r"^(do\s+)?(show|sh|ping|traceroute|mtr|tcpdump|dig|curl|nft\s+(-a\s+)?list"
+                  r"|ip\s+(-\S+\s+)*(a|addr|r|route|link|neigh)(\s+show)?\s*$|conntrack\s+-[LCS])\b", re.I)
 SKIP = re.compile(r"^(conf(igure)?( t(erminal)?)?|end|vtysh|enable|exit-vtysh|sudo -i|```\w*|```)$", re.I)
 PROMPT = re.compile(r"^(?:root@)?([A-Za-z0-9_.-]+)(?:\([a-z0-9-]+\))?(?::\S*)?[#>$]\s*(.*)$")
 DEVICE_LINE = re.compile(r"^(?:(?:cihaz|device)\s*[:=]\s*(\S+)|\[(\S+)\]|#{2,}\s*(\S+))\s*$", re.I)
@@ -72,6 +74,9 @@ def parse(text: str, device: str, intent: Intent) -> tuple[Proposal, list[str], 
             if not line:
                 continue
         if SKIP.match(line):
+            continue
+        if SHOW.match(line):              # doğrulama komutu: ağı değiştirmez, öneriye girmez
+            notes.append(f"doğrulama komutu ({cur or '-'}): {line}")
             continue
         if line.startswith("vtysh") and " -c " in line:
             try:

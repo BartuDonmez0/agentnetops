@@ -11,6 +11,7 @@ dist/
 build/
 # containerlab çalışma dizinleri
 lab/clab-*/
+lab/*/runtime/
 .clab*
 *.bak
 /runs/

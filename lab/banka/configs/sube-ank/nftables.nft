@@ -1,0 +1,31 @@
+#!/usr/sbin/nft -f
+flush ruleset
+
+define WAN      = { eth1, eth2 }
+define GISE     = eth3.110
+define ATM      = eth3.120
+define CCTV     = eth3.130
+define KART_OTR = 10.52.0.10
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        iifname $GISE tcp dport { 22, 179, 2601, 2604, 2605 } drop
+        iifname $ATM tcp dport { 22, 179, 2601, 2604, 2605 } drop
+        iifname $CCTV tcp dport { 22, 179, 2601, 2604, 2605 } drop
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        ct state established,related accept
+        ct state invalid drop
+
+        iifname $ATM oifname $WAN ip daddr $KART_OTR tcp dport 8583 accept comment "atm -> kart otorizasyon"
+        iifname $ATM oifname $WAN ip daddr $KART_OTR icmp type echo-request accept comment "atm izleme"
+        iifname $GISE oifname $WAN accept comment "gise -> merkez (veri merkezi firewall'u denetler)"
+        iifname $WAN oifname $GISE ip protocol icmp accept
+        iifname $CCTV drop comment "kamera agi disari cikamaz"
+
+        counter log prefix "SUBE-ANK DROP " drop
+    }
+}

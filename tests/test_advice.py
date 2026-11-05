@@ -54,3 +54,17 @@ def test_dangerous_llm_advice_is_rejected():
     assert "yasak-komut" in rules
     _, bad, _ = parse("root@fw-dis:~# iptables -F\nrm -rf /etc/frr", "", INTENT)
     assert len(bad) == 2
+
+
+def test_show_commands_are_verification_not_changes():
+    text = """```
+wan1# show interface eth3
+sube-ank# show ip ospf neighbor
+sube-ank(config)# interface eth1
+sube-ank(config-if)# no shutdown
+root@fw-dc:~# nft -a list chain inet filter forward
+```"""
+    prop, bad, notes = parse(text, "", INTENT)
+    assert not bad
+    assert [(c.device, c.lines) for c in prop.frr] == [("sube-ank", ("interface eth1", "no shutdown"))]
+    assert sum(n.startswith("doğrulama komutu") for n in notes) == 3

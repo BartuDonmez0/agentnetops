@@ -2,16 +2,18 @@
 # Konsol (Cytoscape) bu konumları sabit kullanır; fare tekerleği yakınlaştırır, sürükleme kaydırır.
 # Yukarıdan aşağı: internet → operatörler → internet kenarı → çevre firewall → çekirdek;
 # çekirdeğin altında solda kampüs, ortada veri merkezi, sağda WAN toplama ve ona bağlı şubeler + FKM.
-view: [0, 0, 2550, 1780]
+view: [0, 0, 3100, 1840]
 groups:
   - {label: "İnternet · operatörler (eBGP)", x: 700, y: 30, w: 1250, h: 390}
   - {label: "İstanbul genel müdürlük · internet kenarı ve çekirdek · AS 65010 · OSPF alan 0", x: 760, y: 460, w: 1180, h: 630}
   - {label: "Kampüs (personel / misafir Wi-Fi)", x: 290, y: 1130, w: 470, h: 600}
   - {label: "Veri merkezi (uygulama · veritabanı · kart CDE · SWIFT · yönetim)", x: 800, y: 1130, w: 820, h: 600}
-  - {label: "WAN toplama", x: 1690, y: 1130, w: 760, h: 190}
-  - {label: "Ankara şubesi", x: 1650, y: 1370, w: 230, h: 360}
-  - {label: "İzmir şubesi", x: 1940, y: 1370, w: 230, h: 360}
-  - {label: "Ankara felaket kurtarma merkezi", x: 2230, y: 1370, w: 270, h: 360}
+  - {label: "WAN toplama (şube, ATM ve FKM devreleri)", x: 1650, y: 1130, w: 1420, h: 190}
+  - {label: "Ankara Kızılay · büyük şube", x: 1650, y: 1370, w: 340, h: 440}
+  - {label: "İzmir Alsancak · orta şube", x: 2010, y: 1370, w: 280, h: 440}
+  - {label: "Bursa Nilüfer · küçük şube", x: 2310, y: 1370, w: 280, h: 440}
+  - {label: "İstanbul AVM · şube dışı ATM", x: 2610, y: 1370, w: 200, h: 440}
+  - {label: "Ankara FKM", x: 2830, y: 1370, w: 240, h: 440}
 nodes:
   inet: [1300, 130]
   dis-web: [1760, 130]
@@ -37,15 +39,27 @@ nodes:
   kart-otr: [1150, 1630]
   swift-gw: [1280, 1630]
   jump: [1410, 1630]
-  wan1: [1860, 1225]
-  wan2: [2260, 1225]
-  sube-ank: [1765, 1470]
-  ank-pc: [1765, 1640]
-  sube-izm: [2055, 1470]
-  izm-atm: [2055, 1640]
-  dr-rtr: [2365, 1470]
-  dr-db: [2365, 1640]
+  wan1: [2050, 1225]
+  wan2: [2650, 1225]
+  sube-ank: [1820, 1460]
+  sw-ank: [1820, 1590]
+  ank-gise: [1715, 1730]
+  ank-atm: [1820, 1730]
+  ank-cctv: [1925, 1730]
+  sube-izm: [2150, 1460]
+  sw-izm: [2150, 1590]
+  izm-gise: [2085, 1730]
+  izm-atm: [2215, 1730]
+  sube-brs: [2450, 1460]
+  sw-brs: [2450, 1590]
+  brs-gise: [2385, 1730]
+  brs-atm: [2515, 1730]
+  avm-rtr: [2710, 1460]
+  avm-atm: [2710, 1730]
+  dr-rtr: [2950, 1460]
+  dr-db: [2950, 1730]
 # Uç sistem ve bulut simgeleri (verilmeyenler cihaz türünden)
 icons: {inet: cloud, dis-web: server, dmz-web: server, cbs-app: server, cbs-db: server, kart-otr: server,
-        swift-gw: server, jump: server, siem: server, dr-db: server, pc-personel: pc, ank-pc: pc,
-        izm-atm: atm, wifi-misafir: laptop}
+        swift-gw: server, jump: server, siem: server, dr-db: server, pc-personel: pc, wifi-misafir: laptop,
+        ank-gise: pc, izm-gise: pc, brs-gise: pc, ank-atm: atm, izm-atm: atm, brs-atm: atm, avm-atm: atm,
+        ank-cctv: camera}

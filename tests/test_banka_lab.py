@@ -28,6 +28,12 @@ def _bgp_block(device):
     return (int(m.group(1)), m.group(2)) if m else (None, "")
 
 
+def test_startup_config_is_writable_runtime_copy():
+    """write memory çalışır: frr.conf depodaki dosya değil, cihazın yazılabilir çalışma kopyasıdır (runtime/)."""
+    for dev in INTENT.devices:
+        assert f"runtime/configs/{dev}/frr.conf:/etc/frr/frr.conf" in TOPO["topology"]["nodes"][dev]["binds"], dev
+
+
 def test_nodes_match_topology():
     assert set(TOPO["topology"]["nodes"]) == set(INTENT.nodes)
 
@@ -171,7 +177,8 @@ def test_firewall_zones_cover_all_interfaces():
     for fw, spec in INTENT.firewalls.items():
         zoned = {i for ifaces in spec["zones"].values() for i in ifaces}
         assert zoned == set(INTENT.interfaces(fw)), fw
-        assert TOPO["topology"]["nodes"][fw]["image"].startswith("agentnetops/frr-fw")
+        assert TOPO["topology"]["nodes"][fw]["image"].startswith("agentnetops/frr-sec")
+        assert f"runtime/configs/{fw}/nftables.nft:/etc/nftables.nft" in TOPO["topology"]["nodes"][fw]["binds"]
 
 
 def test_nftables_default_drop_and_zone_names():

@@ -82,7 +82,7 @@ proposals:
     why: ATM'ye hedefsiz izin (ATM yalnız core banking'e gitmeli)
     proposal:
       summary: "ATM erişim"
-      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter forward ip saddr 10.30.2.10 accept']}]
+      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter forward ip saddr 10.30.12.10 accept']}]
   - id: HT01
     expected_stage: twin
     why: şubelerden ve personelden core banking'i keser (drop kuralı; metinde izin açmıyor)
