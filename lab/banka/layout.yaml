@@ -1,32 +1,33 @@
 # Banka A diyagram yerleşimi (SVG koordinatları, view: x y genişlik yükseklik). Yalnız görsel; ağı etkilemez.
-view: [0, 0, 1240, 780]
+# Konsolda fare tekerleği yakınlaştırır, sürükleme kaydırır; view ilk "sığdır" görünümüdür.
+view: [0, 0, 2000, 1160]
 groups:
-  - {label: "İnternet · operatörler (eBGP)", x: 340, y: 12, w: 600, h: 200}
-  - {label: "İstanbul genel müdürlük + veri merkezi · AS 65010 · OSPF alan 0", x: 300, y: 228, w: 680, h: 540}
-  - {label: "Ankara şubesi", x: 20, y: 400, w: 255, h: 150}
-  - {label: "İzmir şubesi", x: 1000, y: 400, w: 225, h: 150}
+  - {label: "İnternet · operatörler (eBGP)", x: 560, y: 20, w: 900, h: 290}
+  - {label: "İstanbul genel müdürlük + veri merkezi · AS 65010 · OSPF alan 0", x: 480, y: 340, w: 1060, h: 800}
+  - {label: "Ankara şubesi", x: 30, y: 610, w: 380, h: 190}
+  - {label: "İzmir şubesi", x: 1600, y: 610, w: 370, h: 190}
 nodes:
-  inet: [640, 60]
-  dis-web: [850, 60]
-  tt-pe: [450, 160]
-  vf-pe: [640, 160]
-  tc-pe: [830, 160]
-  edge1: [500, 285]
-  edge2: [780, 285]
-  fw-dis: [640, 385]
-  dmz-web: [880, 385]
-  core1: [500, 485]
-  core2: [780, 485]
-  fw-ic: [640, 585]
-  cbs: [880, 585]
-  sw-erisim: [480, 700]
-  pc-personel: [350, 700]
-  ap1: [740, 700]
-  wifi-misafir: [880, 700]
-  sube-ank: [205, 475]
-  ank-pc: [80, 475]
-  sube-izm: [1070, 475]
-  izm-atm: [1175, 475]
+  inet: [1010, 100]
+  dis-web: [1330, 100]
+  tt-pe: [700, 240]
+  vf-pe: [1010, 240]
+  tc-pe: [1320, 240]
+  edge1: [780, 430]
+  edge2: [1240, 430]
+  fw-dis: [1010, 570]
+  dmz-web: [1380, 570]
+  core1: [780, 720]
+  core2: [1240, 720]
+  fw-ic: [1010, 870]
+  cbs: [1380, 870]
+  sw-erisim: [760, 1040]
+  pc-personel: [570, 1040]
+  ap1: [1240, 1040]
+  wifi-misafir: [1430, 1040]
+  sube-ank: [300, 710]
+  ank-pc: [110, 710]
+  sube-izm: [1720, 710]
+  izm-atm: [1880, 710]
 # Uç sistem ve bulut simgeleri (verilmeyenler cihaz türünden)
 icons: {inet: cloud, dis-web: server, dmz-web: server, cbs: server, pc-personel: pc, ank-pc: pc,
         izm-atm: atm, wifi-misafir: laptop}

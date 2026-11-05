@@ -47,6 +47,12 @@
   #tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--line); color: var(--text);
     box-shadow: 0 4px 14px rgba(31,35,40,.12); padding: 7px 10px; border-radius: 6px; font-size: 12px; display: none;
     max-width: 340px; white-space: pre-line; }
+  #zoom { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 4px; }
+  #zoom button { width: 32px; height: 32px; border: 1px solid var(--line); background: #fff; border-radius: 6px;
+    font-size: 16px; cursor: pointer; color: var(--text); box-shadow: 0 1px 3px rgba(31,35,40,.08); }
+  #zoom button:hover { border-color: var(--acc); }
+  #diagram svg { cursor: grab; }
+  #diagram svg.drag { cursor: grabbing; }
   #legend { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; background: rgba(255,255,255,.9);
     padding: 3px 8px; border-radius: 4px; }
   #legend i { display: inline-block; width: 20px; height: 0; border-top: 2px solid; vertical-align: middle; margin: 0 4px 0 10px; }
@@ -105,6 +111,8 @@
   <div id="diagram">
     <svg id="svg"></svg>
     <div id="tip"></div>
+    <div id="zoom"><button id="zin" title="yakınlaştır">+</button><button id="zout" title="uzaklaştır">−</button>
+      <button id="zfit" title="tümünü sığdır">⤢</button></div>
     <div id="legend">
       <i style="border-color:var(--wire);border-top-width:3px"></i>WAN / eBGP
       <i style="border-color:var(--wire)"></i>OSPF / erişim
@@ -267,7 +275,7 @@ const byId = (id) => M.nodes.find((n) => n.id === id);
 function draw() {
   const svg = $("svg");
   svg.innerHTML = `<defs>${DEFS}</defs>`;
-  svg.setAttribute("viewBox", M.view.join(" "));
+  setView(...M.view);
   for (const g of M.groups) {
     const gg = el("g", { class: "grp" }, svg);
     el("rect", { x: g.x, y: g.y, width: g.w, height: g.h, rx: 8 }, gg);
@@ -346,6 +354,43 @@ function tip(ev, text) {
   t.style.left = Math.min(ev.clientX - r.left + 14, r.width - 330) + "px";
   t.style.top = ev.clientY - r.top + 14 + "px";
 }
+
+// ---------- harita gibi gezinme: tekerlek = yakınlaştır (imleç etrafında), sürükle = kaydır ----------
+let VB = null;
+function setView(x, y, w, h) {
+  VB = { x, y, w, h };
+  $("svg").setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+}
+function svgPoint(cx, cy) {
+  const r = $("svg").getBoundingClientRect();
+  const s = Math.max(VB.w / r.width, VB.h / r.height);            // preserveAspectRatio: xMidYMid meet
+  const ox = (r.width - VB.w / s) / 2, oy = (r.height - VB.h / s) / 2;
+  return { x: VB.x + (cx - r.left - ox) * s, y: VB.y + (cy - r.top - oy) * s, s };
+}
+function zoomAt(cx, cy, f) {
+  const p = svgPoint(cx, cy), w = Math.min(M.view[2] * 2, Math.max(250, VB.w * f)), k = w / VB.w;
+  setView(p.x - (p.x - VB.x) * k, p.y - (p.y - VB.y) * k, w, VB.h * k);
+}
+const svgEl = $("svg");
+svgEl.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.15 : 1 / 1.15); },
+  { passive: false });
+let drag = null, moved = false;
+svgEl.addEventListener("mousedown", (e) => { drag = { x: e.clientX, y: e.clientY, vb: { ...VB } }; moved = false; });
+window.addEventListener("mousemove", (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; svgEl.classList.add("drag"); $("tip").style.display = "none"; }
+  if (!moved) return;
+  const s = svgPoint(0, 0).s;
+  setView(drag.vb.x - dx * s, drag.vb.y - dy * s, drag.vb.w, drag.vb.h);
+});
+window.addEventListener("mouseup", () => { drag = null; svgEl.classList.remove("drag"); });
+svgEl.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); moved = false; } }, true);  // sürükleme tıklama sayılmaz
+const center = () => { const r = svgEl.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+$("zin").onclick = () => zoomAt(...center(), 1 / 1.3);
+$("zout").onclick = () => zoomAt(...center(), 1.3);
+$("zfit").onclick = () => setView(...M.view);
+svgEl.addEventListener("dblclick", (e) => { if (e.target === svgEl || e.target.closest(".grp")) zoomAt(e.clientX, e.clientY, 1 / 1.6); });
 
 // ---------- terminal ----------
 const HINTS = {
