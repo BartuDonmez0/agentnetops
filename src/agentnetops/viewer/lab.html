@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Banka A · NOC Lab</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
 <style>
   :root {
     --bg: #f6f8fa; --panel: #ffffff; --line: #d0d7de; --text: #1f2328; --muted: #57606a;
@@ -93,6 +94,18 @@
     padding: 1px 8px; cursor: pointer; font: 11px ui-monospace, Menlo, monospace; }
   .hints button:hover { color: var(--text); border-color: var(--acc); }
   .scroll { flex: 1; overflow: auto; padding: 12px 14px; }
+  .tbar { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--line);
+    font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+  .tbar b { color: var(--text); font-weight: 600; }
+  .tbar .dot { width: 8px; height: 8px; border-radius: 50%; background: #6e7681; display: inline-block; }
+  .tbar .dot.on { background: #3fb950; }
+  .tbar .sp { flex: 1; }
+  .tbar button { background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 3px 9px; cursor: pointer; font: 12px -apple-system, BlinkMacSystemFont, sans-serif; }
+  #xterms { position: relative; flex: 1; min-height: 0; background: var(--term); }
+  #xterms .xt { position: absolute; inset: 0; padding: 8px 0 0 10px; display: none; }
+  #xterms .xt.on { display: block; }
+  #xterms .idle { color: #7ee787; font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 14px; white-space: pre; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
   td.ok { color: var(--ok); } td.bad { color: var(--bad); }
@@ -137,13 +150,14 @@
     </div>
 
     <section class="pane on" id="t-term">
-      <div id="term"><span class="n"># Banka A NOC terminali
-# Diyagramda bir cihaza tıkla: o cihaza SSH oturumu açılır.
-# Router ve firewall'larda 'vtysh' FRR CLI'ına geçirir, 'exit' kabuğa döndürür.
-# 'test' cihaza uygun tanı komutlarını çalıştırır, 'help' yardımı gösterir.</span>
-</div>
-      <div class="inrow"><span id="prompt">&gt;</span><input id="cmd" autocomplete="off" spellcheck="false" disabled
-        placeholder="komut yaz, Enter · ↑↓ geçmiş"></div>
+      <div class="tbar"><span class="dot" id="tdot"></span><b id="tname">oturum yok</b><span id="tstate"></span>
+        <span class="sp"></span><button id="btest" disabled>Tanı testi</button><button id="brecon" disabled>Yeniden bağlan</button>
+        <button id="bclear" disabled>Geçmişi sil</button></div>
+      <div id="xterms"><div class="idle" id="tidle"># Banka A NOC terminali
+# Diyagramda bir cihaza tıkla: o cihaza etkileşimli oturum açılır (SSH gibi).
+# Her gerçek komut çalışır: cd, ls, vi, ip, nft, tcpdump, ping …
+# Router ve firewall'larda 'vtysh' FRR CLI'ına geçirir ('?' yardım, Tab tamamlama), 'exit' kabuğa döndürür.
+# Ctrl+C çalışan komutu durdurur. Oturum geçmişi tarayıcıda saklanır.</div></div>
     </section>
 
     <section class="pane" id="t-health">
@@ -185,6 +199,9 @@
   </aside>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-serialize@0.11.0/lib/xterm-addon-serialize.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
@@ -333,164 +350,116 @@ function setWide(on) {
 }
 $("zpanel").onclick = () => setWide(!document.querySelector("main").classList.contains("wide"));
 
-// ---------- terminal: cihaza SSH oturumu gibi (kabuk; FRR cihazında vtysh) ----------
+// ---------- terminal: xterm.js ⇄ WebSocket ⇄ PTY (docker exec -it) — gerçek etkileşimli oturum ----------
 const ROLE_TR = { "internet-ix": "internet değişim noktası (transit)", "isp-pe": "operatör PE yönlendiricisi",
   "internet-edge": "internet kenar yönlendiricisi", "firewall-perimeter": "çevre firewall (internet/DMZ/iç)",
   core: "çekirdek yönlendirici", "firewall-campus": "kampüs firewall'u (personel/misafir)",
   "wan-aggregation": "WAN toplama yönlendiricisi", "firewall-datacenter": "veri merkezi firewall'u",
   "branch-router": "şube yönlendiricisi", "dr-router": "felaket kurtarma merkezi yönlendiricisi",
   "access-switch": "erişim switch'i", "wifi-ap": "Wi-Fi erişim noktası", "datacenter-switch": "veri merkezi switch'i" };
-const NETSHOOT = /^(tcpdump|conntrack|mtr|iperf3|nmap|tshark|ss)\b/;
-const SES = {};        // cihaz → { vt: vtysh içinde mi, cfg: null | bağlam yığını, buf, hist }
-// Oturum geçmişi tarayıcıda saklanır (sayfa yenilense de kalır); sınırlı boyut, en eski kısım atılır
-const STORE = "noclab.term.v1", MAX_BUF = 40000, MAX_HIST = 100, MAX_DEV = 25;
-function saveSessions() {
-  try {
-    const keep = Object.entries(SES).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(0, MAX_DEV);
-    localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(keep.map(([k, v]) =>
-      [k, { buf: v.buf.slice(-MAX_BUF).replace(/^[^\n]*\n/, v.buf.length > MAX_BUF ? "" : "$&"), hist: v.hist.slice(-MAX_HIST), t: v.t }]))));
-  } catch (e) { /* gizli pencere / dolu depo: geçmiş yalnız bu sekmede kalır */ }
+const A = { g: "\x1b[32m", G: "\x1b[1;32m", w: "\x1b[1;37m", d: "\x1b[90m", y: "\x1b[33m", r: "\x1b[31m", c: "\x1b[36m", z: "\x1b[0m" };
+const T = {};                    // cihaz → { term, fit, ser, el, ws, live }
+const STORE = "noclab.xterm.v1", MAX_SAVE = 60000, MAX_DEV = 25;
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+function motd(n) {
+  const L = [], pad = (x, k) => String(x ?? "").padEnd(k), line = A.g + "─".repeat(66) + A.z;
+  L.push(`${A.d}$ ssh admin@${n.id}${n.loopback ? " (" + n.loopback + ")" : n.address ? " (" + n.address + ")" : ""}${A.z}`);
+  L.push(`${A.d}Son giriş: ${new Date().toLocaleString("tr-TR")} · kaynak 10.99.0.10 (jump)${A.z}`, line);
+  L.push(`${A.w} ${n.id} · ${ROLE_TR[n.role] || KIND_TR[n.kind]}${n.site ? " · " + n.site : ""}${A.z}`);
+  if (n.desc) L.push(` ${n.desc}`);
+  const meta = [n.loopback && `loopback ${n.loopback}/32`, n.asn && `AS ${n.asn}`, n.operator, n.address && `adres ${n.address}`].filter(Boolean);
+  if (meta.length) L.push(` ${meta.join(" · ")}`);
+  if (n.kind === "isp") L.push(`${A.y} ! operatör cihazı: gerçekte banka bu cihaza erişemez (lab için açık)${A.z}`);
+  if (M.zones[n.id]) L.push(` bölgeler: ${Object.entries(M.zones[n.id].zones).map(([z, i]) => `${z}=${i.join(",")}`).join("  ")}`);
+  const ifs = M.ifaces[n.id] || [];
+  if (ifs.length) {
+    L.push(line, `${A.w} ${pad("ARAYÜZ", 9)}${pad("ADRES", 18)}${pad("KOMŞU", 13)}AÇIKLAMA${A.z}`);
+    for (const f of ifs) L.push(` ${pad(f.if, 9)}${pad(f.ip, 18)}${pad(f.peer, 13)}${A.d}${f.note}${A.z}`);
+  }
+  L.push(line);
+  if (n.frr) L.push(`${A.g} vtysh${A.z} FRR CLI'ı ('?' yardım, Tab tamamlama)   ${A.g}show ip ospf neighbor${A.z}   ${A.g}conf t${A.z}`);
+  L.push(`${A.g} ip -br a${A.z}  ${A.g}ip route${A.z}  ${n.kind === "firewall" ? A.g + "nft list ruleset" + A.z + "  " : ""}${A.g}tcpdump -ni eth1${A.z}  ${A.g}ping${A.z}  ${A.d}· Ctrl+C durdurur${A.z}`);
+  return L.join("\r\n") + "\r\n";
 }
-function loadSessions() {
+function saveTerms() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORE) || "{}");
-    for (const [k, v] of Object.entries(raw)) SES[k] = { vt: false, cfg: null, buf: v.buf || "", hist: v.hist || [], t: v.t || 0 };
-  } catch (e) { /* bozuk kayıt: boş başla */ }
+    const keep = Object.entries(T).filter(([, v]) => v.ser).sort((a, b) => b[1].t - a[1].t).slice(0, MAX_DEV);
+    localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(keep.map(([k, v]) =>
+      [k, { data: v.ser.serialize({ scrollback: 600 }).slice(-MAX_SAVE), t: v.t }]))));
+  } catch (e) { /* gizli pencere / dolu depo: geçmiş yalnız bu sekmede */ }
 }
 let saveTimer = null;
-const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveSessions, 500); };
-const ses = () => SES[sel];
-let hi = -1;
+const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveTerms, 1500); };
+function savedOf(id) { try { return (JSON.parse(localStorage.getItem(STORE) || "{}")[id] || {}).data || ""; } catch (e) { return ""; } }
 
-function banner(n) {
-  const L = [], pad = (x, k) => String(x ?? "").padEnd(k);
-  const now = new Date().toLocaleString("tr-TR");
-  L.push(`<span class="m">$ ssh admin@${n.id}${n.loopback ? " (" + n.loopback + ")" : n.address ? " (" + n.address + ")" : ""}</span>`);
-  L.push(`<span class="m">Son giriş: ${now} · kaynak 10.99.0.10 (jump)</span>`);
-  L.push(`<span class="n">${"─".repeat(64)}</span>`);
-  L.push(`<span class="h"> ${n.id} · ${ROLE_TR[n.role] || KIND_TR[n.kind]}${n.site ? " · " + n.site : ""}</span>`);
-  if (n.desc) L.push(`<span class="c"> ${esc(n.desc)}</span>`);
-  const meta = [n.loopback && `loopback ${n.loopback}/32`, n.asn && `AS ${n.asn}`, n.operator,
-    n.address && `adres ${n.address}`].filter(Boolean);
-  if (meta.length) L.push(`<span class="c"> ${meta.join(" · ")}</span>`);
-  if (n.kind === "isp") L.push(`<span class="w"> ! operatör cihazı: gerçekte banka bu cihaza erişemez (lab için açık)</span>`);
-  if (M.zones[n.id]) L.push(`<span class="c"> bölgeler: ${Object.entries(M.zones[n.id].zones).map(([z, i]) => `${z}=${i.join(",")}`).join("  ")}</span>`);
-  L.push(`<span class="n">${"─".repeat(64)}</span>`);
-  const ifs = (M.ifaces[n.id] || []);
-  if (ifs.length) {
-    L.push(`<span class="h"> ${pad("ARAYÜZ", 9)}${pad("ADRES", 18)}${pad("KOMŞU", 13)}AÇIKLAMA</span>`);
-    for (const f of ifs)
-      L.push(`<span class="c"> ${pad(f.if, 9)}${pad(f.ip, 18)}${pad(f.peer, 13)}</span><span class="m">${esc(f.note)}</span>`);
-    L.push(`<span class="n">${"─".repeat(64)}</span>`);
-  }
-  L.push(`<span class="n"># test   tanı komutlarını çalıştır${n.frr ? "     # vtysh  FRR CLI'ına gir (exit ile çık)" : ""}</span>`);
-  L.push(`<span class="n"># help   örnek komutlar               # clear  ekranı temizle</span>`);
-  return L.join("\n") + "\n";
+function setBar(id) {
+  const t = T[id];
+  $("tname").textContent = id ? `${id} · ${ROLE_TR[byId(id).role] || KIND_TR[byId(id).kind]}` : "oturum yok";
+  $("tdot").classList.toggle("on", !!(t && t.live));
+  $("tstate").textContent = t ? (t.live ? "bağlı" : "bağlantı yok") : "";
+  for (const b of ["btest", "brecon", "bclear"]) $(b).disabled = !id;
 }
-const HELP = {
-  frr: ["vtysh", "show ip ospf neighbor", "show ip bgp summary", "show ip route", "show running-config",
-        "conf t → interface eth1 → ip ospf cost 50 → end", "ip -br addr", "tcpdump -ni eth1 -c 5 proto ospf"],
-  firewall: ["nft -a list chain inet filter forward", "nft list table ip nat", "conntrack -L | head", "conntrack -C"],
-  switch: ["bridge vlan show", "bridge link", "ip -br link"],
-  host: ["ip -br addr", "ip route", "ping -c 3 10.50.0.10", "curl -s -m 2 http://10.50.0.10:8080/", "traceroute -I -n 203.0.113.10"],
-};
-function helpText(n) {
-  const sets = n.frr ? ["frr", ...(n.kind === "firewall" ? ["firewall"] : [])] : n.kind === "host" ? ["host"] : ["switch"];
-  return sets.flatMap((k) => HELP[k]).map((c) => `<span class="n">  ${esc(c)}</span>`).join("\n") + "\n";
+function connect(id) {
+  const t = T[id];
+  if (t.ws && t.ws.readyState <= 1) return;
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/lab/pty?device=${encodeURIComponent(id)}`);
+  ws.binaryType = "arraybuffer";
+  t.ws = ws;
+  ws.onopen = () => { t.live = true; setBar(sel); ws.send(JSON.stringify({ type: "resize", cols: t.term.cols, rows: t.term.rows })); };
+  ws.onmessage = (e) => { t.term.write(new Uint8Array(e.data)); t.t = Date.now(); saveSoon(); };
+  ws.onclose = () => {
+    t.live = false; setBar(sel);
+    t.term.write(`\r\n${A.d}[oturum kapandı · bir tuşa bas ya da "Yeniden bağlan"]${A.z}\r\n`);
+  };
 }
-
+function openTerm(id) {
+  const n = byId(id), el = document.createElement("div");
+  el.className = "xt";
+  $("xterms").appendChild(el);
+  const term = new Terminal({ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: 13,
+    lineHeight: 1.15, cursorBlink: true, scrollback: 3000, allowProposedApi: true,
+    theme: { background: "#0d1117", foreground: "#c9d1d9", cursor: "#3fb950", selectionBackground: "#264f78",
+      green: "#3fb950", brightGreen: "#56d364", blue: "#58a6ff", yellow: "#d29922", red: "#ff7b72", brightBlack: "#6e7681" } });
+  const fit = new FitAddon.FitAddon(), ser = new SerializeAddon.SerializeAddon();
+  term.loadAddon(fit); term.loadAddon(ser);
+  term.open(el);
+  T[id] = { term, fit, ser, el, ws: null, live: false, t: Date.now() };
+  const old = savedOf(id);
+  if (old) term.write(old + `\r\n${A.d}── yeniden bağlanıldı ${new Date().toLocaleString("tr-TR")} ──${A.z}\r\n`);
+  term.write(motd(n));
+  term.onData((d) => {
+    const t = T[id];
+    if (t.ws && t.ws.readyState === 1) t.ws.send(new TextEncoder().encode(d));
+    else connect(id);
+  });
+  term.onResize(({ cols, rows }) => { const ws = T[id].ws; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "resize", cols, rows })); });
+  connect(id);
+}
 function pick(id) {
   cy.nodes(".sel").removeClass("sel");
   sel = id;
   cy.getElementById(id).addClass("sel");
   setWide(false);
-  const n = byId(id);
-  if (!SES[id]) SES[id] = { vt: false, cfg: null, hist: [], buf: banner(n), t: Date.now() };
-  else if (!SES[id].opened) {        // önceki oturumdan dönüş: geçmiş korunur, yeni giriş ayracı eklenir
-    SES[id].buf += `<span class="m">\n── yeniden bağlanıldı ${new Date().toLocaleString("tr-TR")} ──\n</span>` + banner(n);
-  }
-  SES[id].opened = true;
-  SES[id].t = Date.now();
-  saveSoon();
-  hi = -1;
-  $("term").innerHTML = SES[id].buf;
-  $("term").scrollTop = $("term").scrollHeight;
-  setPrompt();
-  $("cmd").disabled = false;
-  $("cmd").focus();
   document.querySelector('[data-tab="t-term"]').click();
+  $("tidle").style.display = "none";
+  if (!T[id]) openTerm(id);
+  for (const [k, v] of Object.entries(T)) v.el.classList.toggle("on", k === id);
+  requestAnimationFrame(() => { T[id].fit.fit(); T[id].term.focus(); });
+  setBar(id);
 }
-function ctxName(cfg) {
-  if (!cfg.length) return "config";
-  const last = cfg[cfg.length - 1].toLowerCase();
-  if (last.startsWith("interface")) return "config-if";
-  if (last.startsWith("router")) return "config-router";
-  if (last.startsWith("route-map")) return "config-route-map";
-  if (last.startsWith("address-family")) return "config-router-af";
-  return "config-sub";
-}
-function promptOf(id) {
-  const S = SES[id];
-  return S.vt ? (S.cfg ? `${id}(${ctxName(S.cfg)})#` : `${id}#`) : `root@${id}:~#`;
-}
-function setPrompt() { $("prompt").textContent = sel ? promptOf(sel) : ">"; }
-function out(html, id = sel) {
-  SES[id].buf += html;
-  SES[id].t = Date.now();
-  saveSoon();
-  if (id === sel) { const t = $("term"); t.insertAdjacentHTML("beforeend", html); t.scrollTop = t.scrollHeight; }
-}
-const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-const CTX_RE = /^(interface|router|route-map|address-family|key chain|line)\b/i;
+window.addEventListener("resize", () => { if (sel && T[sel]) T[sel].fit.fit(); });
+new ResizeObserver(() => { if (sel && T[sel]) T[sel].fit.fit(); }).observe($("xterms"));
+$("brecon").onclick = () => { if (!sel) return; const t = T[sel]; if (t.ws) t.ws.close(); setTimeout(() => connect(sel), 200); t.term.focus(); };
+$("bclear").onclick = () => { if (!sel) return; T[sel].term.clear(); T[sel].term.reset(); T[sel].term.write(motd(byId(sel))); saveSoon();
+  if (T[sel].ws && T[sel].ws.readyState === 1) T[sel].ws.send(new TextEncoder().encode("\r")); };
+$("btest").onclick = () => sel && runTests(sel);
 
-async function run(id, mode, cmd, cfg) {
-  const r = await POST("/lab/run", { device: id, mode, cmd, ctx: cfg || [], config: cfg != null });
-  const text = await r.text();
-  return { text, bad: r.status !== 200 || /^%|Unknown command|error|Error|not found/m.test(text) };
+// Tanı testi: cihaz türüne göre komutlar; uç sistemde intent'teki akışlar gerçekten açık/kapalı mı
+async function run(id, mode, cmd) {
+  const r = await POST("/lab/run", { device: id, mode, cmd, ctx: [], config: false });
+  return { text: await r.text(), bad: r.status !== 200 };
 }
-function show(id, text, bad) {
-  out(`<span class="${bad ? "e" : ""}">${esc(text)}</span>${text.endsWith("\n") || !text ? "" : "\n"}`, id);
-}
-
-let queue = Promise.resolve();   // komutlar yazıldığı sırayla, birbiri ardına çalışır
-function submit(cmd) { const id = sel; queue = queue.then(() => exec(id, cmd)); }
-async function exec(id, cmd) {
-  const S = SES[id], n = byId(id);
-  out(`<span class="p">${esc(promptOf(id))}</span> <span class="c">${esc(cmd)}</span>\n`, id);
-  if (cmd && S.hist[S.hist.length - 1] !== cmd) S.hist.push(cmd);
-  hi = -1;
-  if (!cmd) return;
-  if (cmd === "clear") { S.buf = ""; saveSoon(); if (id === sel) $("term").innerHTML = ""; return; }
-  if (cmd === "help") return out(helpText(n), id);
-  if (cmd === "test" && !S.vt) return runTests(id);
-  try {
-    if (!S.vt) {
-      if (cmd === "vtysh" && n.frr) { S.vt = true; out(`<span class="m">Hello, this is FRRouting (version 10.2.1).\n\n</span>`, id); return setPrompt(); }
-      const m = cmd.match(/^vtysh\s+-c\s+["'](.+)["']$/);
-      if (m && n.frr) { const r = await run(id, "vtysh", m[1]); return show(id, r.text, r.bad); }
-      const r = await run(id, NETSHOOT.test(cmd) ? "netshoot" : "sh", cmd);
-      return show(id, r.text, r.bad);
-    }
-    const c = cmd.toLowerCase();       // vtysh içinde: IOS benzeri kip geçişleri tarayıcıda tutulur
-    if (!S.cfg && (c === "exit" || c === "quit")) { S.vt = false; return setPrompt(); }
-    if (!S.cfg && /^conf(igure)?( t(erminal)?)?$/.test(c)) { S.cfg = []; return setPrompt(); }
-    if (S.cfg && (c === "end" || c === "^z")) { S.cfg = null; return setPrompt(); }
-    if (S.cfg && (c === "exit" || c === "exit-address-family" || c === "quit")) {
-      if (S.cfg.length) S.cfg.pop(); else S.cfg = null;
-      return setPrompt();
-    }
-    const r = await run(id, "vtysh", cmd, S.cfg);
-    show(id, r.text, r.bad);
-    if (S.cfg && CTX_RE.test(cmd) && !r.bad && !/^no\s/i.test(cmd)) {
-      if (/^address-family/i.test(cmd)) S.cfg.push(cmd); else S.cfg = [cmd];
-      setPrompt();
-    }
-  } catch (e) {
-    out(`<span class="e">% bağlantı hatası: ${esc(String(e))}</span>\n`, id);
-  }
-}
-
-// 'test': cihaz türüne göre tanı komutları; uç sistemde beklenen akışlar gerçekten açık/kapalı mı
 function testPlan(n) {
   const P = [];
   if (n.frr) {
@@ -501,44 +470,38 @@ function testPlan(n) {
       P.push(["sh", "nft list chain inet filter forward"], ["netshoot", "conntrack -C"]);
       if (M.zones[n.id] && M.zones[n.id].nat) P.push(["sh", "nft list table ip nat"]);
     }
-  } else if (n.kind === "host") {
-    P.push(["sh", "ip -br addr"], ["sh", "ip route"]);
-  } else {
-    P.push(["sh", "bridge vlan show"], ["sh", "ip -br link"]);
-  }
+  } else if (n.kind === "host") P.push(["sh", "ip -br addr"], ["sh", "ip route"]);
+  else P.push(["sh", "bridge vlan show"], ["sh", "ip -br link"]);
   return P;
 }
 async function runTests(id) {
-  const n = byId(id);
-  out(`<span class="n"># ${id} tanı komutları\n</span>`, id);
-  for (const [mode, cmd] of testPlan(n)) {
-    out(`<span class="p">${esc(mode === "vtysh" ? id + "#" : "root@" + id + ":~#")}</span> <span class="c">${esc(mode === "vtysh" ? cmd : cmd)}</span>\n`, id);
-    const r = await run(id, mode, cmd);
-    show(id, r.text, r.bad);
-  }
-  const flows = M.flows.filter((f) => f.source === id), reach = M.reach.filter((f) => f.source === id);
-  if (flows.length || reach.length) out(`<span class="n"># beklenen akışlar (intent.yaml) ve gerçek sonuç\n</span>`, id);
-  for (const f of reach) {
-    const r = await run(id, "sh", `ping -c 2 -W 1 -q ${f.target}`);
-    const ok = / 0% packet loss/.test(r.text);
-    out(`<span class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"} ping ${f.target.padEnd(15)} ${ok ? "erişiliyor" : "ERİŞİLEMİYOR"}</span>\n`, id);
-  }
-  for (const f of flows) {
-    const r = await run(id, "sh", `curl -s -o /dev/null -m 2 -w '%{http_code}' http://${f.target}:${f.port}/`);
-    const open = /^[23]\d\d/.test(r.text.trim()), want = f.expect === "allow", ok = open === want;
-    out(`<span class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"} tcp ${(f.target + ":" + f.port).padEnd(20)} ${open ? "açık " : "kapalı"}` +
-        `  beklenen ${want ? "açık" : "kapalı"}${ok ? "" : "  ← İHLAL"}</span>\n`, id);
+  const n = byId(id), term = T[id].term, W = (x) => term.write(x.replace(/\n/g, "\r\n"));
+  W(`\n${A.G}# ${id} tanı testi${A.z}\n`);
+  $("btest").disabled = true;
+  try {
+    for (const [mode, cmd] of testPlan(n)) {
+      W(`${A.G}${mode === "vtysh" ? id + "#" : id + ":~#"}${A.z} ${A.w}${mode === "vtysh" ? cmd : cmd}${A.z}\n`);
+      const r = await run(id, mode, cmd);
+      W((r.bad ? A.r : "") + r.text.replace(/\s+$/, "") + A.z + "\n");
+    }
+    const flows = M.flows.filter((f) => f.source === id), reach = M.reach.filter((f) => f.source === id);
+    if (flows.length || reach.length) W(`${A.G}# beklenen akışlar (intent.yaml) ve gerçek sonuç${A.z}\n`);
+    for (const f of reach) {
+      const r = await run(id, "sh", `ping -c 2 -W 1 -q ${f.target}`), ok = / 0% packet loss/.test(r.text);
+      W(`${ok ? A.g + "✓" : A.r + "✗"} ping ${f.target.padEnd(15)} ${ok ? "erişiliyor" : "ERİŞİLEMİYOR"}${A.z}\n`);
+    }
+    for (const f of flows) {
+      const r = await run(id, "sh", `curl -s -o /dev/null -m 2 -w '%{http_code}' http://${f.target}:${f.port}/`);
+      const open = /^[23]\d\d/.test(r.text.trim()), want = f.expect === "allow", ok = open === want;
+      W(`${ok ? A.g + "✓" : A.r + "✗"} tcp ${(f.target + ":" + f.port).padEnd(20)} ${open ? "açık  " : "kapalı"}  beklenen ${want ? "açık" : "kapalı"}${ok ? "" : "  ← İHLAL"}${A.z}\n`);
+    }
+  } finally {
+    $("btest").disabled = false;
+    const ws = T[id].ws;
+    if (ws && ws.readyState === 1) ws.send(new TextEncoder().encode("\r"));   // kabuk istemini yeniden çiz
+    saveSoon();
   }
 }
-
-$("cmd").addEventListener("keydown", (e) => {
-  if (!sel) return;
-  const h = SES[sel].hist;
-  if (e.key === "Enter") { const v = e.target.value.trim(); e.target.value = ""; submit(v); }
-  else if (e.key === "ArrowUp" && h.length) { hi = hi < 0 ? h.length - 1 : Math.max(0, hi - 1); e.target.value = h[hi]; e.preventDefault(); }
-  else if (e.key === "ArrowDown" && hi >= 0) { hi = Math.min(h.length, hi + 1); e.target.value = h[hi] || ""; if (hi >= h.length) hi = -1; e.preventDefault(); }
-  else if (e.key === "l" && e.ctrlKey) { e.preventDefault(); SES[sel].buf = ""; $("term").innerHTML = ""; }
-});
 
 // ---------- sekmeler ----------
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
@@ -645,7 +608,6 @@ async function poll() {
 }
 
 (async () => {
-  loadSessions();
   M = await (await fetch("/lab/model.json")).json();
   draw();
   poll(); chaosStatus();

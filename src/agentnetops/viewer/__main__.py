@@ -10,7 +10,7 @@
     GET /cli/catalog izinli komut anahtarları
     POST /demo/<adım>[?arg=…]  konsol düğmeleri (demo_actions.py); yalnız "X-Demo: 1" başlığıyla, sabit adımlar
     GET /lab         operatör laboratuvarı: diyagram + cihaz terminali + sağlık testi + arıza modeli (lab_console.py)
-    GET /lab/model.json · GET /lab/arizalar
+    GET /lab/model.json · GET /lab/arizalar · GET /lab/pty?device=… (WebSocket, etkileşimli terminal)
     POST /lab/run (JSON) · /lab/check · /lab/reset · /lab/arizalar/start|stop|reveal  ("X-Demo: 1" ile)
 """
 
@@ -32,7 +32,7 @@ from ..lablock import holder
 from ..netops import allowlist
 from ..netops.runner import DockerRunner
 from ..reporting import harmful_runs, mean, validation_latest
-from . import lab_console
+from . import lab_console, pty_ws
 from .demo_actions import DemoSession
 
 PAGE = Path(__file__).with_name("page.html")
@@ -261,6 +261,9 @@ def main() -> None:
 
         def do_GET(self):  # noqa: N802
             url = urlparse(self.path)
+            if url.path == "/lab/pty":          # WebSocket: cihaza etkileşimli terminal
+                pty_ws.serve(self, settings)
+                return
             if url.path == "/cli/catalog":
                 cat = [{**c, "command": allowlist.SHOW_COMMANDS[c["key"]].template} for c in allowlist.catalog()]
                 body = json.dumps(cat, ensure_ascii=False).encode()

@@ -3,7 +3,7 @@
 Bu sayfa insan operatör içindir; ajanların bariyerleri (politika, ikiz) burada yoktur, gerçek ağdaki bir ağ
 mühendisinin CLI erişimi gibidir. Güvenlik sınırı: konsol yalnız 127.0.0.1'de dinler (SSH tüneliyle açılır),
 yazan istekler "X-Demo: 1" başlığı ister (başka siteden tarayıcı ön kontrolsüz gönderemez), her komut
-state/audit/operator.jsonl'e yazılır ve bir deney lab kilidini tutarken değiştiren komutlar reddedilir.
+state/audit/operator.jsonl'e yazılır. Lab kilidi operatörü engellemez (yalnız deneyleri birbirinden korur).
 
 Terminal kipleri:
   vtysh     FRR CLI. Yapılandırma bağlamı (conf t → interface eth1 → ...) tarayıcıda tutulur, her komut
@@ -166,10 +166,6 @@ def run(settings, body: dict, chaos_owned: bool) -> tuple[int, str]:
         return 400, f"{device} FRR çalıştırmıyor; sh kipini kullan"
     if mode not in ("vtysh", "sh", "netshoot"):
         return 400, f"bilinmeyen kip: {mode}"
-    busy = "" if chaos_owned else lab_busy(settings.state_dir)
-    readonly = _readonly_vtysh(cmd, ctx) if mode == "vtysh" else _readonly_sh(cmd)
-    if busy and not readonly:
-        return 409, f"% lab şu an kilitli ({busy}); yalnız okuma komutları (show, ip, nft list, ping…) çalışır"
     container = f"clab-{settings.lab_name}-{device}"
     if mode == "vtysh":
         if cmd.lower().startswith("do "):
