@@ -8,44 +8,66 @@ all:
     linux:
       hosts:
         clab-banka-ank-pc:
-          ansible_host: 172.20.40.11
-        clab-banka-ap1:
           ansible_host: 172.20.40.7
-        clab-banka-cbs:
-          ansible_host: 172.20.40.22
+        clab-banka-ap1:
+          ansible_host: 172.20.40.18
+        clab-banka-cbs-app:
+          ansible_host: 172.20.40.8
+        clab-banka-cbs-db:
+          ansible_host: 172.20.40.28
         clab-banka-core1:
-          ansible_host: 172.20.40.12
-        clab-banka-core2:
           ansible_host: 172.20.40.2
+        clab-banka-core2:
+          ansible_host: 172.20.40.19
+        clab-banka-dc-sw:
+          ansible_host: 172.20.40.25
         clab-banka-dis-web:
-          ansible_host: 172.20.40.15
+          ansible_host: 172.20.40.13
         clab-banka-dmz-web:
-          ansible_host: 172.20.40.16
+          ansible_host: 172.20.40.32
+        clab-banka-dr-db:
+          ansible_host: 172.20.40.30
+        clab-banka-dr-rtr:
+          ansible_host: 172.20.40.31
         clab-banka-edge1:
           ansible_host: 172.20.40.3
         clab-banka-edge2:
-          ansible_host: 172.20.40.8
-        clab-banka-fw-dis:
-          ansible_host: 172.20.40.17
-        clab-banka-fw-ic:
-          ansible_host: 172.20.40.4
-        clab-banka-inet:
-          ansible_host: 172.20.40.18
-        clab-banka-izm-atm:
-          ansible_host: 172.20.40.19
-        clab-banka-pc-personel:
+          ansible_host: 172.20.40.26
+        clab-banka-fw-dc:
           ansible_host: 172.20.40.9
-        clab-banka-sube-ank:
-          ansible_host: 172.20.40.5
-        clab-banka-sube-izm:
-          ansible_host: 172.20.40.10
-        clab-banka-sw-erisim:
+        clab-banka-fw-dis:
           ansible_host: 172.20.40.20
-        clab-banka-tc-pe:
-          ansible_host: 172.20.40.21
-        clab-banka-tt-pe:
-          ansible_host: 172.20.40.6
-        clab-banka-vf-pe:
-          ansible_host: 172.20.40.13
-        clab-banka-wifi-misafir:
+        clab-banka-fw-ic:
+          ansible_host: 172.20.40.10
+        clab-banka-inet:
+          ansible_host: 172.20.40.4
+        clab-banka-izm-atm:
+          ansible_host: 172.20.40.5
+        clab-banka-jump:
           ansible_host: 172.20.40.14
+        clab-banka-kart-otr:
+          ansible_host: 172.20.40.15
+        clab-banka-pc-personel:
+          ansible_host: 172.20.40.33
+        clab-banka-siem:
+          ansible_host: 172.20.40.29
+        clab-banka-sube-ank:
+          ansible_host: 172.20.40.21
+        clab-banka-sube-izm:
+          ansible_host: 172.20.40.27
+        clab-banka-sw-erisim:
+          ansible_host: 172.20.40.6
+        clab-banka-swift-gw:
+          ansible_host: 172.20.40.11
+        clab-banka-tc-pe:
+          ansible_host: 172.20.40.16
+        clab-banka-tt-pe:
+          ansible_host: 172.20.40.23
+        clab-banka-vf-pe:
+          ansible_host: 172.20.40.17
+        clab-banka-wan1:
+          ansible_host: 172.20.40.34
+        clab-banka-wan2:
+          ansible_host: 172.20.40.24
+        clab-banka-wifi-misafir:
+          ansible_host: 172.20.40.12

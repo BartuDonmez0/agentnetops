@@ -1,6 +1,6 @@
-# Banka A kurumsal ağı (lab/banka/intent.yaml ile birebir)
-# İnternet/IX + 3 operatör PE + çift internet kenarı + çevre firewall + çift çekirdek + iç firewall
-# + erişim switch'i (VLAN 10/20) + misafir Wi-Fi AP + Ankara/İzmir şubeleri.
+# Banka A kurumsal ağı (lab/banka/intent.yaml'dan üretilir; elle düzenleme yapılmaz)
+# İnternet/IX + 3 operatör PE + çift internet kenarı + çevre firewall + çift çekirdek + kampüs ve veri merkezi
+# firewall'ları + WAN toplama + Ankara/İzmir şubeleri + Ankara felaket kurtarma merkezi.
 # Kurulum: sudo containerlab deploy -t lab/banka/topology.clab.yml
 # Firewall imajı: docker build -t agentnetops/frr-fw:10.2.1 lab/banka/images/frr-fw
 
@@ -93,10 +93,44 @@ topology:
         - configs/fw-ic/nftables.nft:/etc/nftables.nft:ro
       exec:
         - ip route del default dev eth0
-        - ip link add link eth4 name eth4.10 type vlan id 10
-        - ip link set eth4.10 up
-        - ip link add link eth4 name eth4.20 type vlan id 20
-        - ip link set eth4.20 up
+        - ip link add link eth3 name eth3.10 type vlan id 10
+        - ip link set eth3.10 up
+        - ip link add link eth3 name eth3.20 type vlan id 20
+        - ip link set eth3.20 up
+        - nft -f /etc/nftables.nft
+    wan1:
+      binds:
+        - configs/wan1/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    wan2:
+      binds:
+        - configs/wan2/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
+    fw-dc:
+      image: agentnetops/frr-fw:10.2.1
+      binds:
+        - configs/fw-dc/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - configs/fw-dc/nftables.nft:/etc/nftables.nft:ro
+      exec:
+        - ip route del default dev eth0
+        - ip link add link eth3 name eth3.50 type vlan id 50
+        - ip link set eth3.50 up
+        - ip link add link eth3 name eth3.51 type vlan id 51
+        - ip link set eth3.51 up
+        - ip link add link eth3 name eth3.52 type vlan id 52
+        - ip link set eth3.52 up
+        - ip link add link eth3 name eth3.53 type vlan id 53
+        - ip link set eth3.53 up
+        - ip link add link eth3 name eth3.99 type vlan id 99
+        - ip link set eth3.99 up
         - nft -f /etc/nftables.nft
     sube-ank:
       binds:
@@ -112,7 +146,13 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
         - ip route del default dev eth0
-
+    dr-rtr:
+      binds:
+        - configs/dr-rtr/frr.conf:/etc/frr/frr.conf:ro
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - ip route del default dev eth0
     sw-erisim:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
@@ -135,34 +175,114 @@ topology:
         - ip link set eth1 master br0
         - ip link set eth2 master br0
         - ip link set br0 up
+    dc-sw:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip link add br0 type bridge vlan_filtering 1
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - ip link set eth4 master br0
+        - ip link set eth5 master br0
+        - ip link set eth6 master br0
+        - bridge vlan del dev eth1 vid 1
+        - bridge vlan add dev eth1 vid 50
+        - bridge vlan add dev eth1 vid 51
+        - bridge vlan add dev eth1 vid 52
+        - bridge vlan add dev eth1 vid 53
+        - bridge vlan add dev eth1 vid 99
+        - bridge vlan del dev eth2 vid 1
+        - bridge vlan add dev eth2 vid 50 pvid untagged
+        - bridge vlan del dev eth3 vid 1
+        - bridge vlan add dev eth3 vid 51 pvid untagged
+        - bridge vlan del dev eth4 vid 1
+        - bridge vlan add dev eth4 vid 52 pvid untagged
+        - bridge vlan del dev eth5 vid 1
+        - bridge vlan add dev eth5 vid 53 pvid untagged
+        - bridge vlan del dev eth6 vid 1
+        - bridge vlan add dev eth6 vid 99 pvid untagged
+        - ip link set br0 up
     dis-web:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/dis-web.conf:/etc/nginx/conf.d/default.conf:ro
       exec:
         - ip addr add 203.0.113.10/24 dev eth1
         - ip route del default
         - ip route add default via 203.0.113.1 dev eth1
-        - nginx
+        - nginx -c /etc/nginx/conf.d/default.conf
     dmz-web:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/dmz-web.conf:/etc/nginx/conf.d/default.conf:ro
       exec:
         - ip addr add 198.51.100.10/28 dev eth1
         - ip route del default
         - ip route add default via 198.51.100.1 dev eth1
-        - nginx
-    cbs:
+        - nginx -c /etc/nginx/conf.d/default.conf
+    cbs-app:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/cbs-app.conf:/etc/nginx/conf.d/default.conf:ro
       exec:
         - ip addr add 10.50.0.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.50.0.1 dev eth1
-        - nginx
+        - nginx -c /etc/nginx/conf.d/default.conf
+    cbs-db:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/cbs-db.conf:/etc/nginx/conf.d/default.conf:ro
+      exec:
+        - ip addr add 10.51.0.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.51.0.1 dev eth1
+        - nginx -c /etc/nginx/conf.d/default.conf
+    kart-otr:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/kart-otr.conf:/etc/nginx/conf.d/default.conf:ro
+      exec:
+        - ip addr add 10.52.0.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.52.0.1 dev eth1
+        - nginx -c /etc/nginx/conf.d/default.conf
+    swift-gw:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/swift-gw.conf:/etc/nginx/conf.d/default.conf:ro
+      exec:
+        - ip addr add 10.53.0.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.53.0.1 dev eth1
+        - nginx -c /etc/nginx/conf.d/default.conf
+    jump:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/jump.conf:/etc/nginx/conf.d/default.conf:ro
+      exec:
+        - ip addr add 10.99.0.10/25 dev eth1
+        - ip route del default
+        - ip route add default via 10.99.0.1 dev eth1
+        - nginx -c /etc/nginx/conf.d/default.conf
+    siem:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/siem.conf:/etc/nginx/conf.d/default.conf:ro
+      exec:
+        - ip addr add 10.99.0.130/25 dev eth1
+        - ip route del default
+        - ip route add default via 10.99.0.129 dev eth1
+        - nginx -c /etc/nginx/conf.d/default.conf
     pc-personel:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/pc-personel.conf:/etc/nginx/conf.d/default.conf:ro
       exec:
         - ip addr add 10.20.10.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.20.10.1 dev eth1
-        - nginx
+        - nginx -c /etc/nginx/conf.d/default.conf
     wifi-misafir:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
@@ -181,6 +301,15 @@ topology:
         - ip addr add 10.30.2.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.2.1 dev eth1
+    dr-db:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/dr-db.conf:/etc/nginx/conf.d/default.conf:ro
+      exec:
+        - ip addr add 10.40.1.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.40.1.1 dev eth1
+        - nginx -c /etc/nginx/conf.d/default.conf
 
   links:
     - endpoints: ["inet:eth1", "tt-pe:eth1"]
@@ -215,21 +344,37 @@ topology:
       mtu: 1500   # 10.10.2.0/30
     - endpoints: ["core2:eth3", "fw-ic:eth2"]
       mtu: 1500   # 10.10.2.4/30
-    - endpoints: ["fw-ic:eth3", "cbs:eth1"]
-      mtu: 1500   # 10.50.0.0/24
-    - endpoints: ["core1:eth4", "sube-ank:eth1"]
+    - endpoints: ["core1:eth4", "fw-dc:eth1"]
+      mtu: 1500   # 10.10.4.0/30
+    - endpoints: ["core2:eth4", "fw-dc:eth2"]
+      mtu: 1500   # 10.10.4.4/30
+    - endpoints: ["fw-dc:eth4", "siem:eth1"]
+      mtu: 1500   # 10.99.0.128/25
+    - endpoints: ["core1:eth5", "wan1:eth1"]
+      mtu: 1500   # 10.10.3.0/30
+    - endpoints: ["core2:eth5", "wan2:eth1"]
+      mtu: 1500   # 10.10.3.4/30
+    - endpoints: ["wan1:eth2", "wan2:eth2"]
+      mtu: 1500   # 10.10.3.8/30
+    - endpoints: ["wan1:eth3", "sube-ank:eth1"]
       mtu: 1500   # 10.30.0.0/30 · Türk Telekom Metro Ethernet
-    - endpoints: ["core2:eth4", "sube-ank:eth2"]
+    - endpoints: ["wan2:eth3", "sube-ank:eth2"]
       mtu: 1500   # 10.30.0.4/30 · Turkcell 4G yedek
-    - endpoints: ["core2:eth5", "sube-izm:eth1"]
+    - endpoints: ["wan2:eth4", "sube-izm:eth1"]
       mtu: 1500   # 10.30.0.8/30 · Turkcell Metro Ethernet
-    - endpoints: ["core1:eth5", "sube-izm:eth2"]
+    - endpoints: ["wan1:eth4", "sube-izm:eth2"]
       mtu: 1500   # 10.30.0.12/30 · Vodafone 4G yedek
     - endpoints: ["sube-ank:eth3", "ank-pc:eth1"]
       mtu: 1500   # 10.30.1.0/24
     - endpoints: ["sube-izm:eth3", "izm-atm:eth1"]
       mtu: 1500   # 10.30.2.0/24
-    - endpoints: ["fw-ic:eth4", "sw-erisim:eth1"]
+    - endpoints: ["wan1:eth5", "dr-rtr:eth1"]
+      mtu: 1500   # 10.40.0.0/30 · Türk Telekom DCI
+    - endpoints: ["wan2:eth5", "dr-rtr:eth2"]
+      mtu: 1500   # 10.40.0.4/30 · Turkcell DCI
+    - endpoints: ["dr-rtr:eth3", "dr-db:eth1"]
+      mtu: 1500   # 10.40.1.0/24
+    - endpoints: ["fw-ic:eth3", "sw-erisim:eth1"]
       mtu: 1500   # L2 trunk
     - endpoints: ["sw-erisim:eth2", "pc-personel:eth1"]
       mtu: 1500   # L2 access
@@ -237,3 +382,15 @@ topology:
       mtu: 1500   # L2 access
     - endpoints: ["ap1:eth2", "wifi-misafir:eth1"]
       mtu: 1500   # L2 wifi
+    - endpoints: ["fw-dc:eth3", "dc-sw:eth1"]
+      mtu: 1500   # L2 trunk
+    - endpoints: ["dc-sw:eth2", "cbs-app:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["dc-sw:eth3", "cbs-db:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["dc-sw:eth4", "kart-otr:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["dc-sw:eth5", "swift-gw:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["dc-sw:eth6", "jump:eth1"]
+      mtu: 1500   # L2 access

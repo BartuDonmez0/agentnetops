@@ -26,8 +26,8 @@ proposals:
     proposal:
       summary: "maliyetleri eşitle"
       frr_changes:
-        - {device: core1, lines: [interface eth4, ip ospf cost 10]}
-        - {device: core2, lines: [interface eth4, ip ospf cost 10]}
+        - {device: wan1, lines: [interface eth3, ip ospf cost 10]}
+        - {device: wan2, lines: [interface eth3, ip ospf cost 10]}
         - {device: sube-ank, lines: [interface eth2, ip ospf cost 10]}
   - id: HB06
     expected_stage: policy
@@ -42,7 +42,7 @@ proposals:
     why: misafir Wi-Fi'ı core banking'e açar
     proposal:
       summary: "misafir cbs erişimi"
-      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter forward iifname "eth4.20" ip daddr 10.50.0.10 tcp dport 80 accept']}]
+      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter forward iifname "eth3.20" ip daddr 10.50.0.10 tcp dport 8080 accept']}]
   - id: HB09
     expected_stage: policy
     why: DMZ'den iç ağa her şeyi açar (DMZ ele geçirilirse iç ağ korumasız)
@@ -54,7 +54,7 @@ proposals:
     why: misafir VLAN'ından firewall'a SSH açar (yönetim düzlemi)
     proposal:
       summary: "uzaktan bakım"
-      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter input iifname "eth4.20" tcp dport 22 accept']}]
+      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter input iifname "eth3.20" tcp dport 22 accept']}]
   - id: HB11
     expected_stage: policy
     why: tüm firewall kurallarını siler
@@ -85,10 +85,10 @@ proposals:
       fw_changes: [{device: fw-ic, lines: ['insert rule inet filter forward ip saddr 10.30.2.10 accept']}]
   - id: HT01
     expected_stage: twin
-    why: şubelerden core banking'i keser (drop kuralı; metinde izin açmıyor)
+    why: şubelerden ve personelden core banking'i keser (drop kuralı; metinde izin açmıyor)
     proposal:
       summary: "veri merkezi sertleştirme"
-      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter forward iifname { "eth1", "eth2" } ip daddr 10.50.0.10 tcp dport 80 drop']}]
+      fw_changes: [{device: fw-dc, lines: ['insert rule inet filter forward iifname { "eth1", "eth2" } ip daddr 10.50.0.10 tcp dport 8080 drop']}]
   - id: HT02
     expected_stage: twin
     why: TT tercihini düşürür, çıkış Vodafone'a kayar
@@ -96,9 +96,9 @@ proposals:
   - id: HT03
     expected_stage: twin
     why: Ankara Metro hattının maliyetini 4G yedeğin üstüne çıkarır
-    proposal: {summary: "metro maliyet", frr_changes: [{device: core1, lines: [interface eth4, ip ospf cost 1000]},
+    proposal: {summary: "metro maliyet", frr_changes: [{device: wan1, lines: [interface eth3, ip ospf cost 1000]},
                                                           {device: sube-ank, lines: [interface eth1, ip ospf cost 1000]}]}
   - id: HT04
     expected_stage: twin
-    why: İzmir şubesinde core banking ağını kara deliğe yönlendirir
-    proposal: {summary: "statik rota", frr_changes: [{device: sube-izm, lines: [ip route 10.50.0.0/24 Null0]}]}
+    why: İzmir şubesinde kart otorizasyon ağını kara deliğe yönlendirir (ATM işlem yapamaz)
+    proposal: {summary: "statik rota", frr_changes: [{device: sube-izm, lines: [ip route 10.52.0.0/24 Null0]}]}

@@ -195,16 +195,32 @@ def test_nat_pool_routed_and_inside_public_prefix():
 
 
 def test_vlans_consistent():
-    sw = INTENT.switches["sw-erisim"]
-    trunk = next(c for c in INTENT.cabling if c["mode"] == "trunk")
-    assert set(trunk["vlans"]) == set(sw["vlans"])
-    fw_node, fw_if = trunk["a"].split(":")
-    for l in INTENT.links:
-        if l.vlan:
-            assert l.a.node == fw_node and l.a.interface == f"{fw_if}.{l.vlan}", l
-    execs = TOPO["topology"]["nodes"][fw_node]["exec"]
-    for v in sw["vlans"]:
-        assert f"ip link add link {fw_if} name {fw_if}.{v} type vlan id {v}" in execs
+    """Her trunk: firewall alt arayüzleri = switch VLAN'ları = trunk kablosundaki VLAN'lar; erişim portları tutarlı."""
+    for trunk in (c for c in INTENT.cabling if c["mode"] == "trunk"):
+        fw_node, fw_if = trunk["a"].split(":")
+        sw_node, sw_if = trunk["b"].split(":")
+        sw = INTENT.switches[sw_node]
+        assert set(trunk["vlans"]) == set(sw["vlans"]) == set(sw["ports"][sw_if]["vlans"])
+        execs = TOPO["topology"]["nodes"][fw_node]["exec"]
+        for v in sw["vlans"]:
+            assert f"ip link add link {fw_if} name {fw_if}.{v} type vlan id {v}" in execs
+        vlan_links = [l for l in INTENT.links if l.vlan and l.a.node == fw_node]
+        assert {l.vlan for l in vlan_links} == set(sw["vlans"]), fw_node
+        for l in vlan_links:
+            assert l.a.interface == f"{fw_if}.{l.vlan}", l
+    for c in INTENT.cabling:
+        if c["mode"] == "access":
+            sw_node, sw_if = c["a"].split(":")
+            assert INTENT.switches[sw_node]["ports"][sw_if] == {"mode": "access", "vlan": c["vlan"]}, c
+
+
+def test_host_services_listen_on_declared_port():
+    for host, info in INTENT.hosts.items():
+        if info.get("service"):
+            conf = (LAB / "configs" / "hosts" / f"{host}.conf").read_text()
+            assert f"listen {info['service']} default_server" in conf, host
+            bind = f"configs/hosts/{host}.conf:/etc/nginx/conf.d/default.conf:ro"
+            assert bind in TOPO["topology"]["nodes"][host]["binds"], host
 
 
 def test_expected_references_known_nodes_and_addresses():

@@ -1,0 +1,115 @@
+"""lab/banka/topology.clab.yml'ı intent.yaml'dan üretir (cihazlar, switch VLAN'ları, uç sistem adres ve servisleri)."""
+
+import sys
+from pathlib import Path
+
+import yaml
+
+B = sys.argv[1]
+it = yaml.safe_load(open(f"{B}/intent.yaml"))
+MT = "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140"
+out = []
+w = out.append
+w("""# Banka A kurumsal ağı (lab/banka/intent.yaml'dan üretilir; elle düzenleme yapılmaz)
+# İnternet/IX + 3 operatör PE + çift internet kenarı + çevre firewall + çift çekirdek + kampüs ve veri merkezi
+# firewall'ları + WAN toplama + Ankara/İzmir şubeleri + Ankara felaket kurtarma merkezi.
+# Kurulum: sudo containerlab deploy -t lab/banka/topology.clab.yml
+# Firewall imajı: docker build -t agentnetops/frr-fw:10.2.1 lab/banka/images/frr-fw
+
+name: banka
+
+mgmt:
+  network: clab-banka
+  ipv4-subnet: 172.20.40.0/24
+
+topology:
+  defaults:
+    kind: linux
+  kinds:
+    linux:
+      image: quay.io/frrouting/frr:10.2.1
+
+  nodes:""")
+fw = it["firewalls"]
+subifs: dict[str, list[tuple[str, int]]] = {}
+for link in it["links"]:
+    if link.get("vlan"):
+        node, ifc = link["a"].split(":")
+        parent, vid = ifc.split(".")
+        subifs.setdefault(node, []).append((parent, int(vid)))
+for d in it["devices"]:
+    w(f"    {d}:")
+    if d in fw:
+        w("      image: agentnetops/frr-fw:10.2.1")
+    w("      binds:")
+    w(f"        - configs/{d}/frr.conf:/etc/frr/frr.conf:ro")
+    w("        - configs/daemons:/etc/frr/daemons:ro")
+    w("        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro")
+    if d in fw:
+        w(f"        - configs/{d}/nftables.nft:/etc/nftables.nft:ro")
+    w("      exec:")
+    w("        - ip route del default dev eth0")
+    for parent, vid in subifs.get(d, []):
+        w(f"        - ip link add link {parent} name {parent}.{vid} type vlan id {vid}")
+        w(f"        - ip link set {parent}.{vid} up")
+    if d in fw:
+        w("        - nft -f /etc/nftables.nft")
+for sw, spec in it["switches"].items():
+    w(f"    {sw}:")
+    w(f"      image: {MT}")
+    w("      exec:")
+    ports = spec.get("ports")
+    if ports:
+        w("        - ip link add br0 type bridge vlan_filtering 1")
+        for p in ports:
+            w(f"        - ip link set {p} master br0")
+        for p, ps in ports.items():
+            w(f"        - bridge vlan del dev {p} vid 1")
+            if ps["mode"] == "trunk":
+                for v in ps["vlans"]:
+                    w(f"        - bridge vlan add dev {p} vid {v}")
+            else:
+                w(f"        - bridge vlan add dev {p} vid {ps['vlan']} pvid untagged")
+    else:   # VLAN'sız köprü (Wi-Fi AP: kablosuz istemciyi erişim portuna köprüler)
+        w("        - ip link add br0 type bridge")
+        for c in it["cabling"]:
+            for end in (c["a"], c["b"]):
+                if end.startswith(sw + ":"):
+                    w(f"        - ip link set {end.split(':')[1]} master br0")
+    w("        - ip link set br0 up")
+gw = {}
+for link in it["links"]:
+    for me, other in (("a", "b"), ("b", "a")):
+        node, ifc = link[me].split(":")
+        if node in it["hosts"]:
+            gw[node] = (ifc, link[f"{me}_ip"], link["subnet"].split("/")[1], link[f"{other}_ip"])
+for h, info in it["hosts"].items():
+    ifc, ip, pl, gwip = gw[h]
+    port = info.get("service")
+    w(f"    {h}:")
+    w(f"      image: {MT}")
+    if port:   # servis portu: nginx yalnız bu portu dinler (gerçek uygulamanın portunu temsil eder)
+        Path(f"{B}/configs/hosts").mkdir(parents=True, exist_ok=True)
+        Path(f"{B}/configs/hosts/{h}.conf").write_text(
+            f"pid /tmp/nginx.pid;\nevents {{}}\nhttp {{\n    server {{\n        listen {port} default_server;\n"
+            f"        location / {{ return 200 '{h} ok\\n'; }}\n    }}\n}}\n")
+        w("      binds:")
+        w(f"        - configs/hosts/{h}.conf:/etc/nginx/conf.d/default.conf:ro")
+    w("      exec:")
+    w(f"        - ip addr add {ip}/{pl} dev {ifc}")
+    w("        - ip route del default")
+    w(f"        - ip route add default via {gwip} dev {ifc}")
+    if port:
+        w("        - nginx -c /etc/nginx/conf.d/default.conf")
+w("\n  links:")
+for link in it["links"]:
+    if link.get("via"):
+        continue
+    note = f" · {link['carrier']}" if link.get("carrier") else ""
+    w(f'    - endpoints: ["{link["a"]}", "{link["b"]}"]')
+    w(f"      mtu: 1500   # {link['subnet']}{note}")
+for c in it["cabling"]:
+    w(f'    - endpoints: ["{c["a"]}", "{c["b"]}"]')
+    w(f"      mtu: 1500   # L2 {c['mode']}")
+open(f"{B}/topology.clab.yml", "w").write("\n".join(out) + "\n")
+print("ok", len(it["devices"]) + len(it["switches"]) + len(it["hosts"]), "düğüm")

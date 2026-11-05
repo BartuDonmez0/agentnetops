@@ -2,12 +2,8 @@
 flush ruleset
 
 define OMURGA   = { eth1, eth2 }
-define VM       = eth3
-define PERSONEL = eth4.10
-define MISAFIR  = eth4.20
-define CBS      = 10.50.0.10
-define DMZ_WEB  = 198.51.100.10
-define SUBELER  = 10.30.0.0/16
+define PERSONEL = eth3.10
+define MISAFIR  = eth3.20
 define IC_AG    = 10.0.0.0/8
 
 table inet filter {
@@ -25,10 +21,7 @@ table inet filter {
         iifname $MISAFIR oifname $OMURGA accept comment "misafir -> internet"
         ip protocol icmp accept
 
-        iifname $PERSONEL ip daddr $CBS tcp dport 80 accept comment "personel -> core banking"
-        iifname $PERSONEL oifname $OMURGA accept comment "personel -> internet ve subeler"
-        iifname $OMURGA ip saddr $SUBELER ip daddr $CBS tcp dport 80 accept comment "sube/atm -> core banking"
-        iifname $OMURGA ip saddr $DMZ_WEB ip daddr $CBS tcp dport 80 accept comment "dmz -> core banking api"
+        iifname $PERSONEL oifname $OMURGA accept comment "personel -> internet, subeler, veri merkezi (dc firewall denetler)"
 
         counter log prefix "FW-IC DROP " drop
     }

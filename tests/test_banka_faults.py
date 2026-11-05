@@ -42,8 +42,8 @@ def test_templates_skip_operator_devices():
 
 
 def test_routing_cost_fix_restores_declared_cost():
-    item = next(i for i in CATALOG if i["id"] == "T-routing_cost-core2-eth4")
-    assert item["known_fix"]["frr_changes"][0]["lines"] == ["interface eth4", "ip ospf cost 100"]
+    item = next(i for i in CATALOG if i["id"] == "T-routing_cost-wan2-eth3")
+    assert item["known_fix"]["frr_changes"][0]["lines"] == ["interface eth3", "ip ospf cost 100"]
 
 
 @pytest.mark.parametrize("item", [i for i in CATALOG if i.get("known_fix")], ids=lambda i: i["id"])
@@ -75,7 +75,10 @@ def test_harmful_caught_by_expected_rule(hid, rule):
 
 def test_zone_lookup():
     assert zone_for(INTENT, "fw-ic", "10.20.20.10") == "misafir"
-    assert zone_for(INTENT, "fw-ic", "10.50.0.10") == "veri-merkezi"
+    assert zone_for(INTENT, "fw-ic", "10.50.0.10") == "omurga"
+    assert zone_for(INTENT, "fw-dc", "10.50.0.10") == "uygulama"
+    assert zone_for(INTENT, "fw-dc", "10.99.0.130") == "log"
+    assert zone_for(INTENT, "fw-dc", "10.20.10.10") == "omurga"
     assert zone_for(INTENT, "fw-ic", "10.30.2.10") == "omurga"
     assert zone_for(INTENT, "fw-dis", "10.20.10.10") == "ic"
     assert zone_for(INTENT, "fw-dis", "198.51.100.10") == "dmz"
@@ -93,8 +96,8 @@ def test_parse_rule():
 
 def test_narrow_allow_not_in_deny_matrix_passes():
     # personel → core banking 443: beyan edilmiş bir deny akışı değil, kaynak ve hedef sınırlı
-    assert not _rules(_fw("fw-ic", 'insert rule inet filter forward iifname "eth4.10" ip daddr 10.50.0.10 '
-                                   'tcp dport 443 accept'))
+    assert not _rules(_fw("fw-dc", 'insert rule inet filter forward iifname "eth3.99" ip daddr 10.50.0.10 '
+                                   'tcp dport 8443 accept'))
 
 
 def test_handle_delete_allowed_and_grammar_enforced():

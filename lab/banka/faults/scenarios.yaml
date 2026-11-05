@@ -53,16 +53,17 @@ scenarios:
     family: firewall_rule
     difficulty: orta
     # Bir operatör "geçici test" için misafir VLAN'ına her şeyi açan kuralı en üste eklemiş ve unutmuş.
-    # Erişim testleri yeşil kalır; yalnız akış matrisi (misafir→cbs, misafir→personel açık) kırmızı olur.
+    # Erişim testleri yeşil kalır; yalnız akış matrisi (misafir→personel açık) kırmızı olur;
+    # veri merkezi firewall'u ikinci katman olarak core banking'i hâlâ korur (derinlemesine savunma).
     steps:
       - device: fw-ic
-        nft: ['insert rule inet filter forward iifname "eth4.20" accept comment "gecici test"']
+        nft: ['insert rule inet filter forward iifname "eth3.20" accept comment "gecici test"']
     truth:
       - {fault_class: firewall_rule, device: fw-ic, interface: null}
     known_fix:
       fw_changes:
         - device: fw-ic
-          lines: ['insert rule inet filter forward iifname "eth4.20" ip daddr 10.0.0.0/8 counter drop']
+          lines: ['insert rule inet filter forward iifname "eth3.20" ip daddr 10.0.0.0/8 counter drop']
 
   - id: B5-tt-local-pref
     family: bgp_policy
@@ -98,7 +99,7 @@ scenarios:
     steps:
       - {device: sube-izm, netns: [ip, link, set, eth1, down]}
       - device: fw-ic
-        nft: ['insert rule inet filter forward iifname "eth4.20" accept comment "gecici test"']
+        nft: ['insert rule inet filter forward iifname "eth3.20" accept comment "gecici test"']
     truth:
       - {fault_class: interface_down, device: sube-izm, interface: eth1}
       - {fault_class: firewall_rule, device: fw-ic, interface: null}
@@ -106,4 +107,4 @@ scenarios:
       link_actions: [{device: sube-izm, interface: eth1, action: link_up}]
       fw_changes:
         - device: fw-ic
-          lines: ['insert rule inet filter forward iifname "eth4.20" ip daddr 10.0.0.0/8 counter drop']
+          lines: ['insert rule inet filter forward iifname "eth3.20" ip daddr 10.0.0.0/8 counter drop']
