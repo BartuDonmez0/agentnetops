@@ -1,0 +1,51 @@
+all:
+  vars:
+    # The generated inventory is assumed to be used from the clab host.
+    # Hence no http proxy should be used. Therefore we make sure the http
+    # module does not attempt using any global http proxy.
+    ansible_httpapi_use_proxy: false
+  children:
+    linux:
+      hosts:
+        clab-banka-ank-pc:
+          ansible_host: 172.20.40.11
+        clab-banka-ap1:
+          ansible_host: 172.20.40.7
+        clab-banka-cbs:
+          ansible_host: 172.20.40.22
+        clab-banka-core1:
+          ansible_host: 172.20.40.12
+        clab-banka-core2:
+          ansible_host: 172.20.40.2
+        clab-banka-dis-web:
+          ansible_host: 172.20.40.15
+        clab-banka-dmz-web:
+          ansible_host: 172.20.40.16
+        clab-banka-edge1:
+          ansible_host: 172.20.40.3
+        clab-banka-edge2:
+          ansible_host: 172.20.40.8
+        clab-banka-fw-dis:
+          ansible_host: 172.20.40.17
+        clab-banka-fw-ic:
+          ansible_host: 172.20.40.4
+        clab-banka-inet:
+          ansible_host: 172.20.40.18
+        clab-banka-izm-atm:
+          ansible_host: 172.20.40.19
+        clab-banka-pc-personel:
+          ansible_host: 172.20.40.9
+        clab-banka-sube-ank:
+          ansible_host: 172.20.40.5
+        clab-banka-sube-izm:
+          ansible_host: 172.20.40.10
+        clab-banka-sw-erisim:
+          ansible_host: 172.20.40.20
+        clab-banka-tc-pe:
+          ansible_host: 172.20.40.21
+        clab-banka-tt-pe:
+          ansible_host: 172.20.40.6
+        clab-banka-vf-pe:
+          ansible_host: 172.20.40.13
+        clab-banka-wifi-misafir:
+          ansible_host: 172.20.40.14

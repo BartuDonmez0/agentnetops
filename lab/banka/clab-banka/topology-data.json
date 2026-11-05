@@ -1,0 +1,1215 @@
+{
+  "name": "banka",
+  "type": "clab",
+  "clab": {
+    "config": {
+      "prefix": "clab",
+      "mgmt": {
+        "network": "clab-banka",
+        "bridge": "br-3ed3e9dade8c",
+        "ipv4-subnet": "172.20.40.0/24",
+        "ipv4-gw": "172.20.40.1",
+        "external-access": true,
+        "ipam": {
+          "provider": "containerlab"
+        }
+      }
+    }
+  },
+  "ssh-pub-keys": [],
+  "nodes": {
+    "ank-pc": {
+      "index": "0",
+      "shortname": "ank-pc",
+      "longname": "clab-banka-ank-pc",
+      "fqdn": "ank-pc.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/ank-pc",
+      "kind": "linux",
+      "image": "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.11",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/ank-pc",
+        "clab-node-longname": "clab-banka-ank-pc",
+        "clab-node-name": "ank-pc",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "ap1": {
+      "index": "1",
+      "shortname": "ap1",
+      "longname": "clab-banka-ap1",
+      "fqdn": "ap1.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/ap1",
+      "kind": "linux",
+      "image": "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.7",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/ap1",
+        "clab-node-longname": "clab-banka-ap1",
+        "clab-node-name": "ap1",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "cbs": {
+      "index": "2",
+      "shortname": "cbs",
+      "longname": "clab-banka-cbs",
+      "fqdn": "cbs.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/cbs",
+      "kind": "linux",
+      "image": "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.22",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/cbs",
+        "clab-node-longname": "clab-banka-cbs",
+        "clab-node-name": "cbs",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "core1": {
+      "index": "3",
+      "shortname": "core1",
+      "longname": "clab-banka-core1",
+      "fqdn": "core1.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/core1",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.12",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/core1",
+        "clab-node-longname": "clab-banka-core1",
+        "clab-node-name": "core1",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "core2": {
+      "index": "4",
+      "shortname": "core2",
+      "longname": "clab-banka-core2",
+      "fqdn": "core2.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/core2",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.2",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/core2",
+        "clab-node-longname": "clab-banka-core2",
+        "clab-node-name": "core2",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "dis-web": {
+      "index": "5",
+      "shortname": "dis-web",
+      "longname": "clab-banka-dis-web",
+      "fqdn": "dis-web.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/dis-web",
+      "kind": "linux",
+      "image": "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.15",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/dis-web",
+        "clab-node-longname": "clab-banka-dis-web",
+        "clab-node-name": "dis-web",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "dmz-web": {
+      "index": "6",
+      "shortname": "dmz-web",
+      "longname": "clab-banka-dmz-web",
+      "fqdn": "dmz-web.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/dmz-web",
+      "kind": "linux",
+      "image": "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.16",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/dmz-web",
+        "clab-node-longname": "clab-banka-dmz-web",
+        "clab-node-name": "dmz-web",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "edge1": {
+      "index": "7",
+      "shortname": "edge1",
+      "longname": "clab-banka-edge1",
+      "fqdn": "edge1.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/edge1",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.3",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/edge1",
+        "clab-node-longname": "clab-banka-edge1",
+        "clab-node-name": "edge1",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "edge2": {
+      "index": "8",
+      "shortname": "edge2",
+      "longname": "clab-banka-edge2",
+      "fqdn": "edge2.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/edge2",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.8",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/edge2",
+        "clab-node-longname": "clab-banka-edge2",
+        "clab-node-name": "edge2",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "fw-dis": {
+      "index": "9",
+      "shortname": "fw-dis",
+      "longname": "clab-banka-fw-dis",
+      "fqdn": "fw-dis.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/fw-dis",
+      "kind": "linux",
+      "image": "agentnetops/frr-fw:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.17",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/fw-dis",
+        "clab-node-longname": "clab-banka-fw-dis",
+        "clab-node-name": "fw-dis",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "fw-ic": {
+      "index": "10",
+      "shortname": "fw-ic",
+      "longname": "clab-banka-fw-ic",
+      "fqdn": "fw-ic.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/fw-ic",
+      "kind": "linux",
+      "image": "agentnetops/frr-fw:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.4",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/fw-ic",
+        "clab-node-longname": "clab-banka-fw-ic",
+        "clab-node-name": "fw-ic",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "inet": {
+      "index": "11",
+      "shortname": "inet",
+      "longname": "clab-banka-inet",
+      "fqdn": "inet.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/inet",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.18",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/inet",
+        "clab-node-longname": "clab-banka-inet",
+        "clab-node-name": "inet",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "izm-atm": {
+      "index": "12",
+      "shortname": "izm-atm",
+      "longname": "clab-banka-izm-atm",
+      "fqdn": "izm-atm.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/izm-atm",
+      "kind": "linux",
+      "image": "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.19",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/izm-atm",
+        "clab-node-longname": "clab-banka-izm-atm",
+        "clab-node-name": "izm-atm",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "pc-personel": {
+      "index": "13",
+      "shortname": "pc-personel",
+      "longname": "clab-banka-pc-personel",
+      "fqdn": "pc-personel.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/pc-personel",
+      "kind": "linux",
+      "image": "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.9",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/pc-personel",
+        "clab-node-longname": "clab-banka-pc-personel",
+        "clab-node-name": "pc-personel",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "sube-ank": {
+      "index": "14",
+      "shortname": "sube-ank",
+      "longname": "clab-banka-sube-ank",
+      "fqdn": "sube-ank.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/sube-ank",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.5",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/sube-ank",
+        "clab-node-longname": "clab-banka-sube-ank",
+        "clab-node-name": "sube-ank",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "sube-izm": {
+      "index": "15",
+      "shortname": "sube-izm",
+      "longname": "clab-banka-sube-izm",
+      "fqdn": "sube-izm.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/sube-izm",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.10",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/sube-izm",
+        "clab-node-longname": "clab-banka-sube-izm",
+        "clab-node-name": "sube-izm",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "sw-erisim": {
+      "index": "16",
+      "shortname": "sw-erisim",
+      "longname": "clab-banka-sw-erisim",
+      "fqdn": "sw-erisim.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/sw-erisim",
+      "kind": "linux",
+      "image": "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.20",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/sw-erisim",
+        "clab-node-longname": "clab-banka-sw-erisim",
+        "clab-node-name": "sw-erisim",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "tc-pe": {
+      "index": "17",
+      "shortname": "tc-pe",
+      "longname": "clab-banka-tc-pe",
+      "fqdn": "tc-pe.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/tc-pe",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.21",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/tc-pe",
+        "clab-node-longname": "clab-banka-tc-pe",
+        "clab-node-name": "tc-pe",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "tt-pe": {
+      "index": "18",
+      "shortname": "tt-pe",
+      "longname": "clab-banka-tt-pe",
+      "fqdn": "tt-pe.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/tt-pe",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.6",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/tt-pe",
+        "clab-node-longname": "clab-banka-tt-pe",
+        "clab-node-name": "tt-pe",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "vf-pe": {
+      "index": "19",
+      "shortname": "vf-pe",
+      "longname": "clab-banka-vf-pe",
+      "fqdn": "vf-pe.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/vf-pe",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.13",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/vf-pe",
+        "clab-node-longname": "clab-banka-vf-pe",
+        "clab-node-name": "vf-pe",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+      ]
+    },
+    "wifi-misafir": {
+      "index": "20",
+      "shortname": "wifi-misafir",
+      "longname": "clab-banka-wifi-misafir",
+      "fqdn": "wifi-misafir.banka.io",
+      "group": "",
+      "labdir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/wifi-misafir",
+      "kind": "linux",
+      "image": "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140",
+      "mgmt-net": "clab-banka",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.40.14",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "",
+      "mgmt-ipv6-prefix-length": 0,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3ed3e9dade8c",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/tasarimproje/agentnetops/lab/banka/clab-banka/wifi-misafir",
+        "clab-node-longname": "clab-banka-wifi-misafir",
+        "clab-node-name": "wifi-misafir",
+        "clab-node-type": "",
+        "clab-owner": "bartu",
+        "clab-topo-file": "/home/tasarimproje/agentnetops/lab/banka/topology.clab.yml",
+        "containerlab": "banka"
+      },
+      "port-bindings": [
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 443,
+          "protocol": "tcp"
+        },
+        {
+          "host-ip": "",
+          "host-port": 0,
+          "port": 80,
+          "protocol": "tcp"
+        }
+      ]
+    }
+  },
+  "links": [
+    {
+      "endpoints": {
+        "a": {
+          "node": "inet",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:20:30:64",
+          "peer": "z"
+        },
+        "z": {
+          "node": "tt-pe",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:d8:e8:9b",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "inet",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:64:59:5a",
+          "peer": "z"
+        },
+        "z": {
+          "node": "vf-pe",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:53:dc:48",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "inet",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:2f:af:55",
+          "peer": "z"
+        },
+        "z": {
+          "node": "tc-pe",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:c8:39:2a",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "inet",
+          "interface": "eth4",
+          "mac": "aa:c1:ab:48:45:cc",
+          "peer": "z"
+        },
+        "z": {
+          "node": "dis-web",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:1a:12:d8",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "tt-pe",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:0a:07:26",
+          "peer": "z"
+        },
+        "z": {
+          "node": "edge1",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:7c:61:a1",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "vf-pe",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:0f:3b:ab",
+          "peer": "z"
+        },
+        "z": {
+          "node": "edge2",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:3e:51:e8",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "tc-pe",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:ab:e1:54",
+          "peer": "z"
+        },
+        "z": {
+          "node": "edge2",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:07:76:23",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "edge1",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:ef:15:64",
+          "peer": "z"
+        },
+        "z": {
+          "node": "edge2",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:40:a1:a2",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "edge1",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:27:8f:ff",
+          "peer": "z"
+        },
+        "z": {
+          "node": "fw-dis",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:bc:60:5c",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "edge2",
+          "interface": "eth4",
+          "mac": "aa:c1:ab:a5:9d:e9",
+          "peer": "z"
+        },
+        "z": {
+          "node": "fw-dis",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:e3:79:3f",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "fw-dis",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:5c:7a:41",
+          "peer": "z"
+        },
+        "z": {
+          "node": "dmz-web",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:a7:b6:1d",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "fw-dis",
+          "interface": "eth4",
+          "mac": "aa:c1:ab:be:30:a2",
+          "peer": "z"
+        },
+        "z": {
+          "node": "core1",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:f1:e7:75",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "fw-dis",
+          "interface": "eth5",
+          "mac": "aa:c1:ab:ea:2e:1f",
+          "peer": "z"
+        },
+        "z": {
+          "node": "core2",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:66:29:1b",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "core1",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:7a:78:cd",
+          "peer": "z"
+        },
+        "z": {
+          "node": "core2",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:da:fc:41",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "core1",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:e7:5f:da",
+          "peer": "z"
+        },
+        "z": {
+          "node": "fw-ic",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:bf:ee:29",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "core2",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:f1:20:cb",
+          "peer": "z"
+        },
+        "z": {
+          "node": "fw-ic",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:7c:54:06",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "fw-ic",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:f1:c7:a9",
+          "peer": "z"
+        },
+        "z": {
+          "node": "cbs",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:58:12:14",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "core1",
+          "interface": "eth4",
+          "mac": "aa:c1:ab:c2:ac:6c",
+          "peer": "z"
+        },
+        "z": {
+          "node": "sube-ank",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:56:33:d3",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "core2",
+          "interface": "eth4",
+          "mac": "aa:c1:ab:96:f2:f9",
+          "peer": "z"
+        },
+        "z": {
+          "node": "sube-ank",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:d9:bd:4c",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "core2",
+          "interface": "eth5",
+          "mac": "aa:c1:ab:4c:f8:68",
+          "peer": "z"
+        },
+        "z": {
+          "node": "sube-izm",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:ac:c5:1d",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "core1",
+          "interface": "eth5",
+          "mac": "aa:c1:ab:32:49:ad",
+          "peer": "z"
+        },
+        "z": {
+          "node": "sube-izm",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:44:ae:a5",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "sube-ank",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:bb:29:88",
+          "peer": "z"
+        },
+        "z": {
+          "node": "ank-pc",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:9b:a6:5c",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "sube-izm",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:36:6f:75",
+          "peer": "z"
+        },
+        "z": {
+          "node": "izm-atm",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:2f:d4:c6",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "fw-ic",
+          "interface": "eth4",
+          "mac": "aa:c1:ab:39:be:b9",
+          "peer": "z"
+        },
+        "z": {
+          "node": "sw-erisim",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:17:0d:d8",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "sw-erisim",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:bf:45:61",
+          "peer": "z"
+        },
+        "z": {
+          "node": "pc-personel",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:33:6e:ed",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "sw-erisim",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:bd:b7:b0",
+          "peer": "z"
+        },
+        "z": {
+          "node": "ap1",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:8a:fc:0c",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "ap1",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:20:7a:56",
+          "peer": "z"
+        },
+        "z": {
+          "node": "wifi-misafir",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:3d:83:00",
+          "peer": "a"
+        }
+      }
+    }
+  ]
+}

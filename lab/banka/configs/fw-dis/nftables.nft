@@ -31,6 +31,6 @@ table inet filter {
 table ip nat {
     chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;
-        oifname $INTERNET ip saddr 10.0.0.0/8 snat to $NAT_IP
+        oifname $INTERNET ip saddr 10.0.0.0/8 ip daddr != { 10.0.0.0/8, 224.0.0.0/4 } snat to $NAT_IP
     }
 }
