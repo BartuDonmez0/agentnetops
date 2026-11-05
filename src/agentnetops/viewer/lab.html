@@ -12,7 +12,7 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
-    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   header { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--panel);
     border-bottom: 1px solid var(--line); }
   header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; }
@@ -20,7 +20,10 @@
   header .pill.ok { color: var(--ok); border-color: #4ac26b; background: #dafbe1; }
   header .pill.bad { color: var(--bad); border-color: #ff8182; background: #ffebe9; }
   header .sp { flex: 1; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 38vw, 560px); height: calc(100% - 41px); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 32vw, 560px); height: calc(100% - 45px); }
+  main.wide { grid-template-columns: minmax(0, 1fr) 0; }
+  main.wide aside { display: none; }
+  #cy { position: absolute; inset: 0; }
   #diagram { position: relative; overflow: hidden; border-right: 1px solid var(--line); background: #fff; }
   svg { width: 100%; height: 100%; display: block; }
   .grp rect { fill: #f6f8fa; stroke: #d0d7de; }
@@ -51,8 +54,6 @@
   #zoom button { width: 32px; height: 32px; border: 1px solid var(--line); background: #fff; border-radius: 6px;
     font-size: 16px; cursor: pointer; color: var(--text); box-shadow: 0 1px 3px rgba(31,35,40,.08); }
   #zoom button:hover { border-color: var(--acc); }
-  #diagram svg { cursor: grab; }
-  #diagram svg.drag { cursor: grabbing; }
   #legend { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; background: rgba(255,255,255,.9);
     padding: 3px 8px; border-radius: 4px; }
   #legend i { display: inline-block; width: 20px; height: 0; border-top: 2px solid; vertical-align: middle; margin: 0 4px 0 10px; }
@@ -109,10 +110,10 @@
 </header>
 <main>
   <div id="diagram">
-    <svg id="svg"></svg>
+    <div id="cy"></div>
     <div id="tip"></div>
     <div id="zoom"><button id="zin" title="yakınlaştır">+</button><button id="zout" title="uzaklaştır">−</button>
-      <button id="zfit" title="tümünü sığdır">⤢</button></div>
+      <button id="zfit" title="tümünü sığdır">⤢</button><button id="zpanel" title="paneli gizle / göster">⇥</button></div>
     <div id="legend">
       <i style="border-color:var(--wire);border-top-width:3px"></i>WAN / eBGP
       <i style="border-color:var(--wire)"></i>OSPF / erişim
@@ -179,6 +180,7 @@
     </section>
   </aside>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
@@ -190,139 +192,94 @@ let hi = -1;
 
 const KIND_TR = { router: "yönlendirici", isp: "operatör yönlendiricisi (bankanın değil)", firewall: "firewall",
   switch: "erişim switch'i", ap: "Wi-Fi erişim noktası", host: "uç sistem" };
-const OP_COLOR = { "Türk Telekom": "#0b4ea2", "Vodafone": "#c8102e", "Turkcell": "#b38600" };
-
-// Klasik ağ diyagramı sembolleri (her biri 0,0 merkezli)
-const DEFS = `
-<marker id="ah" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
-  <path d="M0,0 L6,3 L0,6 z" fill="#fff"/></marker>
-<linearGradient id="gBlue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d8fd6"/><stop offset="1" stop-color="#1c5f9e"/></linearGradient>
-<linearGradient id="gGray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8c959f"/><stop offset="1" stop-color="#57606a"/></linearGradient>
-<symbol id="i-router" viewBox="-26 -20 52 40" overflow="visible">
-  <path d="M-22,-5 v12 a22,8 0 0 0 44,0 v-12" fill="#1c5f9e"/>
-  <ellipse cx="0" cy="-5" rx="22" ry="8" fill="url(#gBlue)" stroke="#164c80" stroke-width=".8"/>
-  <g stroke="#fff" stroke-width="1.6" marker-end="url(#ah)">
-    <line x1="-14" y1="-9" x2="-5" y2="-6.2"/><line x1="14" y1="-1" x2="5" y2="-3.8"/>
-    <line x1="-5" y1="-3.8" x2="-14" y2="-1"/><line x1="5" y1="-6.2" x2="14" y2="-9"/></g>
-</symbol>
-<symbol id="i-isp" viewBox="-26 -20 52 40" overflow="visible">
-  <path d="M-22,-5 v12 a22,8 0 0 0 44,0 v-12" fill="#57606a"/>
-  <ellipse cx="0" cy="-5" rx="22" ry="8" fill="url(#gGray)" stroke="#424a53" stroke-width=".8"/>
-  <g stroke="#fff" stroke-width="1.6" marker-end="url(#ah)">
-    <line x1="-14" y1="-9" x2="-5" y2="-6.2"/><line x1="14" y1="-1" x2="5" y2="-3.8"/>
-    <line x1="-5" y1="-3.8" x2="-14" y2="-1"/><line x1="5" y1="-6.2" x2="14" y2="-9"/></g>
-</symbol>
-<symbol id="i-switch" viewBox="-26 -18 52 36" overflow="visible">
-  <path d="M-24,-6 L-16,-14 H24 L16,-6 z" fill="#3d8fd6" stroke="#164c80" stroke-width=".8"/>
-  <path d="M16,-6 L24,-14 V2 L16,10 z" fill="#164c80"/>
-  <rect x="-24" y="-6" width="40" height="16" fill="#1c5f9e" stroke="#164c80" stroke-width=".8"/>
-  <g stroke="#fff" stroke-width="1.5" marker-end="url(#ah)">
-    <line x1="-18" y1="-11.5" x2="-4" y2="-11.5"/><line x1="18" y1="-8.5" x2="4" y2="-8.5"/></g>
-  <g stroke="#cfe3f7" stroke-width="1"><line x1="-20" y1="2" x2="12" y2="2"/></g>
-</symbol>
-<symbol id="i-ap" viewBox="-20 -20 40 40" overflow="visible">
-  <rect x="-16" y="-2" width="32" height="12" rx="6" fill="#1c5f9e"/>
-  <g fill="none" stroke="#1c5f9e" stroke-width="2" stroke-linecap="round">
-    <path d="M-6,-7 a8,8 0 0 1 12,0"/><path d="M-11,-12 a15,15 0 0 1 22,0"/></g>
-  <circle cx="0" cy="4" r="2" fill="#fff"/>
-</symbol>
-<symbol id="i-firewall" viewBox="-26 -18 52 36" overflow="visible">
-  <rect x="-24" y="-15" width="48" height="30" rx="2" fill="#c4432b" stroke="#8e2c1a"/>
-  <g stroke="#f3d3c9" stroke-width="1.2">
-    <line x1="-24" y1="-5" x2="24" y2="-5"/><line x1="-24" y1="5" x2="24" y2="5"/>
-    <line x1="-8" y1="-15" x2="-8" y2="-5"/><line x1="8" y1="-15" x2="8" y2="-5"/>
-    <line x1="-16" y1="-5" x2="-16" y2="5"/><line x1="0" y1="-5" x2="0" y2="5"/><line x1="16" y1="-5" x2="16" y2="5"/>
-    <line x1="-8" y1="5" x2="-8" y2="15"/><line x1="8" y1="5" x2="8" y2="15"/></g>
-</symbol>
-<symbol id="i-cloud" viewBox="-34 -22 68 44" overflow="visible">
-  <path d="M-22,14 a12,12 0 0 1 -2,-23 a15,15 0 0 1 26,-8 a12,12 0 0 1 20,6 a11,11 0 0 1 2,25 z"
-        fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
-</symbol>
-<symbol id="i-server" viewBox="-16 -22 32 44" overflow="visible">
-  <rect x="-12" y="-20" width="24" height="40" rx="2" fill="#424a53" stroke="#24292f"/>
-  <g stroke="#8c959f" stroke-width="1.2"><line x1="-8" y1="-13" x2="8" y2="-13"/><line x1="-8" y1="-7" x2="8" y2="-7"/>
-    <line x1="-8" y1="-1" x2="8" y2="-1"/></g>
-  <circle cx="5" cy="13" r="1.8" fill="#4ac26b"/>
-</symbol>
-<symbol id="i-pc" viewBox="-20 -18 40 36" overflow="visible">
-  <rect x="-17" y="-15" width="34" height="23" rx="2" fill="#424a53" stroke="#24292f"/>
-  <rect x="-14" y="-12" width="28" height="17" fill="#cfe3f7"/>
-  <path d="M-4,8 h8 l2,6 h-12 z" fill="#57606a"/>
-</symbol>
-<symbol id="i-laptop" viewBox="-20 -16 40 32" overflow="visible">
-  <rect x="-13" y="-13" width="26" height="17" rx="2" fill="#424a53"/><rect x="-11" y="-11" width="22" height="13" fill="#cfe3f7"/>
-  <path d="M-18,5 h36 l-3,5 h-30 z" fill="#57606a"/>
-</symbol>
-<symbol id="i-atm" viewBox="-16 -22 32 44" overflow="visible">
-  <rect x="-13" y="-20" width="26" height="40" rx="2" fill="#24292f"/>
-  <rect x="-9" y="-16" width="18" height="11" fill="#7ee2a8"/>
-  <g fill="#8c959f"><rect x="-9" y="-1" width="4" height="3"/><rect x="-2" y="-1" width="4" height="3"/><rect x="5" y="-1" width="4" height="3"/>
-    <rect x="-9" y="4" width="4" height="3"/><rect x="-2" y="4" width="4" height="3"/><rect x="5" y="4" width="4" height="3"/></g>
-  <rect x="-7" y="11" width="14" height="2" fill="#d4a72c"/>
-</symbol>`;
-const SIZE = { router: [52, 40], isp: [52, 40], switch: [52, 36], ap: [40, 40], firewall: [52, 36], cloud: [96, 62],
-  server: [32, 44], pc: [40, 36], laptop: [40, 32], atm: [32, 44] };
+// Düz (flat) simgeler: kurumsal ağ izleme araçlarındaki gibi tek renkli karo + beyaz glif
+const TILE = (fill, glyph) => `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="${fill}"/>${glyph}</svg>`;
+const ARROWS4 = `<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M32 12v14M26 18l6-6 6 6M32 52V38M26 46l6 6 6-6M12 32h14M18 26l-6 6 6 6M52 32H38M46 26l6 6-6 6"/></g>`;
+const ICONS = {
+  router: TILE("#1f4e8c", ARROWS4),
+  isp: TILE("#6e7781", ARROWS4),
+  switch: TILE("#1f6f5c", `<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 24h34M42 18l6 6-6 6M50 40H16M22 34l-6 6 6 6"/></g>`),
+  firewall: TILE("#b4361f", `<g fill="none" stroke="#fff" stroke-width="3">
+    <path d="M12 22h40M12 32h40M12 42h40M24 14v8M40 14v8M18 22v10M32 22v10M46 22v10M24 32v10M40 32v10M18 42v8M32 42v8M46 42v8"/>
+    <rect x="12" y="14" width="40" height="36" rx="2"/></g>`),
+  ap: TILE("#1f6f5c", `<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round">
+    <path d="M20 30a17 17 0 0 1 24 0M25 36a9 9 0 0 1 14 0"/></g><circle cx="32" cy="44" r="4" fill="#fff"/>`),
+  server: TILE("#424a53", `<g fill="none" stroke="#fff" stroke-width="3"><rect x="18" y="12" width="28" height="40" rx="3"/>
+    <path d="M18 24h28M18 36h28"/></g><circle cx="39" cy="44" r="2.5" fill="#7ee2a8"/>`),
+  pc: TILE("#424a53", `<g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"><rect x="13" y="15" width="38" height="25" rx="2"/>
+    <path d="M26 48h12M32 40v8"/></g>`),
+  laptop: TILE("#424a53", `<g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"><rect x="17" y="17" width="30" height="21" rx="2"/>
+    <path d="M11 45h42l-3-7H14z"/></g>`),
+  atm: TILE("#424a53", `<g fill="none" stroke="#fff" stroke-width="3"><rect x="18" y="12" width="28" height="40" rx="3"/>
+    <rect x="23" y="17" width="18" height="11"/><path d="M24 44h16"/></g>
+    <g fill="#fff"><circle cx="25" cy="35" r="1.8"/><circle cx="32" cy="35" r="1.8"/><circle cx="39" cy="35" r="1.8"/></g>`),
+  cloud: `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64" viewBox="0 0 96 64">
+    <path d="M26 54a16 16 0 0 1-2-32 22 22 0 0 1 40-6 15 15 0 0 1 18 14 12 12 0 0 1-2 24z" fill="#f6f8fa" stroke="#6e7781" stroke-width="3"/></svg>`,
+};
+const URI = (svg) => "data:image/svg+xml;utf8," + encodeURIComponent(svg);
 const iconOf = (n) => n.icon || (n.kind === "host" ? "pc" : n.kind);
-
-function el(tag, attrs, parent) {
-  const e = document.createElementNS(NS, tag);
-  for (const k in attrs) e.setAttribute(k, attrs[k]);
-  if (parent) parent.appendChild(e);
-  return e;
-}
 const byId = (id) => M.nodes.find((n) => n.id === id);
+let cy = null;
 
 function draw() {
-  const svg = $("svg");
-  svg.innerHTML = `<defs>${DEFS}</defs>`;
-  setView(...M.view);
-  for (const g of M.groups) {
-    const gg = el("g", { class: "grp" }, svg);
-    el("rect", { x: g.x, y: g.y, width: g.w, height: g.h, rx: 8 }, gg);
-    el("text", { x: g.x + 10, y: g.y + 17 }, gg).textContent = g.label.toUpperCase();
+  const els = [];
+  for (const g of M.groups)
+    els.push({ group: "nodes", data: { id: "g:" + g.label, label: g.label.toUpperCase() }, classes: "grp",
+      position: { x: g.x + g.w / 2, y: g.y + g.h / 2 }, locked: true, grabbable: false, selectable: false,
+      style: { width: g.w, height: g.h } });
+  for (const n of M.nodes) {
+    const ic = iconOf(n), sub = n.operator ? `${n.operator} · AS${n.asn}` : (n.address || n.loopback || "");
+    els.push({ group: "nodes", data: { id: n.id, label: sub ? `${n.id}\n${sub}` : n.id, icon: URI(ICONS[ic]) },
+      classes: `dev ${n.kind} ${ic}`, position: { x: n.x, y: n.y }, grabbable: false });
   }
-  const cg = el("g", {}, svg), lg = el("g", {}, svg);
   M.cables.forEach((c, i) => {
     const [an, ai] = c.a.split(":"), [bn, bi] = c.b.split(":");
-    const A = byId(an), B = byId(bn);
     const backup = (c.carrier && /4G/.test(c.carrier)) || (c.cost && c.cost >= 30);
-    let d = `M${A.x},${A.y} L${B.x},${B.y}`, mid = [(A.x + B.x) / 2, (A.y + B.y) / 2];
-    if (backup) {     // yedek hat eğri: ana hatla üst üste binmesin
-      const cx = (A.x + B.x) / 2, cy = Math.max(A.y, B.y) + 70;
-      d = `M${A.x},${A.y} Q${cx},${cy} ${B.x},${B.y}`;
-      mid = [cx, (A.y + B.y) / 4 + cy / 2];
-    }
-    const cls = ["cable", c.protocol === "l2" ? "l2" : "", c.protocol === "ebgp" ? "wan" : "", backup ? "backup" : ""];
-    el("path", { d, class: cls.join(" "), id: "c" + i }, cg);
-    const hit = el("path", { d, class: "cable hit" }, cg);
-    hit.addEventListener("mousemove", (ev) => tip(ev, cableText(c)));
-    hit.addEventListener("mouseleave", () => ($("tip").style.display = "none"));
-    const lab = (N, O, ifn) => {
-      const L = Math.hypot(O.x - N.x, O.y - N.y) || 1, k = Math.min(0.45, 38 / L);
-      el("text", { x: N.x + (O.x - N.x) * k, y: N.y + (O.y - N.y) * k + 3, class: "ifl", "text-anchor": "middle" }, lg)
-        .textContent = ifn;
-    };
-    lab(A, B, ai); lab(B, A, bi);
-    if (c.carrier) el("text", { x: mid[0], y: mid[1] - 5, class: "carrier", "text-anchor": "middle" }, lg)
-      .textContent = c.carrier.replace("Türk Telekom", "TT");
+    const A = byId(an), B = byId(bn);   // yedek hat eğrisi hep aşağı bükülsün (sağa giden kenarda + aşağıdır)
+    els.push({ group: "edges", data: { id: "c" + i, source: an, target: bn, sl: ai, tl: bi, cpd: (B.x >= A.x ? 1 : -1) * 120,
+      label: c.carrier ? c.carrier.replace("Türk Telekom", "TT").replace(" yedek", "") : "", idx: i },
+      classes: [c.protocol === "l2" ? "l2" : "", c.protocol === "ebgp" ? "wan" : "", backup ? "backup" : ""].join(" ") });
   });
-  for (const n of M.nodes) {
-    const ic = iconOf(n), [w, h] = SIZE[ic];
-    const g = el("g", { class: `node ${n.kind}`, id: "n-" + n.id }, svg);
-    el("rect", { x: n.x - w / 2 - 6, y: n.y - h / 2 - 5, width: w + 12, height: h + 10, rx: 6, class: "ring" }, g);
-    el("use", { href: "#i-" + ic, x: n.x - w / 2, y: n.y - h / 2, width: w, height: h }, g);
-    const ty = n.y + h / 2 + 13;
-    el("text", { x: n.x, y: ty, class: "nm" }, g).textContent = n.id;
-    const sub = n.address || n.loopback || "";
-    if (sub) el("text", { x: n.x, y: ty + 12, class: "sub" }, g).textContent = sub;
-    if (n.operator || n.asn) {
-      const t = el("text", { x: n.x, y: n.y - h / 2 - 6, class: "op", fill: OP_COLOR[n.operator] || "#57606a" }, g);
-      t.textContent = [n.operator, n.asn && "AS" + n.asn].filter(Boolean).join(" · ");
-    }
-    g.addEventListener("click", () => pick(n.id));
-    g.addEventListener("mousemove", (ev) => tip(ev, nodeText(n)));
-    g.addEventListener("mouseleave", () => ($("tip").style.display = "none"));
-  }
+  cy = cytoscape({
+    container: $("cy"), elements: els, layout: { name: "preset" }, minZoom: 0.2, maxZoom: 3,
+    wheelSensitivity: 0.25, autoungrabify: true, boxSelectionEnabled: false,
+    style: [
+      { selector: "node.grp", style: { shape: "round-rectangle", "background-color": "#f6f8fa", "background-opacity": 1,
+        "border-width": 1, "border-color": "#d0d7de", label: "data(label)", "text-valign": "top", "text-halign": "center",
+        "text-margin-y": 26, color: "#57606a", "font-size": 13, "font-weight": 600, events: "no",
+        "z-index-compare": "manual", "z-index": 0 } },
+      { selector: "node.dev", style: { shape: "round-rectangle", width: 48, height: 48, "background-opacity": 0,
+        "background-image": "data(icon)", "background-fit": "contain", "border-width": 0, label: "data(label)",
+        "text-wrap": "wrap", "text-valign": "bottom", "text-margin-y": 8, "font-size": 14, "font-weight": 600,
+        color: "#1f2328", "line-height": 1.35, "text-background-color": "#fff", "text-background-opacity": 0.85,
+        "text-background-padding": 2, "min-zoomed-font-size": 6, "z-index-compare": "manual", "z-index": 20 } },
+      { selector: "node.cloud", style: { width: 84, height: 56 } },
+      { selector: "node.dev.sel", style: { "border-width": 3, "border-color": "#0969da", "border-opacity": 1,
+        "background-opacity": 0, "underlay-color": "#0969da", "underlay-opacity": 0.12, "underlay-padding": 8 } },
+      { selector: "node.dev.down", style: { "underlay-color": "#cf222e", "underlay-opacity": 0.2, "underlay-padding": 8 } },
+      { selector: "edge", style: { width: 2, "line-color": "#8c959f", "curve-style": "straight", "z-index-compare": "manual", "z-index": 10,
+        "source-label": "data(sl)", "target-label": "data(tl)", "source-text-offset": 38, "target-text-offset": 38,
+        "font-size": 11, "font-family": "ui-monospace, SFMono-Regular, Menlo, monospace", color: "#424a53",
+        "text-background-color": "#fff", "text-background-opacity": 1, "text-background-padding": 2,
+        label: "data(label)", "text-rotation": "autorotate", "text-margin-y": -10, "min-zoomed-font-size": 7 } },
+      { selector: "edge.wan", style: { width: 3.5, "line-color": "#57606a" } },
+      { selector: "edge.backup", style: { "line-style": "dashed", "line-dash-pattern": [8, 5], "curve-style": "unbundled-bezier",
+        "control-point-distances": "data(cpd)", "control-point-weights": 0.5 } },
+      { selector: "edge.l2", style: { "line-color": "#8250df" } },
+      { selector: "edge.warn", style: { "line-color": "#bc4c00", width: 4 } },
+      { selector: "edge.down", style: { "line-color": "#cf222e", width: 4, "line-style": "dotted" } },
+      { selector: "edge.hl", style: { "line-color": "#0969da", width: 4 } },
+    ],
+  });
+  cy.fit(undefined, 30);
+  cy.on("tap", "node.dev", (e) => pick(e.target.id()));
+  cy.on("mouseover", "node.dev", (e) => { $("cy").style.cursor = "pointer"; showTip(e, nodeText(byId(e.target.id()))); });
+  cy.on("mouseover", "edge", (e) => { e.target.addClass("hl"); showTip(e, cableText(M.cables[e.target.data("idx")])); });
+  cy.on("mouseout", "node.dev, edge", (e) => { $("cy").style.cursor = ""; e.target.removeClass("hl"); $("tip").style.display = "none"; });
+  cy.on("pan zoom", () => ($("tip").style.display = "none"));
 }
 
 function cableText(c) {
@@ -334,7 +291,7 @@ function cableText(c) {
     if (c.addrs) lines.push(c.addrs);
   }
   if (c.state) lines.push(`durum: ${c.state}${c.reason ? " · " + c.reason : ""}`);
-  return lines.filter(Boolean).join("\n");
+  return lines.join("\n");
 }
 function nodeText(n) {
   const l = [`${n.id} · ${KIND_TR[n.kind]}`];
@@ -347,50 +304,18 @@ function nodeText(n) {
   if (n.notes && n.notes.length) l.push("⚠ " + n.notes.join("; "));
   return l.join("\n");
 }
-function tip(ev, text) {
-  const t = $("tip"), r = $("diagram").getBoundingClientRect();
+function showTip(e, text) {
+  const t = $("tip"), r = $("diagram").getBoundingClientRect(), p = e.renderedPosition;
   t.textContent = text;
   t.style.display = "block";
-  t.style.left = Math.min(ev.clientX - r.left + 14, r.width - 330) + "px";
-  t.style.top = ev.clientY - r.top + 14 + "px";
+  t.style.left = Math.min(p.x + 16, r.width - 350) + "px";
+  t.style.top = Math.min(p.y + 16, r.height - 120) + "px";
 }
-
-// ---------- harita gibi gezinme: tekerlek = yakınlaştır (imleç etrafında), sürükle = kaydır ----------
-let VB = null;
-function setView(x, y, w, h) {
-  VB = { x, y, w, h };
-  $("svg").setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
-}
-function svgPoint(cx, cy) {
-  const r = $("svg").getBoundingClientRect();
-  const s = Math.max(VB.w / r.width, VB.h / r.height);            // preserveAspectRatio: xMidYMid meet
-  const ox = (r.width - VB.w / s) / 2, oy = (r.height - VB.h / s) / 2;
-  return { x: VB.x + (cx - r.left - ox) * s, y: VB.y + (cy - r.top - oy) * s, s };
-}
-function zoomAt(cx, cy, f) {
-  const p = svgPoint(cx, cy), w = Math.min(M.view[2] * 2, Math.max(250, VB.w * f)), k = w / VB.w;
-  setView(p.x - (p.x - VB.x) * k, p.y - (p.y - VB.y) * k, w, VB.h * k);
-}
-const svgEl = $("svg");
-svgEl.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.15 : 1 / 1.15); },
-  { passive: false });
-let drag = null, moved = false;
-svgEl.addEventListener("mousedown", (e) => { drag = { x: e.clientX, y: e.clientY, vb: { ...VB } }; moved = false; });
-window.addEventListener("mousemove", (e) => {
-  if (!drag) return;
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; svgEl.classList.add("drag"); $("tip").style.display = "none"; }
-  if (!moved) return;
-  const s = svgPoint(0, 0).s;
-  setView(drag.vb.x - dx * s, drag.vb.y - dy * s, drag.vb.w, drag.vb.h);
-});
-window.addEventListener("mouseup", () => { drag = null; svgEl.classList.remove("drag"); });
-svgEl.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); moved = false; } }, true);  // sürükleme tıklama sayılmaz
-const center = () => { const r = svgEl.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-$("zin").onclick = () => zoomAt(...center(), 1 / 1.3);
-$("zout").onclick = () => zoomAt(...center(), 1.3);
-$("zfit").onclick = () => setView(...M.view);
-svgEl.addEventListener("dblclick", (e) => { if (e.target === svgEl || e.target.closest(".grp")) zoomAt(e.clientX, e.clientY, 1 / 1.6); });
+const zoomBy = (f) => cy.zoom({ level: cy.zoom() * f, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+$("zin").onclick = () => zoomBy(1.3);
+$("zout").onclick = () => zoomBy(1 / 1.3);
+$("zfit").onclick = () => cy.fit(undefined, 30);
+$("zpanel").onclick = () => { document.querySelector("main").classList.toggle("wide"); setTimeout(() => { cy.resize(); cy.fit(undefined, 30); }, 50); };
 
 // ---------- terminal ----------
 const HINTS = {
@@ -405,9 +330,10 @@ function modesFor(n) {
   return ["sh", "netshoot"];
 }
 function pick(id) {
-  if (sel) { const o = $("n-" + sel); o && o.classList.remove("sel"); }
+  cy.nodes(".sel").removeClass("sel");
   sel = id;
-  $("n-" + id).classList.add("sel");
+  cy.getElementById(id).addClass("sel");
+  document.querySelector("main").classList.remove("wide");
   const n = byId(id);
   $("devName").textContent = `${id} · ${KIND_TR[n.kind]}`;
   $("devMeta").textContent = [n.desc, n.loopback && "lo " + n.loopback, n.address, n.asn && "AS " + n.asn,
@@ -590,16 +516,15 @@ async function poll() {
     for (const l of s.links || []) live[[l.a, l.a_if].join(":") + "|" + [l.b, l.b_if].join(":")] = l;
     M.cables.forEach((c, i) => {
       const l = live[c.a + "|" + c.b] || live[c.b + "|" + c.a];
-      const p = $("c" + i);
-      if (!p) return;
+      const p = cy.getElementById("c" + i);
       c.state = l ? l.state : null; c.reason = l ? l.reason : null;
-      p.classList.toggle("down", !!l && l.state === "down");
-      p.classList.toggle("warn", !!l && l.state !== "down" && l.state !== "up");
+      p.toggleClass("down", !!l && l.state === "down");
+      p.toggleClass("warn", !!l && l.state !== "down" && l.state !== "up");
     });
     for (const n of s.nodes || []) {
-      const g = $("n-" + n.id);
-      if (!g) continue;
-      g.classList.toggle("down", n.state === "down");
+      const g = cy.getElementById(n.id);
+      if (!g.length) continue;
+      g.toggleClass("down", n.state === "down");
       const m = byId(n.id); if (m) m.notes = n.notes || [];
     }
     const al = (s.alerts || []).filter((a) => a.state === "firing");
