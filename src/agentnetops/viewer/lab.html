@@ -274,7 +274,8 @@ function draw() {
       { selector: "edge.hl", style: { "line-color": "#0969da", width: 4 } },
     ],
   });
-  cy.fit(undefined, 30);
+  fitAll();
+  window.addEventListener("resize", () => { cy.resize(); fitAll(); });
   cy.on("tap", "node.dev", (e) => pick(e.target.id()));
   cy.on("mouseover", "node.dev", (e) => { $("cy").style.cursor = "pointer"; showTip(e, nodeText(byId(e.target.id()))); });
   cy.on("mouseover", "edge", (e) => { e.target.addClass("hl"); showTip(e, cableText(M.cables[e.target.data("idx")])); });
@@ -311,11 +312,24 @@ function showTip(e, text) {
   t.style.left = Math.min(p.x + 16, r.width - 350) + "px";
   t.style.top = Math.min(p.y + 16, r.height - 120) + "px";
 }
+// Yakınlaştırma sınırı "tümü" görünümüne göre: biraz uzaklaşma, en çok 3 kat yaklaşma
+function fitAll() {
+  cy.minZoom(1e-3); cy.maxZoom(10);
+  cy.fit(undefined, 30);
+  const z = cy.zoom();
+  cy.minZoom(z * 0.85); cy.maxZoom(z * 3);
+}
 const zoomBy = (f) => cy.zoom({ level: cy.zoom() * f, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
 $("zin").onclick = () => zoomBy(1.3);
 $("zout").onclick = () => zoomBy(1 / 1.3);
-$("zfit").onclick = () => cy.fit(undefined, 30);
-$("zpanel").onclick = () => { document.querySelector("main").classList.toggle("wide"); setTimeout(() => { cy.resize(); cy.fit(undefined, 30); }, 50); };
+$("zfit").onclick = () => fitAll();
+function setWide(on) {
+  const m = document.querySelector("main");
+  if (m.classList.contains("wide") === on) return;
+  m.classList.toggle("wide", on);
+  requestAnimationFrame(() => { cy.resize(); fitAll(); });
+}
+$("zpanel").onclick = () => setWide(!document.querySelector("main").classList.contains("wide"));
 
 // ---------- terminal ----------
 const HINTS = {
@@ -333,7 +347,7 @@ function pick(id) {
   cy.nodes(".sel").removeClass("sel");
   sel = id;
   cy.getElementById(id).addClass("sel");
-  document.querySelector("main").classList.remove("wide");
+  setWide(false);
   const n = byId(id);
   $("devName").textContent = `${id} · ${KIND_TR[n.kind]}`;
   $("devMeta").textContent = [n.desc, n.loopback && "lo " + n.loopback, n.address, n.asn && "AS " + n.asn,
