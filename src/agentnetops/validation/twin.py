@@ -40,6 +40,11 @@ class TwinReport:
         return out or ([self.note] if not self.ok and self.note else out)
 
 
+def _absolute_bind(bind: str, base: Path) -> str:
+    src, rest = bind.split(":", 1)
+    return f"{src if src.startswith('/') else (base / src).resolve()}:{rest}"
+
+
 def build_topology(live_topology: Path, snapshot: dict[str, netstate.DeviceState], workdir: Path) -> Path:
     topo = yaml.safe_load(live_topology.read_text())
     twin = copy.deepcopy(topo)
@@ -56,6 +61,8 @@ def build_topology(live_topology: Path, snapshot: dict[str, netstate.DeviceState
             if snapshot[node].firewall:   # canlıdaki (belki arızalı) kurallar, depodaki değil
                 (workdir / node / "nftables.nft").write_text("flush ruleset\n" + snapshot[node].firewall)
                 spec["binds"].append(f"{node}/nftables.nft:/etc/nftables.nft")
+        elif spec.get("binds"):     # uç sistem servis dosyaları vb.: ikiz geçici klasörde kurulur, yol mutlak olmalı
+            spec["binds"] = [_absolute_bind(b, live_topology.parent) for b in spec["binds"]]
     path = workdir / "twin.clab.yml"
     path.write_text(yaml.safe_dump(twin, sort_keys=False, allow_unicode=True))
     return path

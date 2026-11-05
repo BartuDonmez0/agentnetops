@@ -11,7 +11,8 @@
     POST /demo/<adım>[?arg=…]  konsol düğmeleri (demo_actions.py); yalnız "X-Demo: 1" başlığıyla, sabit adımlar
     GET /lab         operatör laboratuvarı: diyagram + cihaz terminali + sağlık testi + arıza modeli (lab_console.py)
     GET /lab/model.json · GET /lab/arizalar · GET /lab/pty?device=… (WebSocket, etkileşimli terminal)
-    POST /lab/run (JSON) · /lab/check · /lab/reset · /lab/arizalar/start|stop|reveal  ("X-Demo: 1" ile)
+    POST /lab/run (JSON) · /lab/tavsiye (JSON: LLM tavsiyesini doğrula)
+        · /lab/check · /lab/reset · /lab/arizalar/start|stop|reveal  ("X-Demo: 1" ile)
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ from ..lablock import holder
 from ..netops import allowlist
 from ..netops.runner import DockerRunner
 from ..reporting import harmful_runs, mean, validation_latest
-from . import lab_console, pty_ws
+from . import advice, lab_console, pty_ws
 from .demo_actions import DemoSession
 
 PAGE = Path(__file__).with_name("page.html")
@@ -218,6 +219,13 @@ def main() -> None:
                 except json.JSONDecodeError:
                     return self._send(400, "geçersiz JSON")
                 return self._send(*lab_console.run(settings, body, own))
+            if url.path == "/lab/tavsiye":
+                n = min(int(self.headers.get("Content-Length") or 0), 20000)
+                try:
+                    body = json.loads(self.rfile.read(n) or b"{}")
+                except json.JSONDecodeError:
+                    return self._send(400, "geçersiz JSON")
+                return self._send(*advice.start(settings, body))
             if url.path == "/lab/check":
                 return self._send(200, lab_console.health(settings))
             if url.path == "/lab/reset":
@@ -273,6 +281,8 @@ def main() -> None:
                 ctype = "text/html; charset=utf-8"
             elif url.path == "/lab/model.json":
                 return self._send(200, lab_console.model(settings))
+            elif url.path == "/lab/tavsiye":
+                return self._send(*advice.status((parse_qs(url.query).get("id") or [""])[0]))
             elif url.path == "/lab/arizalar":
                 return self._send(200, FAULTS.status())
             elif url.path == "/cli":

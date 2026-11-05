@@ -112,6 +112,16 @@
   .muted { color: var(--muted); }
   label { color: var(--muted); }
   input[type=number] { width: 70px; background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px; }
+  #atext { height: 34%; min-height: 140px; margin: 10px 14px 0; background: var(--term); color: #e6edf3;
+    border: 1px solid var(--line); border-radius: 6px; padding: 10px; resize: vertical;
+    font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #adev { background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+  .verdict { padding: 8px 10px; border-radius: 6px; margin: 4px 0 10px; font-weight: 600; }
+  .verdict.ok { background: #12261e; color: #3fb950; border: 1px solid #238636; }
+  .verdict.bad { background: #2d1214; color: #ff7b72; border: 1px solid #da3633; }
+  .verdict.wait { background: #2b2111; color: #d29922; border: 1px solid #9e6a03; }
+  pre.diff { background: var(--term); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow: auto;
+    font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9d1d9; }
   .evt { border-left: 2px solid var(--line); padding: 4px 8px; margin: 6px 0; }
   .alerts { margin-top: 10px; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-template-rows: 55% 45%; } #diagram { border-right: 0; border-bottom: 1px solid var(--line); } }
@@ -146,6 +156,7 @@
     <div class="tabs">
       <button data-tab="t-term" class="on">Terminal</button>
       <button data-tab="t-health">Sağlık testleri</button>
+      <button data-tab="t-advice">LLM tavsiyesi</button>
       <button data-tab="t-chaos">Arıza modeli</button>
     </div>
 
@@ -171,6 +182,29 @@
         </div>
       </div>
       <div class="scroll" id="checkOut"><span class="muted">Henüz çalıştırılmadı.</span></div>
+    </section>
+
+    <section class="pane" id="t-advice">
+      <div class="devhead">
+        <b>LLM tavsiyesini doğrula</b>
+        <div class="meta">ChatGPT, Claude ya da Codex'in önerdiği komutları olduğu gibi yapıştır (açıklama + kod bloğu olabilir).
+          Canlı ağa hiçbir şey uygulanmaz: öneri politika kurallarından geçer, istenirse dijital ikizde tüm sağlık
+          testleriyle sınanır.</div>
+        <div class="modes">
+          <label>varsayılan cihaz</label><select id="adev"></select>
+          <label><input type="checkbox" id="atwin" checked> dijital ikizde de dene (~3 dk)</label>
+          <button class="btn pri" id="ago">Doğrula</button>
+        </div>
+      </div>
+      <textarea id="atext" spellcheck="false" placeholder="Örnek:
+edge1 için TT hattında local-pref'i düzeltin:
+```
+edge1# conf t
+edge1(config)# route-map TT-IN permit 10
+edge1(config-route-map)# set local-preference 200
+edge1(config-route-map)# end
+```"></textarea>
+      <div class="scroll" id="aout"><span class="muted">Sonuç burada görünür.</span></div>
     </section>
 
     <section class="pane" id="t-chaos">
@@ -503,6 +537,39 @@ async function runTests(id) {
   }
 }
 
+// ---------- LLM tavsiyesini doğrula ----------
+function renderAdvice(j) {
+  const cls = !j.verdict ? "wait" : /^uygulanabilir|^politikadan geçti/.test(j.verdict) ? "ok" : "bad";
+  const H = [`<div class="verdict ${cls}">${esc(j.verdict || "dijital ikizde sınanıyor… (ikiz kurulur, öneri uygulanır, tüm testler koşar)")}</div>`];
+  if (j.diff) H.push(`<div class="muted">önerinin değişiklik olarak hâli</div><pre class="diff">${esc(j.diff)}</pre>`);
+  if (j.unsupported.length) H.push(`<div class="muted">desteklenmeyen / cihazı belirsiz satırlar</div><pre class="diff">${esc(j.unsupported.join("\n"))}</pre>`);
+  if (j.policy.length) H.push(`<div class="muted">politika ihlalleri</div><table>${j.policy.map((v) =>
+    `<tr><td class="bad">${esc(v.rule)}</td><td>${esc(v.device)}</td><td class="muted">${esc(v.detail)}</td></tr>`).join("")}</table>`);
+  else if (j.diff) H.push(`<div class="muted">politika: ihlal yok ✓</div>`);
+  if (j.twin) {
+    H.push(`<div class="muted" style="margin-top:10px">dijital ikiz: ${j.twin.checks_ok}/${j.twin.checks_total} test · ${j.twin.seconds} sn</div>`);
+    if (j.twin.baseline_red.length) H.push(`<div class="muted">ikizde öneriden ÖNCE kırmızı olanlar (canlıdaki arıza)</div><pre class="diff">${esc(j.twin.baseline_red.join("\n"))}</pre>`);
+    if (j.twin.failures.length) H.push(`<div class="muted">öneriden SONRA kırmızı kalanlar</div><pre class="diff">${esc(j.twin.failures.join("\n"))}</pre>`);
+    if (j.twin.note) H.push(`<div class="muted">${esc(j.twin.note)}</div>`);
+  }
+  if (j.notes.length) H.push(`<div class="muted">${j.notes.map(esc).join("<br>")}</div>`);
+  $("aout").innerHTML = H.join("");
+}
+$("ago").onclick = async () => {
+  $("ago").disabled = true;
+  try {
+    const r = await POST("/lab/tavsiye", { text: $("atext").value, device: $("adev").value, twin: $("atwin").checked });
+    let j = await r.json();
+    renderAdvice(j);
+    while (j.stage !== "bitti") {
+      await new Promise((ok) => setTimeout(ok, 3000));
+      j = await (await fetch(`/lab/tavsiye?id=${j.id}`)).json();
+      renderAdvice(j);
+    }
+  } catch (e) { $("aout").innerHTML = `<div class="verdict bad">${esc(String(e))}</div>`; }
+  $("ago").disabled = false;
+};
+
 // ---------- sekmeler ----------
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
@@ -610,6 +677,8 @@ async function poll() {
 (async () => {
   M = await (await fetch("/lab/model.json")).json();
   draw();
+  $("adev").innerHTML = '<option value="">(metinden)</option>' + M.nodes.filter((n) => n.frr || n.kind === "switch")
+    .map((n) => `<option>${n.id}</option>`).join("");
   poll(); chaosStatus();
   setInterval(poll, 3000);
   setInterval(chaosStatus, 5000);

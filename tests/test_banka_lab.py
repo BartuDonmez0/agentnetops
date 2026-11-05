@@ -242,3 +242,13 @@ def test_hosts_have_gateway_on_link():
         (link,) = INTENT.links_of(host)
         assert link.other(host).node == info["gateway"], host
         assert link.b.ip == info["address"] or link.a.ip == info["address"], host
+
+
+def test_twin_keeps_host_service_binds(tmp_path):
+    from agentnetops.netops.state import DeviceState
+    from agentnetops.validation.twin import build_topology
+    snap = {d: DeviceState(d, "frr version 10.2\n") for d in INTENT.devices}
+    twin = yaml.safe_load(build_topology(LAB / "topology.clab.yml", snap, tmp_path).read_text())
+    bind = twin["topology"]["nodes"]["cbs-app"]["binds"][0]
+    src = bind.split(":")[0]
+    assert src.startswith("/") and src.endswith("configs/hosts/cbs-app.conf")
