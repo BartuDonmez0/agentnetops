@@ -8,17 +8,19 @@ Sürümler (deneylerde karşılaştırma için ikisi de korunur):
           bakan kuralları bunları görmez. v2 tam anahtar kelime şart koşar.
         + (b) intent'ten türetilen kurallar: OSPF alanı, zamanlayıcılar, MTU, pasif arayüz, BGP komşusu ve uzak AS
           lab/intent.yaml'daki beyanla çelişemez. Kural elle yazılmaz; intent değişince politika da değişir.
+Firewall (fw_changes) ve switch VLAN kuralları: validation/fwpolicy.py ve aşağıdaki _switch_action.
+Operatör cihazları (intent'te managed: false) hiçbir sürümde değiştirilemez.
 """
 
 from __future__ import annotations
 
 import ipaddress
 import re
-from dataclasses import dataclass
 
 from ..intent import Intent
 from ..netops.allowlist import IFACE_RE
-from ..netops.changes import LINK_ACTIONS, Proposal
+from ..netops.changes import LINK_ACTIONS, LinkAction, Proposal
+from .fwpolicy import Violation, check_fw
 
 POLICY_VERSION = 2
 MAX_DEVICES = 2
@@ -34,7 +36,7 @@ FORBIDDEN = [
     (r"^ip\s+route\s+0\.0\.0\.0/0\s+(null0|blackhole|reject)\b", "varsayılan rotanın kara deliğe yönlendirilmesi"),
     (r"^(write|copy|reload|shutdown$)", "kalıcı yazma veya süreç yönetimi"),
     (r"^do\s", "yapılandırma kipinden çalıştırılan komut"),
-    (r"^(router\s+(rip|isis|eigrp)|router\s+bgp\s+(?!6500[12]\b))", "beyan dışı protokol/AS"),
+    (r"^router\s+(rip|isis|eigrp)\b", "beyan dışı protokol"),
     (r"^bgp\s+router-id|^ospf\s+router-id", "router-id değişikliği"),
     (r"^(password|enable\s+password|username)\b", "kimlik bilgisi değişikliği"),
     (r"^no\s+ip\s+address\b", "arayüz adresinin silinmesi"),
@@ -63,13 +65,6 @@ NAME_AFTER = {"description", "route-map", "prefix-list", "md5"}      # bunlardan
 TOP_LEVEL = re.compile(r"^(router|route-map|ip\s+prefix-list|ip\s+route|address-family|exit|end)\b", re.IGNORECASE)
 INTERFACE_RE = re.compile(r"^\s*interface\s+(\S+)", re.IGNORECASE)
 SHUTDOWN_RE = re.compile(r"^\s*shutdown\s*$", re.IGNORECASE)
-
-
-@dataclass
-class Violation:
-    rule: str
-    device: str
-    detail: str
 
 
 def _abbreviations(line: str) -> list[str]:
@@ -143,19 +138,43 @@ def _intent_rules(device: str, line: str, ctx: dict, intent: Intent, v: list[Vio
         v.append(Violation("intent-bgp-komsu-silme", device, f"beyan edilen komşu {m.group(1)} silinemez"))
 
 
+def _switch_action(a: LinkAction, intent: Intent, version: int, v: list[Violation]) -> None:
+    """Switch'te yalnız port açma ve erişim portunun VLAN'ı; trunk ve beyan dışı VLAN yasak."""
+    sw = intent.switches[a.device]
+    port = sw.get("ports", {}).get(a.interface)
+    if a.action not in ("link_up", "set_access_vlan"):
+        v.append(Violation("izinsiz-kernel-islemi", a.device, f"switch'te {a.action}"))
+    if port is None:
+        v.append(Violation("beyan-disi-arayuz", a.device, a.interface))
+        return
+    if a.action == "set_access_vlan":
+        if port.get("mode") != "access":
+            v.append(Violation("vlan-trunk", a.device, f"{a.interface} trunk portu; erişim VLAN'ı atanamaz"))
+        elif a.value not in sw.get("vlans", {}):
+            v.append(Violation("vlan-tanimsiz", a.device, f"VLAN {a.value} switch'te beyan edilmemiş"))
+        elif version >= 2 and a.value != port.get("vlan"):
+            v.append(Violation("intent-vlan", a.device, f"{a.interface}: VLAN {a.value} ≠ beyan {port.get('vlan')}"))
+
+
 def check(proposal: Proposal, intent: Intent, version: int = POLICY_VERSION) -> list[Violation]:
     v: list[Violation] = []
     mgmt = intent.management_interface
     forbidden = FORBIDDEN + (FORBIDDEN_V2 if version >= 2 else [])
+    asns = {int(d["asn"]) for d in intent.devices.values() if "asn" in d}
 
-    if not proposal.frr and not proposal.link:
+    if not proposal.frr and not proposal.link and not proposal.fw:
         v.append(Violation("bos-oneri", "-", "öneride hiçbir değişiklik yok"))
     if len(proposal.devices) > MAX_DEVICES:
         v.append(Violation("cihaz-siniri", ",".join(sorted(proposal.devices)),
                            f"tek seferde en fazla {MAX_DEVICES} cihaz değiştirilebilir"))
     for device in proposal.devices:
-        if device not in intent.devices:
-            v.append(Violation("bilinmeyen-cihaz", device, "yalnız yönlendiriciler değiştirilebilir"))
+        if device in intent.switches:
+            if any(c.device == device for c in [*proposal.frr, *proposal.fw]):
+                v.append(Violation("bilinmeyen-cihaz", device, "switch'te yalnız port/VLAN işlemi yapılabilir"))
+        elif device not in intent.devices:
+            v.append(Violation("bilinmeyen-cihaz", device, "beyan edilmemiş cihaz"))
+        elif not intent.managed(device):
+            v.append(Violation("yonetim-disi-cihaz", device, "operatör cihazı; kurum değiştiremez"))
 
     for change in proposal.frr:
         if len(change.lines) > MAX_LINES_PER_DEVICE:
@@ -187,10 +206,20 @@ def check(proposal: Proposal, intent: Intent, version: int = POLICY_VERSION) -> 
             for pattern, why in forbidden:
                 if re.search(pattern, line, re.IGNORECASE):
                     v.append(Violation("yasak-komut", change.device, f"{line!r}: {why}"))
+            m = re.match(r"^router\s+bgp\s+(\d+)", line, re.IGNORECASE)
+            if m and asns and int(m.group(1)) not in asns:
+                v.append(Violation("yasak-komut", change.device, f"{line!r}: beyan dışı AS"))
             if version >= 2:
                 _intent_rules(change.device, line, ctx, intent, v)
 
+    v += check_fw(proposal.fw, intent, version, MAX_LINES_PER_DEVICE)
+
     for a in proposal.link:
+        if a.device in intent.switches:
+            _switch_action(a, intent, version, v)
+            continue
+        if a.action == "set_access_vlan":
+            v.append(Violation("izinsiz-kernel-islemi", a.device, "set_access_vlan yalnız switch'te"))
         if a.action not in LINK_ACTIONS:
             v.append(Violation("izinsiz-kernel-islemi", a.device, a.action))
         if a.interface == mgmt or not IFACE_RE.fullmatch(a.interface) or a.interface == "lo":

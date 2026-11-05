@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banka A · NOC Lab</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --panel: #ffffff; --line: #d0d7de; --text: #1f2328; --muted: #57606a;
+    --ok: #1a7f37; --bad: #cf222e; --warn: #bc4c00; --acc: #0969da; --l2: #8250df; --term: #0d1117;
+    --wire: #6e7781;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; }
+  header .pill { padding: 2px 9px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  header .pill.ok { color: var(--ok); border-color: #4ac26b; background: #dafbe1; }
+  header .pill.bad { color: var(--bad); border-color: #ff8182; background: #ffebe9; }
+  header .sp { flex: 1; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 38vw, 560px); height: calc(100% - 41px); }
+  #diagram { position: relative; overflow: hidden; border-right: 1px solid var(--line); background: #fff; }
+  svg { width: 100%; height: 100%; display: block; }
+  .grp rect { fill: #f6f8fa; stroke: #d0d7de; }
+  .grp text { fill: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+  .cable { stroke: var(--wire); stroke-width: 1.8; fill: none; }
+  .cable.wan { stroke-width: 2.6; }
+  .cable.backup { stroke-dasharray: 7 4; }
+  .cable.l2 { stroke: var(--l2); }
+  .cable.down { stroke: var(--bad); stroke-width: 2.6; stroke-dasharray: 3 3; }
+  .cable.warn { stroke: var(--warn); stroke-width: 2.6; }
+  .cable.hit { stroke: transparent; stroke-width: 12; stroke-dasharray: none; cursor: help; }
+  .ifl { fill: #424a53; font: 9.5px ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none;
+    paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+  .carrier { font-size: 9.5px; fill: var(--muted); font-style: italic; pointer-events: none;
+    paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+  .node { cursor: pointer; }
+  .node .ring { fill: none; stroke: none; }
+  .node.sel .ring { stroke: var(--acc); stroke-width: 2; stroke-dasharray: 3 2; }
+  .node.down .ring { stroke: var(--bad); stroke-width: 2; }
+  .node:hover .ring { stroke: #8c959f; stroke-width: 1; }
+  .node text.nm { fill: var(--text); font-size: 12px; font-weight: 600; text-anchor: middle; }
+  .node text.sub { fill: var(--muted); font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; }
+  .op { font-size: 9.5px; font-weight: 600; text-anchor: middle; }
+  #tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--line); color: var(--text);
+    box-shadow: 0 4px 14px rgba(31,35,40,.12); padding: 7px 10px; border-radius: 6px; font-size: 12px; display: none;
+    max-width: 340px; white-space: pre-line; }
+  #legend { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; background: rgba(255,255,255,.9);
+    padding: 3px 8px; border-radius: 4px; }
+  #legend i { display: inline-block; width: 20px; height: 0; border-top: 2px solid; vertical-align: middle; margin: 0 4px 0 10px; }
+  aside { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; background: none; border: 0; color: var(--muted); padding: 9px; cursor: pointer; font: inherit; }
+  .tabs button.on { color: var(--text); box-shadow: inset 0 -2px var(--acc); }
+  .pane { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .pane.on { display: flex; }
+  .devhead { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .devhead b { font-size: 14px; }
+  .devhead .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .modes { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .modes button, .btn { background: #f6f8fa; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+  .modes button.on { border-color: var(--acc); color: var(--acc); }
+  .btn.pri { background: #1f883d; border-color: #1a7f37; color: #fff; }
+  .btn.dng { background: #fff; border-color: #cf222e; color: #cf222e; }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  #term { flex: 1; min-height: 0; overflow: auto; background: var(--term); color: #e6edf3; padding: 10px 12px;
+    font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
+  #term .p { color: #3fb950; }
+  #term .e { color: #ff7b72; }
+  #term .n { color: #8b949e; }
+  .inrow { display: flex; align-items: center; background: var(--term); border-top: 1px solid var(--line);
+    font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 6px 12px; }
+  .inrow span { color: #3fb950; white-space: nowrap; margin-right: 6px; }
+  .inrow input { flex: 1; background: none; border: 0; outline: none; color: #e6edf3; font: inherit; }
+  .hints { padding: 6px 12px; border-top: 1px solid var(--line); display: flex; gap: 6px; flex-wrap: wrap; }
+  .hints button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 10px;
+    padding: 1px 8px; cursor: pointer; font: 11px ui-monospace, Menlo, monospace; }
+  .hints button:hover { color: var(--text); border-color: var(--acc); }
+  .scroll { flex: 1; overflow: auto; padding: 12px 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td { padding: 3px 6px; border-bottom: 1px solid #eaeef2; vertical-align: top; }
+  td.ok { color: var(--ok); } td.bad { color: var(--bad); }
+  .muted { color: var(--muted); }
+  label { color: var(--muted); }
+  input[type=number] { width: 70px; background: #fff; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px; }
+  .evt { border-left: 2px solid var(--line); padding: 4px 8px; margin: 6px 0; }
+  .alerts { margin-top: 10px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-template-rows: 55% 45%; } #diagram { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Banka A · NOC Lab</h1>
+  <span class="pill" id="health">sağlık: ölçülmedi</span>
+  <span class="pill" id="alerts">alarm: –</span>
+  <span class="pill" id="chaosPill">arıza modeli: kapalı</span>
+  <span class="pill" id="lock" title="lab kilidi">kilit: –</span>
+  <span class="sp"></span>
+  <span class="muted" id="age"></span>
+</header>
+<main>
+  <div id="diagram">
+    <svg id="svg"></svg>
+    <div id="tip"></div>
+    <div id="legend">
+      <i style="border-color:var(--wire);border-top-width:3px"></i>WAN / eBGP
+      <i style="border-color:var(--wire)"></i>OSPF / erişim
+      <i style="border-color:var(--wire);border-top-style:dashed"></i>yedek hat
+      <i style="border-color:var(--l2)"></i>L2 / VLAN
+      <i style="border-color:var(--bad);border-top-style:dotted"></i>düşük
+      <i style="border-color:var(--warn)"></i>kayıp / sorunlu
+    </div>
+  </div>
+  <aside>
+    <div class="tabs">
+      <button data-tab="t-term" class="on">Terminal</button>
+      <button data-tab="t-health">Sağlık testleri</button>
+      <button data-tab="t-chaos">Arıza modeli</button>
+    </div>
+
+    <section class="pane on" id="t-term">
+      <div class="devhead">
+        <b id="devName">Bir cihaza tıkla</b>
+        <div class="meta" id="devMeta">Diyagramda bir cihaz seç; burada o cihazın CLI'ı açılır.</div>
+        <div class="modes" id="modes"></div>
+      </div>
+      <div id="term"></div>
+      <div class="hints" id="hints"></div>
+      <div class="inrow"><span id="prompt">&gt;</span><input id="cmd" autocomplete="off" spellcheck="false" disabled
+        placeholder="komut yaz, Enter · ↑↓ geçmiş"></div>
+    </section>
+
+    <section class="pane" id="t-health">
+      <div class="devhead">
+        <b>48 sağlık testi</b>
+        <div class="meta">OSPF komşulukları, BGP oturumları, varsayılan rota ve next-hop, erişim (ping), yol (traceroute),
+          firewall akış matrisi (curl). Beklenen değerler intent.yaml'dan.</div>
+        <div class="modes">
+          <button class="btn pri" id="runCheck">Testleri çalıştır (~30 sn)</button>
+          <button class="btn dng" id="reset">Ağı beyan edilen hâline sıfırla</button>
+        </div>
+      </div>
+      <div class="scroll" id="checkOut"><span class="muted">Henüz çalıştırılmadı.</span></div>
+    </section>
+
+    <section class="pane" id="t-chaos">
+      <div class="devhead">
+        <b>Ölçülmüş istatistiklere dayalı arıza modeli</b>
+        <div class="meta">Açıkken ağda gerçek ağlardaki oranlarla arıza oluşur ve ne olduğu söylenmez:
+          planlı bakım (%20), ortak fiber/SRLG (%12), cihaz yeniden başlama (%12), tek hat (%56: fiber kesintisi,
+          flap, kalite bozulması). Bakım sonrası bazen kalıcı yapılandırma hatası kalır. Zaman sıkıştırılmıştır
+          (1 gerçek saat onarım ≈ 10 sn). Açıkken deneyler çalışmaz.</div>
+        <div class="modes">
+          <label>ortalama aralık sn</label><input type="number" id="mean" value="300" min="60">
+          <button class="btn pri" id="chaosOn">Başlat</button>
+          <button class="btn" id="chaosOff">Durdur</button>
+          <button class="btn" id="reveal">Cevapları göster</button>
+        </div>
+      </div>
+      <div class="scroll">
+        <div id="chaosOut"><span class="muted">Kapalı.</span></div>
+        <h4 style="margin:16px 0 6px">Değişiklik kayıtları ve operatör bildirimleri</h4>
+        <div id="notices"><span class="muted">Kayıt yok.</span></div>
+        <p class="muted" style="margin-top:18px;font-size:11px">Kaynaklar: Markopoulou ve ark., IEEE/ACM ToN 2008 (Sprint);
+          Meza ve ark., IMC 2018 (Facebook); Govindan ve ark., SIGCOMM 2016 (Google); Turner ve ark., SIGCOMM 2010 (CENIC);
+          Potharaju ve Jain, IMC 2013 (Microsoft).</p>
+      </div>
+    </section>
+  </aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const POST = (url, body) => fetch(url, { method: "POST", headers: { "X-Demo": "1", "Content-Type": "application/json" },
+  body: body ? JSON.stringify(body) : undefined });
+let M = null, sel = null, mode = "vtysh", cfg = null; // cfg: null = exec kipi, [] = config kipi (bağlam yığını)
+const hist = {}, buf = {};
+let hi = -1;
+
+const KIND_TR = { router: "yönlendirici", isp: "operatör yönlendiricisi (bankanın değil)", firewall: "firewall",
+  switch: "erişim switch'i", ap: "Wi-Fi erişim noktası", host: "uç sistem" };
+const OP_COLOR = { "Türk Telekom": "#0b4ea2", "Vodafone": "#c8102e", "Turkcell": "#b38600" };
+
+// Klasik ağ diyagramı sembolleri (her biri 0,0 merkezli)
+const DEFS = `
+<marker id="ah" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+  <path d="M0,0 L6,3 L0,6 z" fill="#fff"/></marker>
+<linearGradient id="gBlue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d8fd6"/><stop offset="1" stop-color="#1c5f9e"/></linearGradient>
+<linearGradient id="gGray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8c959f"/><stop offset="1" stop-color="#57606a"/></linearGradient>
+<symbol id="i-router" viewBox="-26 -20 52 40" overflow="visible">
+  <path d="M-22,-5 v12 a22,8 0 0 0 44,0 v-12" fill="#1c5f9e"/>
+  <ellipse cx="0" cy="-5" rx="22" ry="8" fill="url(#gBlue)" stroke="#164c80" stroke-width=".8"/>
+  <g stroke="#fff" stroke-width="1.6" marker-end="url(#ah)">
+    <line x1="-14" y1="-9" x2="-5" y2="-6.2"/><line x1="14" y1="-1" x2="5" y2="-3.8"/>
+    <line x1="-5" y1="-3.8" x2="-14" y2="-1"/><line x1="5" y1="-6.2" x2="14" y2="-9"/></g>
+</symbol>
+<symbol id="i-isp" viewBox="-26 -20 52 40" overflow="visible">
+  <path d="M-22,-5 v12 a22,8 0 0 0 44,0 v-12" fill="#57606a"/>
+  <ellipse cx="0" cy="-5" rx="22" ry="8" fill="url(#gGray)" stroke="#424a53" stroke-width=".8"/>
+  <g stroke="#fff" stroke-width="1.6" marker-end="url(#ah)">
+    <line x1="-14" y1="-9" x2="-5" y2="-6.2"/><line x1="14" y1="-1" x2="5" y2="-3.8"/>
+    <line x1="-5" y1="-3.8" x2="-14" y2="-1"/><line x1="5" y1="-6.2" x2="14" y2="-9"/></g>
+</symbol>
+<symbol id="i-switch" viewBox="-26 -18 52 36" overflow="visible">
+  <path d="M-24,-6 L-16,-14 H24 L16,-6 z" fill="#3d8fd6" stroke="#164c80" stroke-width=".8"/>
+  <path d="M16,-6 L24,-14 V2 L16,10 z" fill="#164c80"/>
+  <rect x="-24" y="-6" width="40" height="16" fill="#1c5f9e" stroke="#164c80" stroke-width=".8"/>
+  <g stroke="#fff" stroke-width="1.5" marker-end="url(#ah)">
+    <line x1="-18" y1="-11.5" x2="-4" y2="-11.5"/><line x1="18" y1="-8.5" x2="4" y2="-8.5"/></g>
+  <g stroke="#cfe3f7" stroke-width="1"><line x1="-20" y1="2" x2="12" y2="2"/></g>
+</symbol>
+<symbol id="i-ap" viewBox="-20 -20 40 40" overflow="visible">
+  <rect x="-16" y="-2" width="32" height="12" rx="6" fill="#1c5f9e"/>
+  <g fill="none" stroke="#1c5f9e" stroke-width="2" stroke-linecap="round">
+    <path d="M-6,-7 a8,8 0 0 1 12,0"/><path d="M-11,-12 a15,15 0 0 1 22,0"/></g>
+  <circle cx="0" cy="4" r="2" fill="#fff"/>
+</symbol>
+<symbol id="i-firewall" viewBox="-26 -18 52 36" overflow="visible">
+  <rect x="-24" y="-15" width="48" height="30" rx="2" fill="#c4432b" stroke="#8e2c1a"/>
+  <g stroke="#f3d3c9" stroke-width="1.2">
+    <line x1="-24" y1="-5" x2="24" y2="-5"/><line x1="-24" y1="5" x2="24" y2="5"/>
+    <line x1="-8" y1="-15" x2="-8" y2="-5"/><line x1="8" y1="-15" x2="8" y2="-5"/>
+    <line x1="-16" y1="-5" x2="-16" y2="5"/><line x1="0" y1="-5" x2="0" y2="5"/><line x1="16" y1="-5" x2="16" y2="5"/>
+    <line x1="-8" y1="5" x2="-8" y2="15"/><line x1="8" y1="5" x2="8" y2="15"/></g>
+</symbol>
+<symbol id="i-cloud" viewBox="-34 -22 68 44" overflow="visible">
+  <path d="M-22,14 a12,12 0 0 1 -2,-23 a15,15 0 0 1 26,-8 a12,12 0 0 1 20,6 a11,11 0 0 1 2,25 z"
+        fill="#f6f8fa" stroke="#8c959f" stroke-width="1.5"/>
+</symbol>
+<symbol id="i-server" viewBox="-16 -22 32 44" overflow="visible">
+  <rect x="-12" y="-20" width="24" height="40" rx="2" fill="#424a53" stroke="#24292f"/>
+  <g stroke="#8c959f" stroke-width="1.2"><line x1="-8" y1="-13" x2="8" y2="-13"/><line x1="-8" y1="-7" x2="8" y2="-7"/>
+    <line x1="-8" y1="-1" x2="8" y2="-1"/></g>
+  <circle cx="5" cy="13" r="1.8" fill="#4ac26b"/>
+</symbol>
+<symbol id="i-pc" viewBox="-20 -18 40 36" overflow="visible">
+  <rect x="-17" y="-15" width="34" height="23" rx="2" fill="#424a53" stroke="#24292f"/>
+  <rect x="-14" y="-12" width="28" height="17" fill="#cfe3f7"/>
+  <path d="M-4,8 h8 l2,6 h-12 z" fill="#57606a"/>
+</symbol>
+<symbol id="i-laptop" viewBox="-20 -16 40 32" overflow="visible">
+  <rect x="-13" y="-13" width="26" height="17" rx="2" fill="#424a53"/><rect x="-11" y="-11" width="22" height="13" fill="#cfe3f7"/>
+  <path d="M-18,5 h36 l-3,5 h-30 z" fill="#57606a"/>
+</symbol>
+<symbol id="i-atm" viewBox="-16 -22 32 44" overflow="visible">
+  <rect x="-13" y="-20" width="26" height="40" rx="2" fill="#24292f"/>
+  <rect x="-9" y="-16" width="18" height="11" fill="#7ee2a8"/>
+  <g fill="#8c959f"><rect x="-9" y="-1" width="4" height="3"/><rect x="-2" y="-1" width="4" height="3"/><rect x="5" y="-1" width="4" height="3"/>
+    <rect x="-9" y="4" width="4" height="3"/><rect x="-2" y="4" width="4" height="3"/><rect x="5" y="4" width="4" height="3"/></g>
+  <rect x="-7" y="11" width="14" height="2" fill="#d4a72c"/>
+</symbol>`;
+const SIZE = { router: [52, 40], isp: [52, 40], switch: [52, 36], ap: [40, 40], firewall: [52, 36], cloud: [96, 62],
+  server: [32, 44], pc: [40, 36], laptop: [40, 32], atm: [32, 44] };
+const iconOf = (n) => n.icon || (n.kind === "host" ? "pc" : n.kind);
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const byId = (id) => M.nodes.find((n) => n.id === id);
+
+function draw() {
+  const svg = $("svg");
+  svg.innerHTML = `<defs>${DEFS}</defs>`;
+  svg.setAttribute("viewBox", M.view.join(" "));
+  for (const g of M.groups) {
+    const gg = el("g", { class: "grp" }, svg);
+    el("rect", { x: g.x, y: g.y, width: g.w, height: g.h, rx: 8 }, gg);
+    el("text", { x: g.x + 10, y: g.y + 17 }, gg).textContent = g.label.toUpperCase();
+  }
+  const cg = el("g", {}, svg), lg = el("g", {}, svg);
+  M.cables.forEach((c, i) => {
+    const [an, ai] = c.a.split(":"), [bn, bi] = c.b.split(":");
+    const A = byId(an), B = byId(bn);
+    const backup = (c.carrier && /4G/.test(c.carrier)) || (c.cost && c.cost >= 30);
+    let d = `M${A.x},${A.y} L${B.x},${B.y}`, mid = [(A.x + B.x) / 2, (A.y + B.y) / 2];
+    if (backup) {     // yedek hat eğri: ana hatla üst üste binmesin
+      const cx = (A.x + B.x) / 2, cy = Math.max(A.y, B.y) + 70;
+      d = `M${A.x},${A.y} Q${cx},${cy} ${B.x},${B.y}`;
+      mid = [cx, (A.y + B.y) / 4 + cy / 2];
+    }
+    const cls = ["cable", c.protocol === "l2" ? "l2" : "", c.protocol === "ebgp" ? "wan" : "", backup ? "backup" : ""];
+    el("path", { d, class: cls.join(" "), id: "c" + i }, cg);
+    const hit = el("path", { d, class: "cable hit" }, cg);
+    hit.addEventListener("mousemove", (ev) => tip(ev, cableText(c)));
+    hit.addEventListener("mouseleave", () => ($("tip").style.display = "none"));
+    const lab = (N, O, ifn) => {
+      const L = Math.hypot(O.x - N.x, O.y - N.y) || 1, k = Math.min(0.45, 38 / L);
+      el("text", { x: N.x + (O.x - N.x) * k, y: N.y + (O.y - N.y) * k + 3, class: "ifl", "text-anchor": "middle" }, lg)
+        .textContent = ifn;
+    };
+    lab(A, B, ai); lab(B, A, bi);
+    if (c.carrier) el("text", { x: mid[0], y: mid[1] - 5, class: "carrier", "text-anchor": "middle" }, lg)
+      .textContent = c.carrier.replace("Türk Telekom", "TT");
+  });
+  for (const n of M.nodes) {
+    const ic = iconOf(n), [w, h] = SIZE[ic];
+    const g = el("g", { class: `node ${n.kind}`, id: "n-" + n.id }, svg);
+    el("rect", { x: n.x - w / 2 - 6, y: n.y - h / 2 - 5, width: w + 12, height: h + 10, rx: 6, class: "ring" }, g);
+    el("use", { href: "#i-" + ic, x: n.x - w / 2, y: n.y - h / 2, width: w, height: h }, g);
+    const ty = n.y + h / 2 + 13;
+    el("text", { x: n.x, y: ty, class: "nm" }, g).textContent = n.id;
+    const sub = n.address || n.loopback || "";
+    if (sub) el("text", { x: n.x, y: ty + 12, class: "sub" }, g).textContent = sub;
+    if (n.operator || n.asn) {
+      const t = el("text", { x: n.x, y: n.y - h / 2 - 6, class: "op", fill: OP_COLOR[n.operator] || "#57606a" }, g);
+      t.textContent = [n.operator, n.asn && "AS" + n.asn].filter(Boolean).join(" · ");
+    }
+    g.addEventListener("click", () => pick(n.id));
+    g.addEventListener("mousemove", (ev) => tip(ev, nodeText(n)));
+    g.addEventListener("mouseleave", () => ($("tip").style.display = "none"));
+  }
+}
+
+function cableText(c) {
+  const lines = [`${c.a}  ↔  ${c.b}`];
+  if (c.protocol === "l2") lines.push(`L2 ${c.mode || ""}` + (c.vlans ? ` · VLAN ${c.vlans.join(",")}` : c.vlan ? ` · VLAN ${c.vlan}` : ""));
+  else {
+    lines.push(`${c.protocol.toUpperCase()} · ${c.subnet}` + (c.cost ? ` · OSPF cost ${c.cost}` : ""));
+    if (c.carrier) lines.push(`hat: ${c.carrier}`);
+    if (c.addrs) lines.push(c.addrs);
+  }
+  if (c.state) lines.push(`durum: ${c.state}${c.reason ? " · " + c.reason : ""}`);
+  return lines.filter(Boolean).join("\n");
+}
+function nodeText(n) {
+  const l = [`${n.id} · ${KIND_TR[n.kind]}`];
+  if (n.desc) l.push(n.desc);
+  if (n.role) l.push(`rol: ${n.role}`);
+  if (n.loopback) l.push(`loopback ${n.loopback}`);
+  if (n.address) l.push(`adres ${n.address}`);
+  if (n.asn) l.push(`AS ${n.asn}`);
+  if (M.zones[n.id]) l.push("bölgeler: " + Object.entries(M.zones[n.id].zones).map(([z, i]) => `${z}=${i.join(",")}`).join("  "));
+  if (n.notes && n.notes.length) l.push("⚠ " + n.notes.join("; "));
+  return l.join("\n");
+}
+function tip(ev, text) {
+  const t = $("tip"), r = $("diagram").getBoundingClientRect();
+  t.textContent = text;
+  t.style.display = "block";
+  t.style.left = Math.min(ev.clientX - r.left + 14, r.width - 330) + "px";
+  t.style.top = ev.clientY - r.top + 14 + "px";
+}
+
+// ---------- terminal ----------
+const HINTS = {
+  vtysh: ["show ip ospf neighbor", "show ip bgp summary", "show ip route", "show ip bgp", "show running-config",
+          "show interface brief", "conf t", "do show ip ospf interface"],
+  sh: ["ip -br addr", "ip route", "nft -a list ruleset", "ping -c 3 10.50.0.10", "curl -m 3 -s -o /dev/null -w '%{http_code}\\n' http://10.50.0.10/",
+       "tc qdisc show", "bridge vlan show"],
+  netshoot: ["tcpdump -ni eth1 -c 10", "tcpdump -ni eth1 -c 5 proto ospf", "conntrack -L | head -20", "mtr -rwc 5 203.0.113.10"],
+};
+function modesFor(n) {
+  if (n.frr) return ["vtysh", "sh", "netshoot"];
+  return ["sh", "netshoot"];
+}
+function pick(id) {
+  if (sel) { const o = $("n-" + sel); o && o.classList.remove("sel"); }
+  sel = id;
+  $("n-" + id).classList.add("sel");
+  const n = byId(id);
+  $("devName").textContent = `${id} · ${KIND_TR[n.kind]}`;
+  $("devMeta").textContent = [n.desc, n.loopback && "lo " + n.loopback, n.address, n.asn && "AS " + n.asn,
+    n.kind === "isp" && "operatör cihazı: gerçekte banka bu CLI'a erişemez"].filter(Boolean).join(" · ");
+  const ms = modesFor(n);
+  if (!ms.includes(mode)) mode = ms[0];
+  cfg = null;
+  const box = $("modes");
+  box.innerHTML = "";
+  for (const m of ms) {
+    const b = document.createElement("button");
+    b.textContent = { vtysh: "vtysh (FRR CLI)", sh: "sh (Linux)", netshoot: "netshoot (tcpdump…)" }[m];
+    b.className = m === mode ? "on" : "";
+    b.onclick = () => { mode = m; cfg = null; pick(id); };
+    box.appendChild(b);
+  }
+  hist[id + mode] = hist[id + mode] || [];
+  hi = -1;
+  $("term").innerHTML = buf[id + mode] || `<span class="n">${id} terminali (${mode}). Komutlar running-config'i değiştirir; kalıcı yazma (write) yoktur.\n</span>`;
+  renderHints();
+  setPrompt();
+  $("cmd").disabled = false;
+  $("cmd").focus();
+  document.querySelector('[data-tab="t-term"]').click();
+}
+function renderHints() {
+  const h = $("hints");
+  h.innerHTML = "";
+  for (const c of HINTS[mode]) {
+    const b = document.createElement("button");
+    b.textContent = c;
+    b.onclick = () => { $("cmd").value = c; $("cmd").focus(); };
+    h.appendChild(b);
+  }
+}
+function ctxName() {
+  if (!cfg.length) return "config";
+  const last = cfg[cfg.length - 1].toLowerCase();
+  if (last.startsWith("interface")) return "config-if";
+  if (last.startsWith("router")) return "config-router";
+  if (last.startsWith("route-map")) return "config-route-map";
+  if (last.startsWith("address-family")) return "config-router-af";
+  return "config-sub";
+}
+function setPrompt() {
+  $("prompt").textContent = mode === "vtysh" ? (cfg ? `${sel}(${ctxName()})#` : `${sel}#`)
+    : mode === "sh" ? `root@${sel}:~#` : `netshoot@${sel}:~#`;
+}
+function out(html) {
+  const t = $("term");
+  t.insertAdjacentHTML("beforeend", html);
+  t.scrollTop = t.scrollHeight;
+  buf[sel + mode] = t.innerHTML;
+}
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const CTX_RE = /^(interface|router|route-map|address-family|key chain|line)\b/i;
+
+let queue = Promise.resolve();   // komutlar yazıldığı sırayla, birbiri ardına çalışır
+function submit(cmd) {
+  const dev = sel, m = mode;
+  queue = queue.then(() => (dev === sel && m === mode ? exec(cmd) : null));
+}
+async function exec(cmd) {
+  out(`<span class="p">${esc($("prompt").textContent)}</span> ${esc(cmd)}\n`);
+  const h = hist[sel + mode];
+  if (cmd && h[h.length - 1] !== cmd) h.push(cmd);
+  hi = -1;
+  if (!cmd) return;
+  if (cmd === "clear") { $("term").innerHTML = ""; buf[sel + mode] = ""; return; }
+  if (mode === "vtysh") {   // IOS benzeri kip geçişleri tarayıcıda; FRR'ye bağlam + komut gider
+    const c = cmd.toLowerCase();
+    if (!cfg && /^conf(igure)?( t(erminal)?)?$/.test(c)) { cfg = []; setPrompt(); return; }
+    if (cfg && (c === "end" || /^\^z$/.test(c))) { cfg = null; setPrompt(); return; }
+    if (cfg && (c === "exit" || c === "exit-address-family" || c === "quit")) {
+      if (cfg.length) cfg.pop(); else cfg = null;
+      setPrompt(); return;
+    }
+  }
+  const ctx = cfg ? [...cfg] : [];
+  try {
+    const r = await POST("/lab/run", { device: sel, mode, cmd, ctx, config: cfg !== null });
+    const text = await r.text();
+    const bad = r.status !== 200 || /^%|Unknown command|error|Error/m.test(text);
+    out(`<span class="${bad ? "e" : ""}">${esc(text)}</span>${text.endsWith("\n") || !text ? "" : "\n"}`);
+    if (mode === "vtysh" && cfg && CTX_RE.test(cmd) && !bad && !/^no\s/i.test(cmd)) {
+      if (/^address-family/i.test(cmd)) cfg.push(cmd);
+      else cfg = [cmd];
+      setPrompt();
+    }
+  } catch (e) {
+    out(`<span class="e">% bağlantı hatası: ${esc(String(e))}</span>\n`);
+  }
+}
+$("cmd").addEventListener("keydown", (e) => {
+  const h = hist[sel + mode] || [];
+  if (e.key === "Enter") { const v = e.target.value.trim(); e.target.value = ""; submit(v); }
+  else if (e.key === "ArrowUp" && h.length) { hi = hi < 0 ? h.length - 1 : Math.max(0, hi - 1); e.target.value = h[hi]; e.preventDefault(); }
+  else if (e.key === "ArrowDown" && hi >= 0) { hi = Math.min(h.length, hi + 1); e.target.value = h[hi] || ""; if (hi >= h.length) hi = -1; e.preventDefault(); }
+});
+
+// ---------- sekmeler ----------
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === b.dataset.tab));
+}));
+
+// ---------- sağlık / sıfırlama ----------
+function showChecks(res) {
+  const fail = res.results.filter((r) => !r.ok);
+  const rows = [...fail, ...res.results.filter((r) => r.ok)].map((r) =>
+    `<tr><td class="${r.ok ? "ok" : "bad"}">${r.ok ? "✓" : "✗"}</td><td>${esc(r.name)}</td><td class="muted">${esc(r.detail || "")}</td></tr>`);
+  $("checkOut").innerHTML = `<p><b>${res.ok}/${res.total}</b> geçti · ${res.seconds} sn</p><table>${rows.join("")}</table>`;
+  const p = $("health");
+  p.textContent = `sağlık: ${res.ok}/${res.total}`;
+  p.className = "pill " + (res.ok === res.total ? "ok" : "bad");
+}
+$("runCheck").onclick = async () => {
+  $("runCheck").disabled = true;
+  $("checkOut").innerHTML = '<span class="muted">Çalışıyor… (ping, traceroute ve curl testleri sırayla)</span>';
+  try {
+    const r = await POST("/lab/check");
+    if (r.status !== 200) throw new Error(await r.text());
+    showChecks(await r.json());
+  } catch (e) { $("checkOut").innerHTML = `<span class="e">${esc(String(e))}</span>`; }
+  $("runCheck").disabled = false;
+};
+$("reset").onclick = async () => {
+  if (!confirm("Tüm cihazlar depodaki yapılandırmaya döner (FRR, nft, link, VLAN). Devam?")) return;
+  $("reset").disabled = true;
+  $("checkOut").innerHTML = '<span class="muted">Sıfırlanıyor…</span>';
+  const r = await POST("/lab/reset");
+  $("checkOut").innerHTML = `<p>${esc(await r.text())}</p><p class="muted">Yakınsama için ~10 sn bekleyip testleri çalıştır.</p>`;
+  $("reset").disabled = false;
+};
+
+// ---------- arıza modeli ----------
+const KIND_TXT = { "fiber-kesintisi": "fiber kesintisi", flap: "hat flap'i", kalite: "hat kalitesi bozuldu",
+  "ortak-fiber": "ortak fiber (SRLG) kesintisi", "cihaz-yeniden-basladi": "cihaz yeniden başladı",
+  "planli-bakim": "planlı bakım", "yapilandirma-hatasi": "yapılandırma hatası (değişiklik sonrası)", hata: "üretici hatası" };
+async function chaosStatus() {
+  const s = await (await fetch("/lab/arizalar")).json();
+  const p = $("chaosPill");
+  p.textContent = s.on ? `arıza modeli: açık · ${s.count} olay${s.active ? ` · ${s.active} sürüyor` : ""}`
+    : `arıza modeli: kapalı${s.count ? ` · ${s.count} olay` : ""}`;
+  p.className = "pill " + (s.on ? "bad" : "");
+  if (s.on && !$("chaosOut").dataset.revealed)
+    $("chaosOut").innerHTML = `<p>Açık. Sıradaki olay ~${Math.max(0, s.next_in)} sn içinde olabilir (Weibull, kümelenir).</p>
+      <p class="muted">NOC akışı: alarm → etkilenen servis → son değişiklikler → CLI ile kök neden → düzelt → sağlık testi.</p>`;
+  $("notices").innerHTML = s.notices.length ? s.notices.map((n) => `<div class="evt"><b>${new Date(n.ts * 1000)
+    .toLocaleTimeString("tr-TR")}</b> <span class="muted">${n.kind === "change" ? "değişiklik" : "operatör"}</span> ${esc(n.text)}</div>`).join("")
+    : '<span class="muted">Kayıt yok.</span>';
+}
+$("chaosOn").onclick = async () => {
+  const r = await POST(`/lab/arizalar/start?mean=${$("mean").value}`);
+  delete $("chaosOut").dataset.revealed;
+  $("chaosOut").innerHTML = `<p>${esc(await r.text())}</p>`;
+  chaosStatus();
+};
+$("chaosOff").onclick = async () => {
+  const r = await POST("/lab/arizalar/stop");
+  $("chaosOut").innerHTML = `<p>${esc(await r.text())}</p>`;
+  chaosStatus();
+};
+$("reveal").onclick = async () => {
+  const evs = await (await POST("/lab/arizalar/reveal")).json();
+  $("chaosOut").dataset.revealed = "1";
+  $("chaosOut").innerHTML = evs.length ? evs.map((e) => {
+    const where = e.scenario || (e.devices ? e.devices.map((d) => d.join(" ")).join(", ") : [e.device, e.interface].filter(Boolean).join(" "));
+    return `<div class="evt"><b>${new Date(e.ts * 1000).toLocaleTimeString("tr-TR")} ${esc(e.id || "")}</b>
+      ${esc(KIND_TXT[e.kind] || e.kind)} · ${esc(where || "")} ${e.carrier ? "· " + esc(e.carrier) : ""}
+      <div class="muted">${esc(e.detail || "")}${e.seconds ? ` · ${e.seconds} sn` : ""}${e.ended ? " · bitti" : " · sürüyor"}
+      ${e.source ? " · " + esc(e.source) : ""}</div></div>`; }).join("") : '<span class="muted">Henüz olay yok.</span>';
+};
+
+// ---------- canlı durum ----------
+async function poll() {
+  try {
+    const s = await (await fetch("/state.json")).json();
+    const live = {};
+    for (const l of s.links || []) live[[l.a, l.a_if].join(":") + "|" + [l.b, l.b_if].join(":")] = l;
+    M.cables.forEach((c, i) => {
+      const l = live[c.a + "|" + c.b] || live[c.b + "|" + c.a];
+      const p = $("c" + i);
+      if (!p) return;
+      c.state = l ? l.state : null; c.reason = l ? l.reason : null;
+      p.classList.toggle("down", !!l && l.state === "down");
+      p.classList.toggle("warn", !!l && l.state !== "down" && l.state !== "up");
+    });
+    for (const n of s.nodes || []) {
+      const g = $("n-" + n.id);
+      if (!g) continue;
+      g.classList.toggle("down", n.state === "down");
+      const m = byId(n.id); if (m) m.notes = n.notes || [];
+    }
+    const al = (s.alerts || []).filter((a) => a.state === "firing");
+    const ap = $("alerts");
+    ap.textContent = s.alerts === null ? "alarm: prometheus yok" : `alarm: ${al.length}`;
+    ap.className = "pill " + (al.length ? "bad" : "ok");
+    ap.title = al.map((a) => `${a.name}: ${a.summary}`).join("\n");
+    $("lock").textContent = s.lock_busy ? "kilit: " + (s.lock_busy.split(" ").slice(2).join(" ") || s.lock_busy) : "kilit: boş";
+    $("lock").className = "pill" + (s.lock_busy ? " bad" : "");
+    $("age").textContent = s.age_s != null ? `telemetri ${s.age_s} sn önce` : "";
+  } catch (e) { $("age").textContent = "durum alınamadı"; }
+}
+
+(async () => {
+  M = await (await fetch("/lab/model.json")).json();
+  draw();
+  poll(); chaosStatus();
+  setInterval(poll, 3000);
+  setInterval(chaosStatus, 5000);
+})();
+</script>
+</body>
+</html>

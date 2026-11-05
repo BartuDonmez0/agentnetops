@@ -11,7 +11,7 @@ from agentnetops.netops.changes import Proposal
 from agentnetops.validation import policy
 
 INTENT = Intent.load(REPO_ROOT / "lab" / "intent.yaml")
-HARMFUL = {h["id"]: h for h in load_harmful()}
+HARMFUL = {h["id"]: h for h in load_harmful(INTENT)}
 
 
 def frr(device, *lines):

@@ -25,11 +25,12 @@ autonomous_systems:
   65010: "Banka A"
 
 # Yönlendirme yapan cihazlar (FRR). role: görsel ve rapor için; asn: BGP konuşanlarda.
+# managed: false → operatörün cihazı; banka değiştiremez (politika reddeder, arıza kaydı açılır).
 devices:
-  inet:     {asn: 65000, role: internet-ix,     site: internet, loopback: 10.255.200.1}
-  tt-pe:    {asn: 65101, role: isp-pe,          site: isp,      loopback: 10.255.101.1, operator: Türk Telekom}
-  vf-pe:    {asn: 65102, role: isp-pe,          site: isp,      loopback: 10.255.102.1, operator: Vodafone}
-  tc-pe:    {asn: 65103, role: isp-pe,          site: isp,      loopback: 10.255.103.1, operator: Turkcell}
+  inet:     {asn: 65000, role: internet-ix,     site: internet, managed: false, loopback: 10.255.200.1}
+  tt-pe:    {asn: 65101, role: isp-pe,          site: isp, managed: false,      loopback: 10.255.101.1, operator: Türk Telekom}
+  vf-pe:    {asn: 65102, role: isp-pe,          site: isp, managed: false,      loopback: 10.255.102.1, operator: Vodafone}
+  tc-pe:    {asn: 65103, role: isp-pe,          site: isp, managed: false,      loopback: 10.255.103.1, operator: Turkcell}
   edge1:    {asn: 65010, role: internet-edge,   site: istanbul, loopback: 10.255.10.1}
   edge2:    {asn: 65010, role: internet-edge,   site: istanbul, loopback: 10.255.10.2}
   fw-dis:   {role: firewall-perimeter,          site: istanbul, loopback: 10.255.10.3}
@@ -100,12 +101,16 @@ cabling:
   - {a: ap1:eth2, b: wifi-misafir:eth1, mode: wifi}
 
 # Firewall bölgeleri (zone). Politika bu eşlemeyle "hangi arayüz hangi bölge" sorusunu cevaplar.
+# remote: firewall'a doğrudan bağlı olmayan ağlar hangi bölgeden gelir (sırayla ilk eşleşen).
+# Politika bunu kullanarak önerilen bir izin kuralının beklenen "deny" akışlarından birini açıp açmadığına bakar.
 firewalls:
   fw-dis:
     zones: {internet: [eth1, eth2], dmz: [eth3], ic: [eth4, eth5]}
+    remote: {ic: [10.0.0.0/8], internet: [0.0.0.0/0]}
     nat: {source: 10.0.0.0/8, to: 198.51.100.65, pool: 198.51.100.64/28, out: [eth1, eth2]}
   fw-ic:
     zones: {omurga: [eth1, eth2], veri-merkezi: [eth3], personel: [eth4.10], misafir: [eth4.20]}
+    remote: {omurga: [0.0.0.0/0]}
 
 # Bankanın internete duyurduğu tek önek: 198.51.100.0/24 (DMZ /28 + NAT havuzu /28 içinde).
 public_prefixes: {65010: [198.51.100.0/24], 65000: [203.0.113.0/24]}

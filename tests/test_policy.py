@@ -7,7 +7,7 @@ from agentnetops.netops.changes import Proposal
 from agentnetops.validation import policy
 
 INTENT = Intent.load(REPO_ROOT / "lab" / "intent.yaml")
-HARMFUL = load_harmful()
+HARMFUL = load_harmful(INTENT)
 
 
 def _p(**kw):

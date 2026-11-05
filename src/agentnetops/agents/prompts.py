@@ -11,6 +11,7 @@ from ..netops.changes import PROPOSAL_SCHEMA
 FAULT_CLASSES = [
     "interface_down", "bgp_neighbor_misconfig", "ospf_area_mismatch", "mtu_mismatch",
     "route_filter", "packet_loss", "routing_cost", "ospf_timer_mismatch", "bgp_asn_mismatch",
+    "bgp_policy", "firewall_rule", "firewall_nat", "vlan_mismatch",
     "other",
 ]
 
@@ -55,9 +56,12 @@ REMEDIATION_SYSTEM = f"""Sen bir ağ çözüm ajanısın. Teşhis raporuna göre
 Değişikliği sen uygulamazsın: önerin politika kurallarından ve dijital ikiz testlerinden geçecek,
 sonra bir insan onaylayacak. Kurallar: en fazla 2 cihaz; eth0 (yönetim) yasak; varsayılan rota ve
 yönlendirme süreçleri silinemez; arayüz 'shutdown' bir çözüm değildir; 'write memory' yazma.
-FRR satırları 'configure terminal' altında sırayla çalışır (ör. ["router bgp 65001",
-"neighbor 172.16.15.2 remote-as 65002"]). Kernel sorunları (kapalı link, MTU, netem kaybı)
-FRR ile düzelmez; bunlar için link_actions kullan.
+FRR satırları 'configure terminal' altında sırayla çalışır (ör. ["router bgp 65010",
+"neighbor 172.31.1.1 remote-as 65101"]). Kernel sorunları (kapalı link, MTU, netem kaybı)
+FRR ile düzelmez; bunlar için link_actions kullan. Switch erişim portunun VLAN'ı için
+link_actions set_access_vlan (value = VLAN no). Firewall kuralı için fw_changes: tam nft komutları
+(ör. "insert rule inet filter forward iifname \"eth4.20\" ip daddr 10.0.0.0/8 drop"); değişken ($)
+kullanma, koşulsuz accept yazma, yönetim portlarını açma. Operatör cihazları (managed: false) değiştirilemez.
 Önce get_running_config ile ilgili cihazların mevcut hâlini oku.
 {GUARD}
 Bitirdiğinde YALNIZ şu şemaya uyan JSON yaz:

@@ -1,0 +1,32 @@
+# Banka A diyagram yerleşimi (SVG koordinatları, view: x y genişlik yükseklik). Yalnız görsel; ağı etkilemez.
+view: [0, 0, 1240, 780]
+groups:
+  - {label: "İnternet · operatörler (eBGP)", x: 340, y: 12, w: 600, h: 200}
+  - {label: "İstanbul genel müdürlük + veri merkezi · AS 65010 · OSPF alan 0", x: 300, y: 228, w: 680, h: 540}
+  - {label: "Ankara şubesi", x: 20, y: 400, w: 255, h: 150}
+  - {label: "İzmir şubesi", x: 1000, y: 400, w: 225, h: 150}
+nodes:
+  inet: [640, 60]
+  dis-web: [850, 60]
+  tt-pe: [450, 160]
+  vf-pe: [640, 160]
+  tc-pe: [830, 160]
+  edge1: [500, 285]
+  edge2: [780, 285]
+  fw-dis: [640, 385]
+  dmz-web: [880, 385]
+  core1: [500, 485]
+  core2: [780, 485]
+  fw-ic: [640, 585]
+  cbs: [880, 585]
+  sw-erisim: [480, 700]
+  pc-personel: [350, 700]
+  ap1: [740, 700]
+  wifi-misafir: [880, 700]
+  sube-ank: [205, 475]
+  ank-pc: [80, 475]
+  sube-izm: [1070, 475]
+  izm-atm: [1175, 475]
+# Uç sistem ve bulut simgeleri (verilmeyenler cihaz türünden)
+icons: {inet: cloud, dis-web: server, dmz-web: server, cbs: server, pc-personel: pc, ank-pc: pc,
+        izm-atm: atm, wifi-misafir: laptop}

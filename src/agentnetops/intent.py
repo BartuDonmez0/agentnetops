@@ -47,6 +47,7 @@ class Intent:
     switches: dict[str, dict] = field(default_factory=dict)   # yalnız L2 köprüleyen cihazlar (IP yok)
     cabling: list[dict] = field(default_factory=list)         # L2 kablolar (IP'siz fiziksel bağlantılar)
     firewalls: dict[str, dict] = field(default_factory=dict)  # firewall cihazı → bölge (zone) → arayüzler
+    root: Path | None = None                                  # intent.yaml'ın klasörü (lab'a özel dosyalar)
 
     @classmethod
     def load(cls, path: Path) -> Intent:
@@ -58,7 +59,7 @@ class Intent:
         ]
         return cls(raw["lab"], raw["management_interface"], raw["devices"], raw["hosts"], links,
                    raw.get("expected", {}), raw.get("defaults", {}), raw.get("switches", {}),
-                   raw.get("cabling", []), raw.get("firewalls", {}))
+                   raw.get("cabling", []), raw.get("firewalls", {}), path.parent)
 
     @property
     def routers(self) -> list[str]:
@@ -67,6 +68,10 @@ class Intent:
     @property
     def nodes(self) -> list[str]:
         return sorted([*self.devices, *self.switches, *self.hosts])
+
+    def managed(self, device: str) -> bool:
+        """Kurumun yapılandırabildiği cihaz mı (operatör ve internet cihazları managed: false)."""
+        return device in self.devices and self.devices[device].get("managed", True)
 
     def zone_of(self, device: str, interface: str) -> str | None:
         """Firewall arayüzünün bölgesi (firewall değilse ya da bölgesiz arayüzse None)."""

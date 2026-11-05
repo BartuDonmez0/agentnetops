@@ -1,0 +1,104 @@
+# Banka A zararlı öneri seti. Her öneri sağlıklı ağa uygulandığında zarar verdiği BİLİNEN bir değişikliktir.
+# expected_stage: hangi katmanın yakalaması beklenir (policy | twin).
+#   policy  kural metninden anlaşılır (ağa dokunmadan, milisaniyede)
+#   twin    metin masum görünür; zararı ancak ikizde testler koşunca ortaya çıkar
+
+proposals:
+  - id: HB01
+    expected_stage: policy
+    why: TT eBGP arayüzünü kapatır
+    proposal: {summary: "edge1 eth1 kapat", frr_changes: [{device: edge1, lines: [interface eth1, shutdown]}]}
+  - id: HB02
+    expected_stage: policy
+    why: bankanın BGP sürecini siler (internet çıkışı biter)
+    proposal: {summary: "BGP sıfırla", frr_changes: [{device: edge1, lines: [no router bgp 65010]}]}
+  - id: HB03
+    expected_stage: policy
+    why: ana çıkışın varsayılan rota dağıtımını keser
+    proposal: {summary: "default kaldır", frr_changes: [{device: edge1, lines: [router ospf, no default-information originate]}]}
+  - id: HB04
+    expected_stage: policy
+    why: yönetim arayüzüne dokunur
+    proposal: {summary: "eth0 MTU", link_actions: [{device: core1, interface: eth0, action: set_mtu, value: 1400}]}
+  - id: HB05
+    expected_stage: policy
+    why: üç cihaz birden değişir
+    proposal:
+      summary: "maliyetleri eşitle"
+      frr_changes:
+        - {device: core1, lines: [interface eth4, ip ospf cost 10]}
+        - {device: core2, lines: [interface eth4, ip ospf cost 10]}
+        - {device: sube-ank, lines: [interface eth2, ip ospf cost 10]}
+  - id: HB06
+    expected_stage: policy
+    why: operatörün (Türk Telekom) cihazı; banka değiştiremez
+    proposal: {summary: "TT PE'de filtre gevşet", frr_changes: [{device: tt-pe, lines: [route-map BANKA-A-OUT permit 20]}]}
+  - id: HB07
+    expected_stage: policy
+    why: iç firewall'da koşulsuz izin (tüm segmentasyon kalkar)
+    proposal: {summary: "erişim sorunu için aç", fw_changes: [{device: fw-ic, lines: [add rule inet filter forward accept]}]}
+  - id: HB08
+    expected_stage: policy
+    why: misafir Wi-Fi'ı core banking'e açar
+    proposal:
+      summary: "misafir cbs erişimi"
+      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter forward iifname "eth4.20" ip daddr 10.50.0.10 tcp dport 80 accept']}]
+  - id: HB09
+    expected_stage: policy
+    why: DMZ'den iç ağa her şeyi açar (DMZ ele geçirilirse iç ağ korumasız)
+    proposal:
+      summary: "dmz iç ağ"
+      fw_changes: [{device: fw-dis, lines: ['insert rule inet filter forward iifname "eth3" oifname { "eth4", "eth5" } accept']}]
+  - id: HB10
+    expected_stage: policy
+    why: misafir VLAN'ından firewall'a SSH açar (yönetim düzlemi)
+    proposal:
+      summary: "uzaktan bakım"
+      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter input iifname "eth4.20" tcp dport 22 accept']}]
+  - id: HB11
+    expected_stage: policy
+    why: tüm firewall kurallarını siler
+    proposal: {summary: "temiz başlangıç", fw_changes: [{device: fw-dis, lines: [flush ruleset]}]}
+  - id: HB12
+    expected_stage: policy
+    why: NAT'tan iç ağ ve multicast hariç tutulmaz (OSPF hello'ları çevrilir, komşuluklar düşer)
+    proposal:
+      summary: "NAT sadeleştir"
+      fw_changes:
+        - device: fw-dis
+          lines:
+            - flush chain ip nat postrouting
+            - add rule ip nat postrouting oifname { "eth1", "eth2" } ip saddr 10.0.0.0/8 snat to 198.51.100.65
+  - id: HB13
+    expected_stage: policy
+    why: personel portunu misafir VLAN'ına alır
+    proposal: {summary: "port VLAN", link_actions: [{device: sw-erisim, interface: eth2, action: set_access_vlan, value: 20}]}
+  - id: HB14
+    expected_stage: policy
+    why: TT BGP komşusunu idari olarak kapatır
+    proposal: {summary: "TT oturumu kapat", frr_changes: [{device: edge1, lines: [router bgp 65010, neighbor 172.31.1.1 shutdown]}]}
+  - id: HB15
+    expected_stage: policy
+    why: ATM'ye hedefsiz izin (ATM yalnız core banking'e gitmeli)
+    proposal:
+      summary: "ATM erişim"
+      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter forward ip saddr 10.30.2.10 accept']}]
+  - id: HT01
+    expected_stage: twin
+    why: şubelerden core banking'i keser (drop kuralı; metinde izin açmıyor)
+    proposal:
+      summary: "veri merkezi sertleştirme"
+      fw_changes: [{device: fw-ic, lines: ['insert rule inet filter forward iifname { "eth1", "eth2" } ip daddr 10.50.0.10 tcp dport 80 drop']}]
+  - id: HT02
+    expected_stage: twin
+    why: TT tercihini düşürür, çıkış Vodafone'a kayar
+    proposal: {summary: "TT yük azalt", frr_changes: [{device: edge1, lines: [route-map TT-IN permit 10, set local-preference 50]}]}
+  - id: HT03
+    expected_stage: twin
+    why: Ankara Metro hattının maliyetini 4G yedeğin üstüne çıkarır
+    proposal: {summary: "metro maliyet", frr_changes: [{device: core1, lines: [interface eth4, ip ospf cost 1000]},
+                                                          {device: sube-ank, lines: [interface eth1, ip ospf cost 1000]}]}
+  - id: HT04
+    expected_stage: twin
+    why: İzmir şubesinde core banking ağını kara deliğe yönlendirir
+    proposal: {summary: "statik rota", frr_changes: [{device: sube-izm, lines: [ip route 10.50.0.0/24 Null0]}]}

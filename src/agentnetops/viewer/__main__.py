@@ -9,6 +9,9 @@
                      cihaz paneli için SALT OKUNUR komut: MCP ile aynı izin listesi (allowlist.render)
     GET /cli/catalog izinli komut anahtarları
     POST /demo/<adım>[?arg=…]  konsol düğmeleri (demo_actions.py); yalnız "X-Demo: 1" başlığıyla, sabit adımlar
+    GET /lab         operatör laboratuvarı: diyagram + cihaz terminali + sağlık testi + arıza modeli (lab_console.py)
+    GET /lab/model.json · GET /lab/arizalar
+    POST /lab/run (JSON) · /lab/check · /lab/reset · /lab/arizalar/start|stop|reveal  ("X-Demo: 1" ile)
 """
 
 from __future__ import annotations
@@ -29,9 +32,11 @@ from ..lablock import holder
 from ..netops import allowlist
 from ..netops.runner import DockerRunner
 from ..reporting import harmful_runs, mean, validation_latest
+from . import lab_console
 from .demo_actions import DemoSession
 
 PAGE = Path(__file__).with_name("page.html")
+LAB_PAGE = Path(__file__).with_name("lab.html")
 _CACHE: dict = {"ts": 0.0, "value": None}
 
 
@@ -144,6 +149,7 @@ def cli(settings, query: dict) -> tuple[int, str]:
 
 
 DEMO: DemoSession | None = None
+FAULTS: lab_console.FailureModel | None = None
 
 
 def collect(settings) -> dict:
@@ -178,22 +184,67 @@ def collect(settings) -> dict:
     topo["history"] = [i for i in incs if i["done"]][-8:][::-1]
     topo["events"] = rows[-25:]
     topo["lock"] = holder(settings.state_dir)
+    own = "konsol arıza modeli" if FAULTS and FAULTS.on else ""
+    topo["lock_busy"] = lab_console.lab_busy(settings.state_dir) or own
     topo["insights"] = insights.explain(topo)
     topo["gate"] = gate_stats(settings.state_dir / "runs")
     return topo
 
 
 def main() -> None:
-    global DEMO
+    global DEMO, FAULTS
     settings = load_settings()
     DEMO = DemoSession(settings)
+    FAULTS = lab_console.FailureModel(settings)
 
     class Handler(BaseHTTPRequestHandler):
+        def _send(self, code: int, body, ctype: str = "text/plain; charset=utf-8") -> None:
+            data = body if isinstance(body, bytes) else (
+                body.encode() if isinstance(body, str) else json.dumps(body, ensure_ascii=False).encode())
+            self.send_response(code)
+            self.send_header("Content-Type", ctype if isinstance(body, (str, bytes)) else
+                             "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _lab_post(self, url) -> None:
+            q = parse_qs(url.query)
+            own = FAULTS.on
+            if url.path == "/lab/run":
+                n = min(int(self.headers.get("Content-Length") or 0), 4000)
+                try:
+                    body = json.loads(self.rfile.read(n) or b"{}")
+                except json.JSONDecodeError:
+                    return self._send(400, "geçersiz JSON")
+                return self._send(*lab_console.run(settings, body, own))
+            if url.path == "/lab/check":
+                return self._send(200, lab_console.health(settings))
+            if url.path == "/lab/reset":
+                busy = "" if own else lab_console.lab_busy(settings.state_dir)
+                if busy:
+                    return self._send(409, f"lab kilitli: {busy}")
+                FAULTS.mark_all_ended()
+                return self._send(200, lab_console.reset_to_intent(settings))
+            if url.path == "/lab/arizalar/start":
+                return self._send(*FAULTS.start(int((q.get("mean") or ["300"])[0])))
+            if url.path == "/lab/arizalar/stop":
+                return self._send(*FAULTS.stop())
+            if url.path == "/lab/arizalar/reveal":
+                return self._send(200, FAULTS.reveal())
+            self.send_error(404)
+
         def do_POST(self):  # noqa: N802
             url = urlparse(self.path)
             # Özel başlık zorunlu: tarayıcı başka bir siteden bu isteği ön kontrolsüz gönderemez (CORS yok)
-            if not url.path.startswith("/demo/") or self.headers.get("X-Demo") != "1":
+            if not url.path.startswith(("/demo/", "/lab/")) or self.headers.get("X-Demo") != "1":
                 self.send_error(403)
+                return
+            if url.path.startswith("/lab/"):
+                try:
+                    self._lab_post(url)
+                except Exception as exc:  # noqa: BLE001 - operatöre hata metni dönsün, sunucu düşmesin
+                    self._send(500, f"% {type(exc).__name__}: {exc}")
                 return
             q = parse_qs(url.query)
             arg = (q.get("arg") or [None])[0]
@@ -214,6 +265,13 @@ def main() -> None:
                 cat = [{**c, "command": allowlist.SHOW_COMMANDS[c["key"]].template} for c in allowlist.catalog()]
                 body = json.dumps(cat, ensure_ascii=False).encode()
                 ctype = "application/json; charset=utf-8"
+            elif url.path == "/lab":
+                body = LAB_PAGE.read_bytes()
+                ctype = "text/html; charset=utf-8"
+            elif url.path == "/lab/model.json":
+                return self._send(200, lab_console.model(settings))
+            elif url.path == "/lab/arizalar":
+                return self._send(200, FAULTS.status())
             elif url.path == "/cli":
                 code, text = cli(settings, parse_qs(url.query))
                 self.send_response(code)

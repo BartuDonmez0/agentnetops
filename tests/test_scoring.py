@@ -1,11 +1,14 @@
 from agentnetops.agents.prompts import FAULT_CLASSES
+from agentnetops.config import REPO_ROOT
 from agentnetops.faults.inject import load_scenarios, score
+from agentnetops.intent import Intent
 
 
 def test_all_truth_classes_in_schema():
-    for s in load_scenarios().values():
-        for t in s["truth"]:
-            assert t["fault_class"] in FAULT_CLASSES, s["id"]
+    for lab in (REPO_ROOT / "lab", REPO_ROOT / "lab" / "banka"):
+        for s in load_scenarios(Intent.load(lab / "intent.yaml")).values():
+            for t in s["truth"]:
+                assert t["fault_class"] in FAULT_CLASSES, s["id"]
 
 
 def test_score_levels():

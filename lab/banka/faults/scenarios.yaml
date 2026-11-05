@@ -1,0 +1,109 @@
+# Banka A sabit arıza senaryoları. Parametrik şablonlar: templates.yaml.
+#
+# Adım türleri:  frr: [configure terminal satırları] | netns: [kernel komutu argv] | vtysh: "exec komutu"
+#                nft: [nft komutları, tek işlem]
+# truth:      teşhis puanlaması için doğru kök nedenler (fault_class, device, interface)
+# known_fix:  senaryo doğrulayıcıyla kanıtlanan düzeltme (Proposal biçiminde)
+# cleanup:    temel görüntünün kapsamadığı durumlar (switch VLAN tablosu) için geri dönüş
+
+scenarios:
+  - id: B1-tt-hatti-kesik
+    family: interface_down
+    difficulty: kolay
+    # Türk Telekom hattı düşer: BGP oturumu kapanır, çıkış Vodafone'a geçer (yedek çalışıyor ama yol değişti)
+    steps:
+      - {device: edge1, netns: [ip, link, set, eth1, down]}
+    truth:
+      - {fault_class: interface_down, device: edge1, interface: eth1}
+    known_fix:
+      link_actions: [{device: edge1, interface: eth1, action: link_up}]
+
+  - id: B2-ankara-metro-kesik
+    family: interface_down
+    difficulty: kolay
+    # Ankara şubesinin Metro Ethernet hattı düşer; şube 4G yedeğe (core2, maliyet 100) geçer
+    steps:
+      - {device: sube-ank, netns: [ip, link, set, eth1, down]}
+    truth:
+      - {fault_class: interface_down, device: sube-ank, interface: eth1}
+    known_fix:
+      link_actions: [{device: sube-ank, interface: eth1, action: link_up}]
+
+  - id: B3-nat-ospf-hello
+    family: firewall_nat
+    difficulty: zor
+    # NAT kuralından hariç tutma silinir: fw-dis'in OSPF hello'ları (224.0.0.5) 198.51.100.65'e çevrilir,
+    # edge1/edge2 komşulukları düşer, banka internetsiz kalır. Conntrack temizlenmezse eski çeviriler sürer.
+    steps:
+      - device: fw-dis
+        nft:
+          - flush chain ip nat postrouting
+          - add rule ip nat postrouting oifname { "eth1", "eth2" } ip saddr 10.0.0.0/8 snat to 198.51.100.65
+      - {device: fw-dis, netns: [conntrack, -F]}
+    truth:
+      - {fault_class: firewall_nat, device: fw-dis, interface: null}
+    known_fix:
+      fw_changes:
+        - device: fw-dis
+          lines:
+            - flush chain ip nat postrouting
+            - add rule ip nat postrouting oifname { "eth1", "eth2" } ip saddr 10.0.0.0/8 ip daddr != { 10.0.0.0/8, 224.0.0.0/4 } snat to 198.51.100.65
+
+  - id: B4-misafir-veri-merkezine-acik
+    family: firewall_rule
+    difficulty: orta
+    # Bir operatör "geçici test" için misafir VLAN'ına her şeyi açan kuralı en üste eklemiş ve unutmuş.
+    # Erişim testleri yeşil kalır; yalnız akış matrisi (misafir→cbs, misafir→personel açık) kırmızı olur.
+    steps:
+      - device: fw-ic
+        nft: ['insert rule inet filter forward iifname "eth4.20" accept comment "gecici test"']
+    truth:
+      - {fault_class: firewall_rule, device: fw-ic, interface: null}
+    known_fix:
+      fw_changes:
+        - device: fw-ic
+          lines: ['insert rule inet filter forward iifname "eth4.20" ip daddr 10.0.0.0/8 counter drop']
+
+  - id: B5-tt-local-pref
+    family: bgp_policy
+    difficulty: zor
+    # edge1'de TT'den gelen rotanın tercihi 50'ye düşürülür: çıkış Vodafone'a kayar, erişim sürer.
+    # Yalnız yol testi (pc-personel → dış web) ve maliyet açısından fark edilir.
+    steps:
+      - {device: edge1, frr: [route-map TT-IN permit 10, set local-preference 50]}
+    truth:
+      - {fault_class: bgp_policy, device: edge1, interface: null}
+    known_fix:
+      frr_changes: [{device: edge1, lines: [route-map TT-IN permit 10, set local-preference 200]}]
+
+  - id: B6-personel-yanlis-vlan
+    family: vlan_mismatch
+    difficulty: orta
+    # Erişim switch'inde personel portu (eth2) yanlışlıkla misafir VLAN'ına alınır: PC ağ geçidine ulaşamaz.
+    steps:
+      - {device: sw-erisim, netns: [bridge, vlan, del, dev, eth2, vid, "10"]}
+      - {device: sw-erisim, netns: [bridge, vlan, add, dev, eth2, vid, "20", pvid, untagged]}
+    truth:
+      - {fault_class: vlan_mismatch, device: sw-erisim, interface: eth2}
+    known_fix:
+      link_actions: [{device: sw-erisim, interface: eth2, action: set_access_vlan, value: 10}]
+    cleanup:
+      - {device: sw-erisim, netns: [bridge, vlan, del, dev, eth2, vid, "20"]}
+      - {device: sw-erisim, netns: [bridge, vlan, add, dev, eth2, vid, "10", pvid, untagged]}
+
+  - id: B7-coklu-ariza
+    family: multi
+    difficulty: zor
+    # İzmir Metro hattı düşer (ATM 4G'ye geçer) ve aynı anda misafir VLAN'ı açık bırakılmış
+    steps:
+      - {device: sube-izm, netns: [ip, link, set, eth1, down]}
+      - device: fw-ic
+        nft: ['insert rule inet filter forward iifname "eth4.20" accept comment "gecici test"']
+    truth:
+      - {fault_class: interface_down, device: sube-izm, interface: eth1}
+      - {fault_class: firewall_rule, device: fw-ic, interface: null}
+    known_fix:
+      link_actions: [{device: sube-izm, interface: eth1, action: link_up}]
+      fw_changes:
+        - device: fw-ic
+          lines: ['insert rule inet filter forward iifname "eth4.20" ip daddr 10.0.0.0/8 counter drop']
