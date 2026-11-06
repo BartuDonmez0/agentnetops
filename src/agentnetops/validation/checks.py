@@ -235,6 +235,7 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
             results.append(CheckResult(f"syslog:{dev}->{sl['collector']}", ok,
                                        "SIEM'e ulaştı" if ok else "SIEM'de görünmedi"))
     results += _aaa_checks(runner, intent)
+    results += _ipv6_checks(runner, intent)
     # Yüksek erişilebilirlik: VRRP sanal IP'leri aktif cihazda (pasifte değil), oturum tablosu pasife akıyor
     for pair in intent.raw.get("ha", []):
         act, sb = pair["active"], pair["standby"]
@@ -262,6 +263,39 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
         detail = ("açık" if is_open else "kapalı") + f", beklenen {'açık' if want_open else 'kapalı'}"
         results.append(CheckResult(name, is_open == want_open, detail))
     return results
+
+
+def _ipv6_checks(runner: DockerRunner, intent: Intent) -> list[CheckResult]:
+    """Çift yığın kenar: IPv6 BGP oturumları, OSPFv3 komşulukları, varsayılan IPv6 rotası, IPv6 erişimi."""
+    exp = intent.raw.get("ipv6", {}).get("expected", {})
+    out: list[CheckResult] = []
+    for device, peers in exp.get("bgp_established", {}).items():
+        try:
+            data = json.loads(runner.vtysh(device, "show bgp ipv6 unicast summary json") or "{}")
+        except (RunnerError, json.JSONDecodeError) as exc:
+            out.append(CheckResult(f"bgp6:{device}", False, str(exc)))
+            continue
+        up = {ip for ip, p in data.get("peers", {}).items() if p.get("state") == "Established"}
+        missing = sorted(set(peers) - up)
+        out.append(CheckResult(f"bgp6:{device}", not missing, f"eksik: {missing}" if missing else "tamam"))
+    for device, want in exp.get("ospf6_full_neighbors", {}).items():
+        try:
+            data = json.loads(runner.vtysh(device, "show ipv6 ospf6 neighbor json") or "{}")
+        except (RunnerError, json.JSONDecodeError) as exc:
+            out.append(CheckResult(f"ospf6:{device}", False, str(exc)))
+            continue
+        got = sum(1 for n in data.get("neighbors", []) if str(n.get("state", "")).startswith("Full"))
+        out.append(CheckResult(f"ospf6:{device}", got >= want, f"Full {got}/{want}"))
+    for device in exp.get("default_route_on", []):
+        try:
+            data = json.loads(runner.vtysh(device, "show ipv6 route ::/0 json") or "{}")
+            out.append(CheckResult(f"default6:{device}", bool(data.get("::/0"))))
+        except (RunnerError, json.JSONDecodeError) as exc:
+            out.append(CheckResult(f"default6:{device}", False, str(exc)))
+    for r in exp.get("reachability", []):
+        loss = _ping(runner, r["source"], r["target"])
+        out.append(CheckResult(f"reach6:{r['source']}->{r['target']}", loss == 0.0, f"kayıp %{loss * 100:.0f}"))
+    return out
 
 
 def mgmt_targets(intent: Intent) -> list[tuple[str, str, str]]:

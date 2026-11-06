@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import incidents
 from .store import Store
 
 
-def serve(store: Store, host: str = "127.0.0.1", port: int = 9500) -> None:
+def serve(store: Store, policy: dict, host: str = "127.0.0.1", port: int = 9500) -> None:
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             if self.path != "/alert":
@@ -22,7 +23,9 @@ def serve(store: Store, host: str = "127.0.0.1", port: int = 9500) -> None:
                 return
             for alert in payload.get("alerts", []):
                 if alert.get("status") == "firing":
-                    store.add_alert(alert.get("fingerprint", ""), alert)
+                    incidents.open_from_alert(store, alert, policy)
+                elif alert.get("status") == "resolved":
+                    incidents.resolve_from_alert(store, alert)
             self.send_response(204)
             self.end_headers()
 

@@ -439,3 +439,33 @@ def test_dot1x_ports_locked_and_supplicants_have_certs():
             assert INTENT.hosts[host]["dot1x"]["identity"] in wpa and "eap=TLS" in wpa
             assert f"runtime/pki/{host}-8021x.key:/etc/pki/8021x.key:ro" in nodes[host]["binds"]
     assert "default_eap_type = tls" in (LAB / "configs" / "aaa" / "eap").read_text()
+
+
+def test_ipv6_dual_stack_edge_consistent():
+    """IPv6 kenar: arayüz adresleri, OSPFv3 zamanlayıcı/maliyet, BGP IPv6 oturumları iki uçta, IPv6 VIP, firewall."""
+    v6 = INTENT.raw["ipv6"]
+    d = INTENT.defaults
+    for l in v6["links"]:
+        for me in ("a", "b"):
+            node, ifc = l[me].split(":")
+            if node not in INTENT.devices:
+                continue
+            block = _iface_block(node, ifc)
+            assert f"ipv6 address {l[me + '_ip']}/64" in block, (node, ifc)
+            if l["protocol"] == "ospf6":
+                assert f"ipv6 ospf6 cost {l.get('cost', d['ospf_cost'])}" in block, (node, ifc)
+                assert f"ipv6 ospf6 dead-interval {d['ospf_dead']}" in block
+    for device, peers in v6["expected"]["bgp_established"].items():
+        conf = _frr(device)
+        af = conf.split(" address-family ipv6 unicast")[1].split("exit-address-family")[0]
+        for peer in peers:
+            assert f"neighbor {peer} remote-as" in conf and f"neighbor {peer} activate" in af, (device, peer)
+        for name in re.findall(r"route-map (\S+) (?:in|out)$", af, re.M):
+            assert re.search(rf"^route-map {name} permit 10\n match ipv6 address prefix-list ", conf, re.M), name
+    for dev in ("edge1", "edge2"):
+        assert "network 2001:db8:a000::/48" in _frr(dev) and "ipv6 route 2001:db8:a000::/48 Null0" in _frr(dev)
+    for dev in ("fw-dis", "fw-dis2"):
+        assert f"{v6['vrrp']['DMZ_ON']} dev eth3" in (LAB / "configs" / dev / "keepalived.conf").read_text()
+        nft = (LAB / "configs" / dev / "nftables.nft").read_text()
+        assert "ip6 daddr $WAF6 tcp dport { 8080, 8443 } accept" in nft and "ipv6-icmp accept" in nft
+    assert "ipv6 ospf6 cost" in (LAB / "configs" / "ha.sh").read_text()

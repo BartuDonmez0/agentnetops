@@ -51,6 +51,17 @@ for link in it["links"]:
             subifs.setdefault(node, []).append((parent, int(vid)))
 ha_devs = {d for p in it.get("ha", []) for d in (p["active"], p["standby"])}
 oob, aaa = it.get("oob", {}), it.get("aaa", {})
+v6 = it.get("ipv6", {})
+v6_devs = {ep.split(":")[0] for l in v6.get("links", []) for ep in (l["a"], l["b"])}
+v6_host: dict[str, tuple[str, str, str]] = {}   # uç sistem → (arayüz, adres, ağ geçidi)
+for l in v6.get("links", []):
+    for me, other in (("a", "b"), ("b", "a")):
+        node, ifc = l[me].split(":")
+        if node in it["hosts"] and node not in v6_host:
+            v6_host[node] = (ifc, l[f"{me}_ip"], l[f"{other}_ip"])
+for h, (ifc, ip, _) in list(v6_host.items()):   # HA segmenti: ağ geçidi VRRP'nin IPv6 sanal adresi
+    if it["hosts"][h].get("gateway_ip"):
+        v6_host[h] = (ifc, ip, next(iter(v6.get("vrrp", {}).values())).split("/")[0])
 for d in it["devices"]:
     w(f"    {d}:")
     w("      image: agentnetops/frr-sec:10.2.1")   # FRR + nftables + tcpdump + strongSwan + keepalived
@@ -88,6 +99,8 @@ for d in it["devices"]:
     else:
         w("        - syslogd -l 6 -O /proc/1/fd/1")
     w("        - ip route del default dev eth0")
+    if d in v6_devs:   # IPv6 yönlendirme (çift yığın kenar)
+        w("        - sysctl -w net.ipv6.conf.all.forwarding=1")
     if d in oob.get("members", {}):   # yönetim portu ayrı VRF'te: veri düzleminde yönetim ağına rota yok
         w(f"        - ip link add {oob['vrf']} type vrf table 1000")
         w(f"        - ip link set {oob['vrf']} up")
@@ -205,6 +218,15 @@ for h, info in it["hosts"].items():
         w(f"        - ip addr add {ip}/{pl} dev {ifc}")
         w("        - ip route del default")
         w(f"        - ip route add default via {gwip} dev {ifc}")
+        if h in v6_host:   # IPv6: adres, ağ geçidi (VRRP sanal adresi) ve nginx'in IPv6'da da dinlemesi
+            _, ip6, gw6 = v6_host[h]
+            w(f"        - ip -6 addr add {ip6}/64 dev {ifc}")
+            w(f"        - ip -6 route add default via {gw6} dev {ifc}")
+            conf = "/etc/nginx/conf.d/default.conf"   # imaj bu dosyayı açılışta şablondan üretir: önce bekle
+            six = ("sed -i -e 's/listen 8080 default_server;/& listen [::]:8080 default_server;/'"
+                   " -e 's/listen 8443 ssl;/& listen [::]:8443 ssl;/'")
+            w(f'        - sh -c "for i in $(seq 50); do grep -q \'listen 8443 ssl\' {conf} && break; sleep 0.2; done;'
+              f' {six} {conf}; nginx -s reload"')
         continue
     w(f"    {h}:")
     img = ("agentnetops/aaa:1" if "radius" in runs else "agentnetops/svc:1" if set(runs) & {"dns", "ntp"}
@@ -251,6 +273,10 @@ for h, info in it["hosts"].items():
     w(f"        - ip addr add {ip}/{pl} dev {ifc}")
     w("        - ip route del default")
     w(f"        - ip route add default via {gwip} dev {ifc}")
+    if h in v6_host:
+        _, ip6, gw6 = v6_host[h]
+        w(f"        - ip -6 addr add {ip6}/64 dev {ifc}")
+        w(f"        - ip -6 route add default via {gw6} dev {ifc}")
     srv = oob.get("servers", {}).get(h)
     if srv:   # OOB'deki ikinci arayüz (yönlendirme yok: jump iki ağ arasında paket geçirmez)
         w(f"        - ip addr add {srv['address']}/{oob['subnet'].split('/')[1]} dev {srv['iface']}")

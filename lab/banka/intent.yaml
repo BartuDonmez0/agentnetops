@@ -5,6 +5,7 @@
 #
 # Tasarım:
 #   - İnternet kenarı: üç operatörden eBGP (TT ana, Vodafone yedek, Turkcell ikinci yedek), çift kenar router.
+#   - IPv6 çift yığın internet kenarından DMZ ön segmentine kadar (iç ağ IPv4).
 #   - Çevre firewall: internet / DMZ (ön: WAF, uygulama: web) / iç bölge; NAT yalnız internete.
 #     Aktif/pasif HA çifti (fw-dis + fw-dis2): DMZ ağ geçidi VRRP sanal IP'si (keepalived), oturum ve NAT tablosu
 #     ayrı HA hattından conntrackd ile senkron; pasif cihaz OSPF'te yüksek maliyetle bekler.
@@ -322,6 +323,25 @@ slo:
   - {service: fkm-replikasyon, desc: "Felaket kurtarma merkezine veritabanı replikasyonu", objective: 0.995,
      flows: ["cbs-db>10.40.1.10:5432"]}
 
+# Olay yönetimi (ITIL 4): öncelik = etki × aciliyet. Etki iş servisinden (SLO alarmlarının service etiketi) ya da
+# alarm türünden; aciliyet alarm şiddetinden. Hedefler dakika: üstlenme (ack) ve çözüm (resolve).
+incident:
+  impact: {internet-bankaciligi: yuksek, atm-otorizasyon: yuksek, sube-core-banking: yuksek, swift: yuksek,
+           fkm-replikasyon: orta}
+  impact_by_kind: {security: yuksek}      # segmentasyon ihlali: servis kesintisi olmasa da yüksek etki
+  default_impact: orta                     # altyapı alarmı (yedekli ağda tek arıza): servis etkisi henüz yok
+  matrix:
+    yuksek: {critical: P1, warning: P2}
+    orta: {critical: P2, warning: P3}
+    dusuk: {critical: P3, warning: P4}
+  targets:
+    P1: {ack_min: 5, resolve_min: 60}
+    P2: {ack_min: 15, resolve_min: 240}
+    P3: {ack_min: 60, resolve_min: 1440}
+    P4: {ack_min: 240, resolve_min: 4320}
+  regulatory:
+    P1: "Önemli bilgi sistemleri olayı: BDDK bildirim değerlendirmesi (bankanın BS olay yönetimi prosedürü)"
+
 # Yüksek erişilebilirlik çiftleri: VRRP (keepalived) sanal IP'leri ve oturum senkronu (conntrackd, FTFW)
 ha:
   - name: cevre-fw
@@ -368,6 +388,40 @@ l3vpn:
     route_reflector: tt-mp1
     transport: 10.33.0.0/24
     ce: {tt-mpe1: [wan1], tt-mpe2: [sube-ank, dr-rtr], tt-mpe3: [sube-brs]}
+
+# IPv6 (çift yığın) internete açık katmanda: operatörler, internet kenarı, çevre firewall çifti ve DMZ ön segmenti.
+# İç ağ IPv4 kalır (yaygın banka tasarımı: IPv6 DMZ'de sonlanır, WAF arka uca IPv4 ile gider). Belge aralığı
+# (RFC 3849). Linkler intent links'teki arayüzlerin IPv6 adresleri; ospf6: iç OSPFv3 linki (maliyet IPv4 ile aynı).
+ipv6:
+  public_prefixes: {65010: ["2001:db8:a000::/48"], 65000: ["2001:db8:ffff::/64"]}
+  links:
+    - {a: inet:eth1, a_ip: "2001:db8:100:1::1", b: tt-pe:eth1, b_ip: "2001:db8:100:1::2", subnet: "2001:db8:100:1::/64", protocol: ebgp}
+    - {a: inet:eth2, a_ip: "2001:db8:100:2::1", b: vf-pe:eth1, b_ip: "2001:db8:100:2::2", subnet: "2001:db8:100:2::/64", protocol: ebgp}
+    - {a: inet:eth3, a_ip: "2001:db8:100:3::1", b: tc-pe:eth1, b_ip: "2001:db8:100:3::2", subnet: "2001:db8:100:3::/64", protocol: ebgp}
+    - {a: inet:eth4, a_ip: "2001:db8:ffff::1", b: dis-web:eth1, b_ip: "2001:db8:ffff::10", subnet: "2001:db8:ffff::/64", protocol: access}
+    - {a: tt-pe:eth2, a_ip: "2001:db8:200:1::1", b: edge1:eth1, b_ip: "2001:db8:200:1::2", subnet: "2001:db8:200:1::/64", protocol: ebgp}
+    - {a: vf-pe:eth2, a_ip: "2001:db8:200:2::1", b: edge2:eth1, b_ip: "2001:db8:200:2::2", subnet: "2001:db8:200:2::/64", protocol: ebgp}
+    - {a: tc-pe:eth2, a_ip: "2001:db8:200:3::1", b: edge2:eth2, b_ip: "2001:db8:200:3::2", subnet: "2001:db8:200:3::/64", protocol: ebgp}
+    - {a: edge1:eth2, a_ip: "2001:db8:a000:f001::1", b: edge2:eth3, b_ip: "2001:db8:a000:f001::2", subnet: "2001:db8:a000:f001::/64", protocol: ospf6}
+    - {a: edge1:eth3, a_ip: "2001:db8:a000:f002::1", b: fw-dis:eth1, b_ip: "2001:db8:a000:f002::2", subnet: "2001:db8:a000:f002::/64", protocol: ospf6}
+    - {a: edge2:eth4, a_ip: "2001:db8:a000:f003::1", b: fw-dis:eth2, b_ip: "2001:db8:a000:f003::2", subnet: "2001:db8:a000:f003::/64", protocol: ospf6}
+    - {a: edge1:eth4, a_ip: "2001:db8:a000:f004::1", b: fw-dis2:eth1, b_ip: "2001:db8:a000:f004::2", subnet: "2001:db8:a000:f004::/64", protocol: ospf6, cost: 50}
+    - {a: edge2:eth5, a_ip: "2001:db8:a000:f005::1", b: fw-dis2:eth2, b_ip: "2001:db8:a000:f005::2", subnet: "2001:db8:a000:f005::/64", protocol: ospf6, cost: 50}
+    - {a: fw-dis:eth3, a_ip: "2001:db8:a000:10::2", b: waf:eth1, b_ip: "2001:db8:a000:10::10", subnet: "2001:db8:a000:10::/64", protocol: access}
+    - {a: fw-dis2:eth3, a_ip: "2001:db8:a000:10::3", b: waf:eth1, b_ip: "2001:db8:a000:10::10", subnet: "2001:db8:a000:10::/64", protocol: access, cost: 50}
+  vrrp: {DMZ_ON: "2001:db8:a000:10::1/64"}     # DMZ ön segmentinin IPv6 ağ geçidi (IPv4 VIP ile aynı VRRP örneği)
+  expected:
+    bgp_established:
+      inet: ["2001:db8:100:1::2", "2001:db8:100:2::2", "2001:db8:100:3::2"]
+      tt-pe: ["2001:db8:100:1::1", "2001:db8:200:1::2"]
+      vf-pe: ["2001:db8:100:2::1", "2001:db8:200:2::2"]
+      tc-pe: ["2001:db8:100:3::1", "2001:db8:200:3::2"]
+      edge1: ["2001:db8:200:1::1", "2001:db8:a000:f001::2"]
+      edge2: ["2001:db8:200:2::1", "2001:db8:200:3::1", "2001:db8:a000:f001::1"]
+    ospf6_full_neighbors: {edge1: 3, edge2: 3, fw-dis: 2, fw-dis2: 2}
+    default_route_on: [edge1, edge2, fw-dis, fw-dis2]
+    reachability:
+      - {source: dis-web, target: "2001:db8:a000:10::10"}   # internet → WAF (IPv6)
 
 # Bankanın internete duyurduğu tek önek: 198.51.100.0/24 (DMZ ön /28, DMZ uygulama /28, NAT havuzu /28 içinde).
 public_prefixes: {65010: [198.51.100.0/24], 65000: [203.0.113.0/24]}
@@ -443,6 +497,7 @@ expected:
   # İnternet bankacılığı L7: geçerli sertifikayla HTTPS, HTTP → HTTPS, eski TLS reddi, WAF'ın saldırıyı engellemesi
   web:
     - {source: dis-web, url: "https://ibank.bankaa.com.tr/", resolve: 198.51.100.10, status: 200, body: "dmz-web ok", desc: "HTTPS (iç CA)"}
+    - {source: dis-web, url: "https://ibank.bankaa.com.tr/", resolve: "[2001:db8:a000:10::10]", status: 200, body: "dmz-web ok", desc: "HTTPS (IPv6)"}
     - {source: dis-web, url: "http://ibank.bankaa.com.tr/", resolve: 198.51.100.10, status: 301, desc: "HTTP → HTTPS"}
     - {source: dis-web, url: "https://ibank.bankaa.com.tr/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", resolve: 198.51.100.10, status: 403, desc: "XSS engeli"}
     - {source: dis-web, url: "https://ibank.bankaa.com.tr/?id=1%27%20OR%20%271%27%3D%271", resolve: 198.51.100.10, status: 403, desc: "SQL injection engeli"}
