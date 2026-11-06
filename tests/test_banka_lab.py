@@ -47,10 +47,17 @@ def test_physical_links_match_topology():
     assert topo == l3 | l2
 
 
+def _shared(l, ep) -> bool:
+    """Paylaşımlı L2 segmentinde (HA) uç sistemin arayüzü iki firewall'a da bağlıdır."""
+    return bool(l.via) and ep.node in INTENT.hosts and not l.vlan
+
+
 def test_no_interface_used_twice():
     seen = set()
     for l in INTENT.links:
         for ep in (l.a, l.b):
+            if _shared(l, ep):
+                continue
             key = (ep.node, ep.interface)
             assert key not in seen, key
             seen.add(key)
@@ -62,12 +69,13 @@ def test_link_ips_in_subnet_and_unique():
         net = ipaddress.ip_network(l.subnet)
         for ep in (l.a, l.b):
             assert ipaddress.ip_address(ep.ip) in net, l
-            ips.append(ep.ip)
+            if not _shared(l, ep):
+                ips.append(ep.ip)
     assert len(ips) == len(set(ips))
 
 
 def test_subnets_do_not_overlap():
-    nets = [ipaddress.ip_network(l.subnet) for l in INTENT.links]
+    nets = list(dict.fromkeys(ipaddress.ip_network(l.subnet) for l in INTENT.links))   # HA segmenti bir kez
     for i, a in enumerate(nets):
         for b in nets[i + 1:]:
             assert not a.overlaps(b), (a, b)
@@ -258,9 +266,13 @@ def test_expected_references_known_nodes_and_addresses():
 
 def test_hosts_have_gateway_on_link():
     for host, info in INTENT.hosts.items():
-        (link,) = INTENT.links_of(host)
-        assert link.other(host).node == info["gateway"], host
-        assert link.b.ip == info["address"] or link.a.ip == info["address"], host
+        links = INTENT.links_of(host)
+        assert info["gateway"] in {l.other(host).node for l in links}, host
+        assert all(info["address"] in (l.a.ip, l.b.ip) for l in links), host
+        if len(links) > 1:          # HA segmenti: ağ geçidi VRRP sanal IP'si, segmentin içinde
+            vips = {v["vip"] for p in INTENT.raw["ha"] for v in p["vrrp"]}
+            assert any(ipaddress.ip_address(info["gateway_ip"]) in ipaddress.ip_network(v, strict=False)
+                       and v.startswith(info["gateway_ip"] + "/") for v in vips), host
 
 
 def test_twin_keeps_host_service_binds(tmp_path):
@@ -303,3 +315,26 @@ def test_branch_firewall_wan_zone_includes_tunnels():
         wan = INTENT.firewalls[dev]["zones"]["wan"]
         assert any(i.startswith("ipsec") for i in wan), dev
         assert all(i in (LAB / "configs" / dev / "nftables.nft").read_text() for i in wan), dev
+
+
+def test_ha_pair_vrrp_and_conntrackd_consistent():
+    """HA çifti: aynı VRRP örnekleri, aktifin önceliği yüksek, senkron adresleri HA hattında, sanal IP'ler segmentte."""
+    for p in INTENT.raw["ha"]:
+        act, sb = p["active"], p["standby"]
+        assert p["priority"][act] > p["priority"][sb]
+        for dev in (act, sb):
+            k = (LAB / "configs" / dev / "keepalived.conf").read_text()
+            c = (LAB / "configs" / dev / "conntrackd.conf").read_text()
+            for v in p["vrrp"]:
+                assert f"virtual_router_id {v['vrid']}" in k and f"{v['vip']} dev {v['iface']}" in k, dev
+                assert f"interface {v['iface']}" in k
+            assert f"priority {p['priority'][dev]}" in k
+            binds = str(TOPO["topology"]["nodes"][dev]["binds"])
+            assert "track_script" in k and "ospf-ok.sh" in binds   # VRRP yönlendirme sağlığına bağlı
+            ha = (LAB / "configs" / "ha.sh").read_text()   # pasif cihaz trafik çekmez (asimetrik yol yok)
+            assert "max-metric router-lsa administrative" in ha and "65535" in ha
+            assert f"IPv4_address {p['sync']['addr'][dev]}" in c and f"Interface {p['sync']['iface']}" in c
+            execs = TOPO["topology"]["nodes"][dev]["exec"]
+            assert any(e.startswith("keepalived") for e in execs) and any("conntrackd -d" in e for e in execs)
+        # pasif cihaz OSPF'te pahalı: trafik normalde aktiften akar
+        assert "ip ospf cost 50" in _iface_block(sb, "eth1") and "ip ospf cost 10" in _iface_block(act, "eth1")

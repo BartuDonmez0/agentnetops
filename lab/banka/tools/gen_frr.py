@@ -51,10 +51,14 @@ for dev in GEN:
             continue
         if link["protocol"] == "ospf":
             out += [" ip ospf network point-to-point", f" ip ospf hello-interval {D['ospf_hello']}",
-                    f" ip ospf dead-interval {D['ospf_dead']}", f" ip ospf cost {link.get('cost') or D['ospf_cost']}"]
+                    f" ip ospf dead-interval {D['ospf_dead']}", f" ip ospf cost {link.get('cost') or D['ospf_cost']}",
+                    " ip ospf retransmit-interval 1"]   # kaybolan LSA güncellemesi 5 sn değil 1 sn sonra yeniden
         else:
             out.append(" ip ospf passive")
         out.append("!")
-    out += ["router ospf", f" ospf router-id {info['loopback']}", " log-adjacency-changes detail", "!"]
+    out += ["router ospf", f" ospf router-id {info['loopback']}", " log-adjacency-changes detail",
+            # hızlı yakınsama (FRR varsayılanı 5 sn'ye kadar): SPF 0/50/1000 ms, LSA üretimi 50 ms,
+            # kabul 10 ms (RFC 2328: MinLSArrival < MinLSInterval)
+            " timers throttle spf 0 50 1000", " timers throttle lsa all 50", " timers lsa min-arrival 10", "!"]
     open(f"{B}/configs/{dev}/frr.conf", "w").write("\n".join(out) + "\n")
     print(dev, len(ifs))

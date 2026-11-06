@@ -6,6 +6,8 @@
 # Tasarım:
 #   - İnternet kenarı: üç operatörden eBGP (TT ana, Vodafone yedek, Turkcell ikinci yedek), çift kenar router.
 #   - Çevre firewall: internet / DMZ (ön: WAF, uygulama: web) / iç bölge; NAT yalnız internete.
+#     Aktif/pasif HA çifti (fw-dis + fw-dis2): DMZ ağ geçidi VRRP sanal IP'si (keepalived), oturum ve NAT tablosu
+#     ayrı HA hattından conntrackd ile senkron; pasif cihaz OSPF'te yüksek maliyetle bekler.
 #   - İnternet bankacılığı: TLS internetten WAF'ta sonlanır (ModSecurity + OWASP CRS), WAF → web sunucusu da TLS;
 #     internet web sunucusuna ve core banking'e doğrudan ulaşamaz. Sertifikalar iç CA'dan, lab kurulurken üretilir.
 #   - Çekirdek: çift çekirdek, OSPF alan 0, açık maliyetler.
@@ -47,6 +49,7 @@ devices:
   edge1:    {asn: 65010, role: internet-edge,   site: istanbul, loopback: 10.255.10.1}
   edge2:    {asn: 65010, role: internet-edge,   site: istanbul, loopback: 10.255.10.2}
   fw-dis:   {role: firewall-perimeter,          site: istanbul, loopback: 10.255.10.3}
+  fw-dis2:  {role: firewall-perimeter,          site: istanbul, loopback: 10.255.10.10}
   core1:    {role: core,                        site: istanbul, loopback: 10.255.10.4}
   core2:    {role: core,                        site: istanbul, loopback: 10.255.10.5}
   fw-ic:    {role: firewall-campus,             site: istanbul, loopback: 10.255.10.6}
@@ -66,6 +69,8 @@ switches:
               ports: {eth1: {mode: trunk, vlans: [10, 20]}, eth2: {mode: access, vlan: 10},
                       eth3: {mode: access, vlan: 20}}}
   ap1:       {role: wifi-ap, site: istanbul, ssid: BankaA-Misafir, vlan: 20}
+  dmz-sw:    {role: dmz-switch, site: istanbul}       # DMZ ön segmenti: fw-dis, fw-dis2, WAF (VLAN'sız köprü)
+  dmzapp-sw: {role: dmz-switch, site: istanbul}       # DMZ uygulama segmenti: fw-dis, fw-dis2, web sunucusu
   sw-ank:    {role: branch-switch, site: ankara, vlans: {110: gise, 120: atm, 130: cctv},
               ports: {eth1: {mode: trunk, vlans: [110, 120, 130]}, eth2: {mode: access, vlan: 110},
                       eth3: {mode: access, vlan: 120}, eth4: {mode: access, vlan: 130}}}
@@ -85,9 +90,9 @@ switches:
 # Uç sistemler. service: dinlenen TCP portu (nginx; gerçek uygulamanın portunu temsil eder).
 hosts:
   dis-web:      {address: 203.0.113.10, gateway: inet,     site: internet, desc: "internetteki bir web sitesi", service: 80}
-  waf:          {address: 198.51.100.10, gateway: fw-dis,  site: istanbul, desc: "WAF / ters vekil: TLS sonlandırma + ModSecurity (OWASP CRS)",
+  waf:          {address: 198.51.100.10, gateway: fw-dis,  gateway_ip: 198.51.100.1, site: istanbul, desc: "WAF / ters vekil: TLS sonlandırma + ModSecurity (OWASP CRS)",
                  service: 443, ports: [80, 443], image: waf, tls: {names: [ibank.bankaa.com.tr]}}
-  dmz-web:      {address: 198.51.100.18, gateway: fw-dis,  site: istanbul, desc: "internet bankacılığı web sunucusu (DMZ uygulama segmenti)",
+  dmz-web:      {address: 198.51.100.18, gateway: fw-dis,  gateway_ip: 198.51.100.17, site: istanbul, desc: "internet bankacılığı web sunucusu (DMZ uygulama segmenti)",
                  service: 8443, tls: {names: [dmz-web.banka.local]}}
   cbs-app:      {address: 10.50.0.10, gateway: fw-dc,      site: istanbul, desc: "core banking uygulama sunucusu", service: 8080}
   cbs-db:       {address: 10.51.0.10, gateway: fw-dc,      site: istanbul, desc: "core banking veritabanı (PostgreSQL)", service: 5432}
@@ -126,8 +131,18 @@ links:
   - {a: edge1:eth2, a_ip: 10.10.0.1, b: edge2:eth3, b_ip: 10.10.0.2, subnet: 10.10.0.0/30, protocol: ospf}
   - {a: edge1:eth3, a_ip: 10.10.0.5, b: fw-dis:eth1, b_ip: 10.10.0.6, subnet: 10.10.0.4/30, protocol: ospf}
   - {a: edge2:eth4, a_ip: 10.10.0.9, b: fw-dis:eth2, b_ip: 10.10.0.10, subnet: 10.10.0.8/30, protocol: ospf}
-  - {a: fw-dis:eth3, a_ip: 198.51.100.1, b: waf:eth1, b_ip: 198.51.100.10, subnet: 198.51.100.0/28, protocol: access}
-  - {a: fw-dis:eth6, a_ip: 198.51.100.17, b: dmz-web:eth1, b_ip: 198.51.100.18, subnet: 198.51.100.16/28, protocol: access}
+  # DMZ segmentleri paylaşımlı L2 (switch üzerinden); ağ geçidi VRRP sanal IP'si (.1 ve .17), firewall'ların gerçek
+  # adresleri ayrı. Uç sistem iki firewall'a da aynı arayüzden bağlıdır (via: segment switch'i).
+  - {a: fw-dis:eth3, a_ip: 198.51.100.2, b: waf:eth1, b_ip: 198.51.100.10, subnet: 198.51.100.0/28, protocol: access, via: dmz-sw}
+  - {a: fw-dis2:eth3, a_ip: 198.51.100.3, b: waf:eth1, b_ip: 198.51.100.10, subnet: 198.51.100.0/28, protocol: access, via: dmz-sw, cost: 50}
+  - {a: fw-dis:eth6, a_ip: 198.51.100.19, b: dmz-web:eth1, b_ip: 198.51.100.18, subnet: 198.51.100.16/28, protocol: access, via: dmzapp-sw}
+  - {a: fw-dis2:eth6, a_ip: 198.51.100.20, b: dmz-web:eth1, b_ip: 198.51.100.18, subnet: 198.51.100.16/28, protocol: access, via: dmzapp-sw, cost: 50}
+  # Pasif çevre firewall'u: kenar ve çekirdeğe yüksek maliyetle; HA hattı yalnız oturum senkronu (OSPF yok)
+  - {a: edge1:eth4, a_ip: 10.10.0.13, b: fw-dis2:eth1, b_ip: 10.10.0.14, subnet: 10.10.0.12/30, protocol: ospf, cost: 50}
+  - {a: edge2:eth5, a_ip: 10.10.0.17, b: fw-dis2:eth2, b_ip: 10.10.0.18, subnet: 10.10.0.16/30, protocol: ospf, cost: 50}
+  - {a: fw-dis2:eth4, a_ip: 10.10.1.13, b: core1:eth6, b_ip: 10.10.1.14, subnet: 10.10.1.12/30, protocol: ospf, cost: 50}
+  - {a: fw-dis2:eth5, a_ip: 10.10.1.17, b: core2:eth6, b_ip: 10.10.1.18, subnet: 10.10.1.16/30, protocol: ospf, cost: 50}
+  - {a: fw-dis:eth7, a_ip: 10.10.9.1, b: fw-dis2:eth7, b_ip: 10.10.9.2, subnet: 10.10.9.0/30, protocol: ha}
   # Çekirdek: core1 ana, core2 yedek (çevre firewall'a yüksek maliyet)
   - {a: fw-dis:eth4, a_ip: 10.10.1.1, b: core1:eth1, b_ip: 10.10.1.2, subnet: 10.10.1.0/30, protocol: ospf}
   - {a: fw-dis:eth5, a_ip: 10.10.1.5, b: core2:eth1, b_ip: 10.10.1.6, subnet: 10.10.1.4/30, protocol: ospf, cost: 30}
@@ -190,6 +205,12 @@ links:
 
 # L2 kablolama (IP'siz): firewall trunk'ları switch'lere, switch'lerden uç sistemlere.
 cabling:
+  - {a: fw-dis:eth3, b: dmz-sw:eth1, mode: segment}
+  - {a: fw-dis2:eth3, b: dmz-sw:eth2, mode: segment}
+  - {a: dmz-sw:eth3, b: waf:eth1, mode: segment}
+  - {a: fw-dis:eth6, b: dmzapp-sw:eth1, mode: segment}
+  - {a: fw-dis2:eth6, b: dmzapp-sw:eth2, mode: segment}
+  - {a: dmzapp-sw:eth3, b: dmz-web:eth1, mode: segment}
   - {a: fw-ic:eth3, b: sw-erisim:eth1, mode: trunk, vlans: [10, 20]}
   - {a: sw-erisim:eth2, b: pc-personel:eth1, mode: access, vlan: 10}
   - {a: sw-erisim:eth3, b: ap1:eth1, mode: access, vlan: 20}
@@ -217,7 +238,11 @@ cabling:
 # Politika bunu kullanarak önerilen bir izin kuralının beklenen "deny" akışlarından birini açıp açmadığına bakar.
 firewalls:
   fw-dis:
-    zones: {internet: [eth1, eth2], dmz: [eth3], dmz-uygulama: [eth6], ic: [eth4, eth5]}
+    zones: {internet: [eth1, eth2], dmz: [eth3], dmz-uygulama: [eth6], ic: [eth4, eth5], ha: [eth7]}
+    remote: {ic: [10.0.0.0/8], internet: [0.0.0.0/0]}
+    nat: {source: 10.0.0.0/8, to: 198.51.100.65, pool: 198.51.100.64/28, out: [eth1, eth2]}
+  fw-dis2:
+    zones: {internet: [eth1, eth2], dmz: [eth3], dmz-uygulama: [eth6], ic: [eth4, eth5], ha: [eth7]}
     remote: {ic: [10.0.0.0/8], internet: [0.0.0.0/0]}
     nat: {source: 10.0.0.0/8, to: 198.51.100.65, pool: 198.51.100.64/28, out: [eth1, eth2]}
   fw-ic:
@@ -255,12 +280,24 @@ slo:
   - {service: fkm-replikasyon, desc: "Felaket kurtarma merkezine veritabanı replikasyonu", objective: 0.995,
      flows: ["cbs-db>10.40.1.10:5432"]}
 
+# Yüksek erişilebilirlik çiftleri: VRRP (keepalived) sanal IP'leri ve oturum senkronu (conntrackd, FTFW)
+ha:
+  - name: cevre-fw
+    active: fw-dis
+    standby: fw-dis2
+    sync: {iface: eth7, addr: {fw-dis: 10.10.9.1, fw-dis2: 10.10.9.2}}
+    priority: {fw-dis: 150, fw-dis2: 100}
+    vrrp:
+      - {name: DMZ_ON, iface: eth3, vrid: 10, vip: 198.51.100.1/28}
+      - {name: DMZ_APP, iface: eth6, vrid: 11, vip: 198.51.100.17/28}
+    track: [eth1, eth2, eth4]
+
 # Bankanın internete duyurduğu tek önek: 198.51.100.0/24 (DMZ ön /28, DMZ uygulama /28, NAT havuzu /28 içinde).
 public_prefixes: {65010: [198.51.100.0/24], 65000: [203.0.113.0/24]}
 
 # Doğrulamanın "ağ sağlıklı" tanımı. Dijital ikizde bunların HEPSİ geçmeli.
 expected:
-  ospf_full_neighbors: {edge1: 2, edge2: 2, fw-dis: 4, core1: 5, core2: 5, fw-ic: 2, fw-dc: 2, wan1: 7, wan2: 7,
+  ospf_full_neighbors: {edge1: 3, edge2: 3, fw-dis: 4, fw-dis2: 4, core1: 6, core2: 6, fw-ic: 2, fw-dc: 2, wan1: 7, wan2: 7,
                         sube-ank: 2, sube-izm: 2, sube-brs: 2, avm-rtr: 2, dr-rtr: 2}
   bgp_established:
     inet:  [100.64.1.2, 100.64.2.2, 100.64.3.2]
@@ -269,12 +306,13 @@ expected:
     tc-pe: [100.64.3.1, 172.31.3.2]
     edge1: [172.31.1.1, 10.10.0.2]
     edge2: [172.31.2.1, 172.31.3.1, 10.10.0.1]
-  default_route_on: [edge1, edge2, fw-dis, core1, core2, fw-ic, fw-dc, wan1, wan2, sube-ank, sube-izm, sube-brs,
+  default_route_on: [edge1, edge2, fw-dis, fw-dis2, core1, core2, fw-ic, fw-dc, wan1, wan2, sube-ank, sube-izm, sube-brs,
                      avm-rtr, dr-rtr]
   # Varsayılan rotanın next-hop komşusu (RIB'den, ECMP'ye duyarsız).
   # fw-dis → edge1: TT ana hat (edge1 default'u metrik 10, edge2 100 ile yayar).
   default_nexthops:
     fw-dis: [edge1]
+    fw-dis2: [edge1]
     core1: [fw-dis]
     fw-ic: [core1]
     fw-dc: [core1]
@@ -317,7 +355,7 @@ expected:
     - {source: brs-gise, server: 10.98.0.10}
   syslog:
     collector: siem
-    sources: [core1, fw-dc, fw-dis, wan1, sube-ank, avm-rtr]
+    sources: [edge1, edge2, core1, fw-dc, fw-dis, fw-dis2, wan1, sube-ank, avm-rtr]
   # İnternet bankacılığı L7: geçerli sertifikayla HTTPS, HTTP → HTTPS, eski TLS reddi, WAF'ın saldırıyı engellemesi
   web:
     - {source: dis-web, url: "https://ibank.bankaa.com.tr/", resolve: 198.51.100.10, status: 200, body: "dmz-web ok", desc: "HTTPS (iç CA)"}

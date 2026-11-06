@@ -103,7 +103,8 @@ def model(settings) -> dict:
 
 def _ifaces(intent: Intent) -> dict[str, list[dict]]:
     """Terminal açılış mesajındaki arayüz tablosu: adres, komşu, protokol/maliyet/hat."""
-    proto = {"ospf": "OSPF", "ebgp": "eBGP", "access": "erişim (pasif)", "transport": "IPsec taşıma hattı"}
+    proto = {"ospf": "OSPF", "ebgp": "eBGP", "access": "erişim (pasif)", "transport": "IPsec taşıma hattı",
+             "ha": "HA oturum senkronu"}
     out: dict[str, list[dict]] = {}
     for link in intent.links:
         prefix = link.subnet.split("/")[1]

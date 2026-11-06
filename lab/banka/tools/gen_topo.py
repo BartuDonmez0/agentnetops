@@ -48,6 +48,7 @@ for link in it["links"]:
         node, ifc = link["a"].split(":")
         parent, vid = ifc.split(".")
         subifs.setdefault(node, []).append((parent, int(vid)))
+ha_devs = {d for p in it.get("ha", []) for d in (p["active"], p["standby"])}
 for d in it["devices"]:
     w(f"    {d}:")
     w("      image: agentnetops/frr-sec:10.2.1")   # FRR + nftables + tcpdump + strongSwan + keepalived
@@ -58,6 +59,11 @@ for d in it["devices"]:
     if d in fw:
         w(f"        - runtime/configs/{d}/nftables.nft:/etc/nftables.nft")
         w("        - configs/ulogd.conf:/etc/ulogd.conf:ro")   # drop logları: NFLOG → ulogd → cihaz log çıktısı
+    if d in ha_devs:   # HA: VRRP (keepalived) + oturum senkronu (conntrackd)
+        w(f"        - configs/{d}/keepalived.conf:/etc/keepalived/keepalived.conf:ro")
+        w(f"        - configs/{d}/conntrackd.conf:/etc/conntrackd/conntrackd.conf:ro")
+        w("        - configs/ha.sh:/etc/keepalived/ha.sh:ro")
+        w("        - configs/ospf-ok.sh:/etc/keepalived/ospf-ok.sh:ro")
     if d in xfrm:
         w(f"        - configs/{d}/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro")
         w(f"        - runtime/secrets/{d}.conf:/etc/swanctl/conf.d/secrets.conf:ro")   # lab kurulurken üretilir
@@ -85,6 +91,11 @@ for d in it["devices"]:
     if d in fw:
         w("        - ulogd -d -c /etc/ulogd.conf")
         w("        - nft -f /etc/nftables.nft")
+    if d in ha_devs:
+        # senkron soketi HA hattının adresine bağlanır: zebra adresi atayana kadar bekle
+        w("        - sh -c \"for i in $(seq 50); do ip -4 addr show eth7 | grep -q inet && break; sleep 0.2; done;"
+          " conntrackd -d -C /etc/conntrackd/conntrackd.conf\"")
+        w("        - keepalived -f /etc/keepalived/keepalived.conf")
 for sw, spec in it["switches"].items():
     w(f"    {sw}:")
     w(f"      image: {MT}")
@@ -116,6 +127,7 @@ for link in it["links"]:
             gw[node] = (ifc, link[f"{me}_ip"], link["subnet"].split("/")[1], link[f"{other}_ip"])
 for h, info in it["hosts"].items():
     ifc, ip, pl, gwip = gw[h]
+    gwip = info.get("gateway_ip", gwip)       # HA segmenti: ağ geçidi VRRP sanal IP'si
     port = info.get("service")
     runs = info.get("runs", [])
     if info.get("image") == "waf":   # resmi OWASP imajı: nginx + ModSecurity v3 + Core Rule Set, ortam değişkeniyle

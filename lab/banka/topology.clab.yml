@@ -81,11 +81,36 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
         - runtime/configs/fw-dis/nftables.nft:/etc/nftables.nft
         - configs/ulogd.conf:/etc/ulogd.conf:ro
+        - configs/fw-dis/keepalived.conf:/etc/keepalived/keepalived.conf:ro
+        - configs/fw-dis/conntrackd.conf:/etc/conntrackd/conntrackd.conf:ro
+        - configs/ha.sh:/etc/keepalived/ha.sh:ro
+        - configs/ospf-ok.sh:/etc/keepalived/ospf-ok.sh:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
+        - sh -c "for i in $(seq 50); do ip -4 addr show eth7 | grep -q inet && break; sleep 0.2; done; conntrackd -d -C /etc/conntrackd/conntrackd.conf"
+        - keepalived -f /etc/keepalived/keepalived.conf
+    fw-dis2:
+      image: agentnetops/frr-sec:10.2.1
+      binds:
+        - runtime/configs/fw-dis2/frr.conf:/etc/frr/frr.conf
+        - configs/daemons:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - runtime/configs/fw-dis2/nftables.nft:/etc/nftables.nft
+        - configs/ulogd.conf:/etc/ulogd.conf:ro
+        - configs/fw-dis2/keepalived.conf:/etc/keepalived/keepalived.conf:ro
+        - configs/fw-dis2/conntrackd.conf:/etc/conntrackd/conntrackd.conf:ro
+        - configs/ha.sh:/etc/keepalived/ha.sh:ro
+        - configs/ospf-ok.sh:/etc/keepalived/ospf-ok.sh:ro
+      exec:
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
+        - ip route del default dev eth0
+        - ulogd -d -c /etc/ulogd.conf
+        - nft -f /etc/nftables.nft
+        - sh -c "for i in $(seq 50); do ip -4 addr show eth7 | grep -q inet && break; sleep 0.2; done; conntrackd -d -C /etc/conntrackd/conntrackd.conf"
+        - keepalived -f /etc/keepalived/keepalived.conf
     core1:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -368,6 +393,22 @@ topology:
         - ip link add br0 type bridge
         - ip link set eth1 master br0
         - ip link set eth2 master br0
+        - ip link set br0 up
+    dmz-sw:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip link add br0 type bridge
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - ip link set br0 up
+    dmzapp-sw:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip link add br0 type bridge
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
         - ip link set br0 up
     sw-ank:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
@@ -693,10 +734,16 @@ topology:
       mtu: 1500   # 10.10.0.4/30
     - endpoints: ["edge2:eth4", "fw-dis:eth2"]
       mtu: 1500   # 10.10.0.8/30
-    - endpoints: ["fw-dis:eth3", "waf:eth1"]
-      mtu: 1500   # 198.51.100.0/28
-    - endpoints: ["fw-dis:eth6", "dmz-web:eth1"]
-      mtu: 1500   # 198.51.100.16/28
+    - endpoints: ["edge1:eth4", "fw-dis2:eth1"]
+      mtu: 1500   # 10.10.0.12/30
+    - endpoints: ["edge2:eth5", "fw-dis2:eth2"]
+      mtu: 1500   # 10.10.0.16/30
+    - endpoints: ["fw-dis2:eth4", "core1:eth6"]
+      mtu: 1500   # 10.10.1.12/30
+    - endpoints: ["fw-dis2:eth5", "core2:eth6"]
+      mtu: 1500   # 10.10.1.16/30
+    - endpoints: ["fw-dis:eth7", "fw-dis2:eth7"]
+      mtu: 1500   # 10.10.9.0/30
     - endpoints: ["fw-dis:eth4", "core1:eth1"]
       mtu: 1500   # 10.10.1.0/30
     - endpoints: ["fw-dis:eth5", "core2:eth1"]
@@ -743,6 +790,18 @@ topology:
       mtu: 1500   # 10.40.0.4/30 · Turkcell DCI
     - endpoints: ["dr-rtr:eth3", "dr-db:eth1"]
       mtu: 1500   # 10.40.1.0/24
+    - endpoints: ["fw-dis:eth3", "dmz-sw:eth1"]
+      mtu: 1500   # L2 segment
+    - endpoints: ["fw-dis2:eth3", "dmz-sw:eth2"]
+      mtu: 1500   # L2 segment
+    - endpoints: ["dmz-sw:eth3", "waf:eth1"]
+      mtu: 1500   # L2 segment
+    - endpoints: ["fw-dis:eth6", "dmzapp-sw:eth1"]
+      mtu: 1500   # L2 segment
+    - endpoints: ["fw-dis2:eth6", "dmzapp-sw:eth2"]
+      mtu: 1500   # L2 segment
+    - endpoints: ["dmzapp-sw:eth3", "dmz-web:eth1"]
+      mtu: 1500   # L2 segment
     - endpoints: ["fw-ic:eth3", "sw-erisim:eth1"]
       mtu: 1500   # L2 trunk
     - endpoints: ["sw-erisim:eth2", "pc-personel:eth1"]

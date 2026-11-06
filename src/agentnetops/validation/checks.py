@@ -209,6 +209,21 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
             ok = any(f"{token} {dev}" in ln for ln in seen.splitlines())
             results.append(CheckResult(f"syslog:{dev}->{sl['collector']}", ok,
                                        "SIEM'e ulaştı" if ok else "SIEM'de görünmedi"))
+    # Yüksek erişilebilirlik: VRRP sanal IP'leri aktif cihazda (pasifte değil), oturum tablosu pasife akıyor
+    for pair in intent.raw.get("ha", []):
+        act, sb = pair["active"], pair["standby"]
+        for v in pair["vrrp"]:
+            vip = v["vip"].split("/")[0]
+            on_act = vip in runner.exec(act, ["ip", "-4", "-br", "addr", "show", v["iface"]], check=False)
+            on_sb = vip in runner.exec(sb, ["ip", "-4", "-br", "addr", "show", v["iface"]], check=False)
+            who = act if on_act and not on_sb else sb if on_sb and not on_act else "ikisi" if on_act else "hiçbiri"
+            results.append(CheckResult(f"ha:{pair['name']}:{v['name']}", who == act,
+                                       f"sanal IP {vip} → {who}, beklenen {act}"))
+        out = runner.exec(sb, ["sh", "-c", "conntrackd -C /etc/conntrackd/conntrackd.conf -e 2>/dev/null | wc -l"],
+                          check=False).strip()
+        n = int(out) if out.isdigit() else 0
+        results.append(CheckResult(f"ha:{pair['name']}:oturum-senkronu", n > 0,
+                                   f"{sb} dış önbelleğinde {n} oturum ({act}'ten)"))
     # Firewall akış matrisi: "deny" akışın açılması da arızadır (güvenlik ihlali)
     for f in exp.get("flows", []):
         name = f"flow:{f['source']}->{f['target']}:{f['port']}"
