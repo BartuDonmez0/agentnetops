@@ -58,8 +58,18 @@ def capture(runner: DockerRunner, device: str) -> DeviceState:
             opts = q.get("options", {})
             loss = opts.get("loss-random", {}).get("loss", 0)
             links[dev].qdisc = f"netem loss {round(float(loss) * 100, 2)}%"
+    return DeviceState(device, config, links, capture_firewall(runner, device))
+
+
+def capture_firewall(runner: DockerRunner, device: str) -> str:
+    """Firewall kural kümesi; yalnız bizim tablomuz (inet filter) olan cihazlarda. Firewall olmayan cihazda kural
+    kümesinde yalnız Docker'ın gömülü DNS yönlendirmesi (iptables-nft 'xt' ifadeleri) bulunur: bu nft -f ile geri
+    yüklenemez ve bizim değildir, anlık görüntüye alınmaz."""
+    rc, _, _ = runner.exec_rc(device, ["nft", "list", "table", "inet", "filter"])
+    if rc != 0:
+        return ""
     rc, out, _ = runner.exec_rc(device, ["nft", "list", "ruleset"])
-    return DeviceState(device, config, links, out if rc == 0 else "")
+    return out if rc == 0 else ""
 
 
 def capture_all(runner: DockerRunner, devices: list[str]) -> dict[str, DeviceState]:

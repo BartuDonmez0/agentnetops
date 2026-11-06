@@ -153,12 +153,9 @@
 <body>
 <header>
   <h1>AgentNetOps</h1>
-  <span class="pill" id="age" title="cihazlardan birkaç saniyede bir okunan canlı durumun yaşı">○ bağlanıyor</span>
-  <span class="pill" id="alerts">alarm –</span>
-  <span class="pill" id="health" title="son sağlık testi">test –</span>
-  <span class="pill" id="chaosPill" style="display:none"></span>
-  <span class="pill" id="lock" title="lab kilidi: bir deney ya da kurulum çalışıyor" style="display:none"></span>
   <span class="sp"></span>
+  <span id="age" hidden></span><span id="alerts" hidden></span><span id="health" hidden></span>
+  <span id="chaosPill" hidden></span><span id="lock" hidden></span>
 </header>
 <main>
   <div id="diagram">
@@ -186,8 +183,8 @@
 
     <section class="pane on" id="t-term">
       <div class="tbar"><span class="dot" id="tdot"></span><b id="tname">oturum yok</b><span id="tstate"></span>
-        <span class="sp"></span><button id="btest" disabled>Tanı testi</button><button id="breload" disabled>Reload</button><button id="brecon" disabled>Yeniden bağlan</button>
-        <button id="bclear" disabled>Geçmişi sil</button></div>
+        <span class="sp"></span><span hidden><button id="btest"></button><button id="breload"></button><button id="brecon"></button>
+        <button id="bclear"></button></span></div>
       <div id="xterms"><div class="idle" id="tidle"># Banka A NOC terminali
 # Diyagramda bir cihaza tıkla: o cihaza etkileşimli oturum açılır (SSH gibi).
 # Her gerçek komut çalışır: cd, ls, vi, ip, nft, tcpdump, ping …
@@ -206,13 +203,16 @@
     <section class="pane" id="t-advice">
       <div class="tbar"><b>llm sohbeti</b><span class="m" id="cmodel"></span><span class="sp"></span>
         <button class="tbtn" id="cclear">temizle</button></div>
-      <div class="tout" id="chat"><span class="m"># Sorunu yaz: soru, ağın canlı özetiyle birlikte LLM'e gider (LLM'in ağa erişimi yok).
+      <div class="tout" id="chat"><span class="m"># Sorunu yaz, gerçek bir ChatGPT sohbeti gibi: LLM yalnız yazdığını ve topoloji dokümanını görür.
+# Gördüğün çıktıyı (show komutu, hata) yapıştırabilirsin. "canlı özet" açılırsa ağın durumu da eklenir.
 # Cevaptaki komutlar otomatik olarak politika kurallarından, istersen dijital ikizden geçer.
 # Hiçbir komut canlı ağa uygulanmaz; uygulamak senin kararın (terminalden).
 # "maskele" açıkken IP ve cihaz adları dışarı takma adla gider.</span>
 </div>
       <div class="tin"><span>operatör&gt;</span><textarea id="cin" rows="1" spellcheck="false"
         placeholder="örn. Ankara şubesinden core banking'e erişim yavaş, ne olabilir?"></textarea>
+        <label title="açıksa ağın canlı durumu (düşük hatlar, alarmlar) LLM'e eklenir; gerçekte ChatGPT ağı görmez">
+          <input type="checkbox" id="clive"> canlı özet</label>
         <label><input type="checkbox" id="cmask" checked> maskele</label>
         <label><input type="checkbox" id="ctwin"> ikizde dene</label></div>
     </section>
@@ -625,7 +625,7 @@ async function sendChat() {
   renderChat();
   try {
     const msgs = CHAT.filter((m) => m.role === "user" || m.role === "assistant").map((m) => ({ role: m.role, content: m.content }));
-    const r = await POST("/lab/sohbet", { messages: msgs, mask: $("cmask").checked, twin: $("ctwin").checked });
+    const r = await POST("/lab/sohbet", { messages: msgs, mask: $("cmask").checked, twin: $("ctwin").checked, live: $("clive").checked });
     const j = await r.json();
     CHAT.pop();
     if (!r.ok) { CHAT.push({ role: "error", content: j.error || "LLM hatası" }); return renderChat(); }

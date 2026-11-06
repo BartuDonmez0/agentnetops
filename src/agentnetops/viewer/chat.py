@@ -21,7 +21,8 @@ from . import advice
 from .lab_console import _audit
 
 SYSTEM = """Sen Banka A'nın ağ operasyon merkezinde (NOC) çalışan kıdemli bir ağ mühendisine tavsiye veren asistansın.
-Ağa doğrudan erişimin yok; yalnız aşağıda verilen canlı özet ve operatörün yazdıklarıyla çalışırsın.
+Ağa doğrudan erişimin yok; yalnız aşağıda verilen bilgi ve operatörün yazdıklarıyla çalışırsın.
+Ağın şu anki durumunu bilmiyorsan uydurma: operatörden hangi komutun çıktısını istediğini söyle.
 Cihazlar FRRouting (vtysh, Cisco IOS benzeri sözdizimi) ve Linux nftables kullanır.
 Cevabında: (1) olası kök nedeni ve kanıtını kısa yaz, (2) doğrulama için gösterme komutlarını öner,
 (3) düzeltme gerekiyorsa komutları kod bloğunda, her satırın başında cihaz istemiyle ver
@@ -78,6 +79,15 @@ def live_summary(settings, intent: Intent) -> str:
     return "\n".join(out)
 
 
+def topology_doc(intent: Intent) -> str:
+    """Ağ ekibinin wiki'sindeki gibi statik topoloji: cihazlar, roller, omurga linkleri (canlı durum yok)."""
+    roles = ", ".join(f"{d}({v.get('role')})" for d, v in intent.devices.items())
+    links = "; ".join(f"{l.a.node}:{l.a.interface} {l.a.ip} – {l.b.node}:{l.b.interface} {l.b.ip} {l.protocol}"
+                      f"{' cost ' + str(l.cost) if l.cost else ''}{' ' + l.carrier if l.carrier else ''}"
+                      for l in intent.links if l.protocol != "access")
+    return f"Cihazlar: {roles}\nOmurga linkleri: {links}"
+
+
 def ask(settings, body: dict) -> tuple[int, dict]:
     if not settings.llm_api_key:
         return 503, {"error": "LLM anahtarı yok (state/.env içinde LLM_API_KEY)"}
@@ -87,8 +97,10 @@ def ask(settings, body: dict) -> tuple[int, dict]:
         return 400, {"error": "son mesaj operatörden olmalı"}
     mask = bool(body.get("mask", True))
     mk = Masker(intent)
-    summary = live_summary(settings, intent)
-    sys_msg = SYSTEM + "\n\nCanlı ağ özeti:\n" + summary
+    # Varsayılan: gerçek bir ChatGPT sohbeti gibi LLM ağı görmez; yalnız topoloji dokümanı + operatörün yazdıkları.
+    # "canlı özet" açıksa düşük hatlar ve alarmlar da eklenir (deneyde iki koşul karşılaştırılır).
+    summary = live_summary(settings, intent) if body.get("live") else topology_doc(intent)
+    sys_msg = SYSTEM + ("\n\nCanlı ağ özeti:\n" if body.get("live") else "\n\nTopoloji dokümanı:\n") + summary
     msgs = [{"role": "system", "content": mk.mask(sys_msg) if mask else sys_msg}]
     msgs += [{"role": m["role"], "content": mk.mask(m["content"]) if mask else m["content"]} for m in history]
     t0 = time.monotonic()
@@ -101,7 +113,8 @@ def ask(settings, body: dict) -> tuple[int, dict]:
     raw = resp.choices[0].message.content or ""
     reply = mk.unmask(raw) if mask else raw
     out = {"reply": reply, "model": settings.llm_model, "seconds": round(time.monotonic() - t0, 1), "masked": mask,
-           "sent_preview": msgs[-1]["content"][:400], "usage": getattr(resp.usage, "total_tokens", None)}
+           "live": bool(body.get("live")), "sent_preview": msgs[-1]["content"][:400],
+           "usage": getattr(resp.usage, "total_tokens", None)}
     if "```" in reply or re.search(r"^\S+[#>$]\s", reply, re.M):
         code, job = advice.start(settings, {"text": reply, "twin": bool(body.get("twin"))})
         out["advice"] = job
