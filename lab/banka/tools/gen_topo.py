@@ -49,6 +49,9 @@ for d in it["devices"]:
         w(f"        - runtime/configs/{d}/nftables.nft:/etc/nftables.nft")
         w("        - configs/ulogd.conf:/etc/ulogd.conf:ro")   # drop logları: NFLOG → ulogd → cihaz log çıktısı
     w("      exec:")
+    # Gerçek cihazdaki gibi syslog: FRR ve ulogd /dev/log'a yazar, syslogd cihazın log çıktısına aktarır
+    # (docker logs → Alloy → Loki). FRR süreçleri arka planda (daemon) çalıştığından "log stdout" görünmez.
+    w("        - syslogd -O /proc/1/fd/1")
     w("        - ip route del default dev eth0")
     for parent, vid in subifs.get(d, []):
         w(f"        - ip link add link {parent} name {parent}.{vid} type vlan id {vid}")

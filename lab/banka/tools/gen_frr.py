@@ -35,7 +35,7 @@ for dev in GEN:
             peer = link[other].split(":")[0]
             ifs.append((ifc, link, peer, link[f"{me}_ip"]))
     ifs.sort(key=lambda x: [int(p) for p in x[0].removeprefix("eth").split(".")])
-    out = ["frr version 10.2", "frr defaults traditional", f"hostname {dev}", "log stdout informational",
+    out = ["frr version 10.2", "frr defaults traditional", f"hostname {dev}", "log syslog informational",
            "service integrated-vtysh-config", "!", "interface lo", f" ip address {info['loopback']}/32",
            f" ip ospf area {D['ospf_area']}", " ip ospf passive", "!"]
     for ifc, link, peer, ip in ifs:
