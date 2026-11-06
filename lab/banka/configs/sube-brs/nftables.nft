@@ -23,6 +23,6 @@ table inet filter {
         iifname $GISE oifname $WAN accept comment "gise -> merkez (veri merkezi firewall'u denetler)"
         iifname $WAN oifname $GISE ip protocol icmp accept
 
-        counter log prefix "SUBE-BRS DROP " drop
+        counter log prefix "SUBE-BRS DROP " group 1 drop
     }
 }

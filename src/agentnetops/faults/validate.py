@@ -75,6 +75,7 @@ def reset(runner: DockerRunner, intent: Intent, baseline: dict, item: dict) -> t
         pass
     for st in baseline.values():
         netstate.restore(runner, st)
+    netstate.restore_switches(runner, intent)
     ok, _, results = wait_until(runner, intent, True, timeout_s=90)
     return ok, failing(results)
 

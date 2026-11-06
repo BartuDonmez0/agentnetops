@@ -42,6 +42,6 @@ table inet filter {
         iifname $VERITABANI ip saddr $CBS_DB ip daddr $DR_DB tcp dport 5432 accept comment "replikasyon -> fkm"
         oifname $LOG ip daddr $SIEM udp dport 514 accept comment "syslog -> siem"
 
-        counter log prefix "FW-DC DROP " drop
+        counter log prefix "FW-DC DROP " group 1 drop
     }
 }

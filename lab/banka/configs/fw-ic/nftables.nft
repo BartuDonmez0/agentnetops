@@ -23,6 +23,6 @@ table inet filter {
 
         iifname $PERSONEL oifname $OMURGA accept comment "personel -> internet, subeler, veri merkezi (dc firewall denetler)"
 
-        counter log prefix "FW-IC DROP " drop
+        counter log prefix "FW-IC DROP " group 1 drop
     }
 }

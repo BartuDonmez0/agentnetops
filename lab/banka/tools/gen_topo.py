@@ -47,12 +47,14 @@ for d in it["devices"]:
     w("        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro")
     if d in fw:
         w(f"        - runtime/configs/{d}/nftables.nft:/etc/nftables.nft")
+        w("        - configs/ulogd.conf:/etc/ulogd.conf:ro")   # drop logları: NFLOG → ulogd → cihaz log çıktısı
     w("      exec:")
     w("        - ip route del default dev eth0")
     for parent, vid in subifs.get(d, []):
         w(f"        - ip link add link {parent} name {parent}.{vid} type vlan id {vid}")
         w(f"        - ip link set {parent}.{vid} up")
     if d in fw:
+        w("        - ulogd -d -c /etc/ulogd.conf")
         w("        - nft -f /etc/nftables.nft")
 for sw, spec in it["switches"].items():
     w(f"    {sw}:")

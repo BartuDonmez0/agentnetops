@@ -149,3 +149,13 @@ def restore(runner: DockerRunner, state: DeviceState) -> None:
         runner.netns(state.device, ["tc", "qdisc", "del", "dev", link.name, "root"], check=False)
         if link.qdisc:
             runner.netns(state.device, ["tc", "qdisc", "add", "dev", link.name, "root", *link.qdisc.split()])
+
+
+def restore_switches(runner: DockerRunner, intent) -> None:
+    """Switch portlarını beyan edilen hâle döndürür (port açık, erişim portu beyan edilen VLAN'da). Anlık görüntü
+    yalnız FRR cihazlarını kapsar; VLAN bozan bir değişiklik (ör. yanlış set_access_vlan) ancak böyle geri alınır."""
+    for sw, spec in intent.switches.items():
+        for port, p in spec.get("ports", {}).items():
+            runner.netns(sw, ["ip", "link", "set", port, "up"], check=False)
+            if p.get("mode") == "access":
+                _apply_link(runner, LinkAction(sw, port, "set_access_vlan", int(p["vlan"])))

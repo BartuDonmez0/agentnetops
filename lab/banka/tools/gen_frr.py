@@ -48,6 +48,6 @@ for dev in GEN:
         else:
             out.append(" ip ospf passive")
         out.append("!")
-    out += ["router ospf", f" ospf router-id {info['loopback']}", "!"]
+    out += ["router ospf", f" ospf router-id {info['loopback']}", " log-adjacency-changes detail", "!"]
     open(f"{B}/configs/{dev}/frr.conf", "w").write("\n".join(out) + "\n")
     print(dev, len(ifs))

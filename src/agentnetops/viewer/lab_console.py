@@ -30,7 +30,6 @@ from ..faults.catalog import load_catalog, select
 from ..faults.inject import run_steps
 from ..intent import Intent
 from ..netops import state as netstate
-from ..netops.changes import LinkAction, Proposal
 from ..netops.runner import NETSHOOT_IMAGE, DockerRunner, RunnerError
 from ..validation.checks import run_checks
 
@@ -217,12 +216,7 @@ def reset_to_intent(settings) -> str:
             runner.exec_stdin(dev, ["sh", "-c", "cat > /etc/nftables.nft"], nft.read_text())
         links = {i: netstate.LinkState(i, True, mtu) for i in intent.interfaces(dev)}
         netstate.restore(runner, netstate.DeviceState(dev, conf, links, nft.read_text() if nft.exists() else ""))
-    for sw, spec in intent.switches.items():
-        for port, p in spec.get("ports", {}).items():
-            runner.netns(sw, ["ip", "link", "set", port, "up"], check=False)
-            if p.get("mode") == "access":
-                netstate.apply(runner, Proposal("reset", link=[LinkAction(sw, port, "set_access_vlan",
-                                                                          int(p["vlan"]))]))
+    netstate.restore_switches(runner, intent)
     for host in intent.hosts:
         runner.netns(host, ["ip", "link", "set", "eth1", "up"], check=False)
     return "ağ beyan edilen hâline döndü (lab yeniden kurulmadı)"
