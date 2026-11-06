@@ -103,8 +103,8 @@ def _trace(runner: DockerRunner, intent: Intent, source: str, target: str) -> li
 
 def _tcp_open(runner: DockerRunner, source: str, target: str, port: int) -> bool:
     """source'tan target:port'a HTTP bağlantısı kurulabiliyor mu (firewall akış testi)."""
-    out = runner.netns(source, ["curl", "-s", "-o", "/dev/null", "-m", "2", "-w", "%{http_code}",
-                                f"http://{target}:{port}/"], check=False)
+    out = runner.netns(source, ["curl", "-sk", "-o", "/dev/null", "-m", "2", "-w", "%{http_code}",
+                                f"{'https' if port in (443, 8443) else 'http'}://{target}:{port}/"], check=False)
     return out.strip().startswith(("2", "3"))
 
 
@@ -164,6 +164,22 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
         on_path = f"@ {local}[" in out          # SA kendi taşıma hattında mı (başka yola kaçmamış)
         detail = "SA yok" if not up else "SA kurulu" if on_path else f"SA taşıma hattı dışında ({local} değil)"
         results.append(CheckResult(name, up and on_path, f"{link.a.interface} (t{n}) {detail}"))
+    # İnternet bankacılığı (L7): HTTPS + iç CA, HTTP → HTTPS, eski TLS reddi, WAF'ın saldırıyı engellemesi
+    for wcheck in exp.get("web", []):
+        host = wcheck["url"].split("/")[2]
+        port = 443 if wcheck["url"].startswith("https") else 80
+        argv = ["curl", "-sS", "-o", "/tmp/agentnetops-web", "-w", "%{http_code}", "-m", "4", "--cacert",
+                "/etc/pki/ca.crt", "--resolve", f"{host}:{port}:{wcheck['resolve']}", "-g"]
+        if wcheck.get("tls_max"):
+            argv += ["--tlsv1.0", "--tls-max", wcheck["tls_max"]]
+        out = runner.exec(wcheck["source"], [*argv, wcheck["url"]], check=False).strip()
+        code = int(out[-3:]) if out[-3:].isdigit() else 0
+        body_ok = True
+        if wcheck.get("body") and code == 200:
+            body_ok = wcheck["body"] in runner.exec(wcheck["source"], ["cat", "/tmp/agentnetops-web"], check=False)
+        ok = code == wcheck["status"] and body_ok
+        results.append(CheckResult(f"web:{wcheck['desc']}", ok, f"HTTP {code or 'bağlantı yok'}, beklenen "
+                                   f"{wcheck['status'] or 'bağlantı yok'}" + ("" if body_ok else ", içerik yanlış")))
     # Çekirdek servisler (L7): DNS ad çözümü, NTP cevabı, SIEM'e syslog ulaşımı
     for d in exp.get("dns", []):
         out = runner.exec(d["source"], ["dig", "+short", "+time=1", "+tries=1", "@10.98.0.10", d["name"]], check=False)

@@ -224,9 +224,19 @@ def test_vlans_consistent():
 
 def test_host_services_listen_on_declared_port():
     for host, info in INTENT.hosts.items():
+        if info.get("image") == "waf":     # WAF imajı nginx yapılandırmasını ortam değişkenlerinden üretir
+            env = TOPO["topology"]["nodes"][host]["env"]
+            assert env["SSL_PORT"] == "8443" and env["NGINX_ALWAYS_TLS_REDIRECT"] == "on"
+            nat = (LAB / "configs" / "fw-dis" / "nftables.nft").read_text()   # genel 443 → WAF 8443 (VIP)
+            assert "ip daddr $WAF tcp dport 443 dnat to $WAF:8443" in nat
+            assert "TLSv1.2" in env["SSL_PROTOCOLS"] and "TLSv1.1" not in env["SSL_PROTOCOLS"]
+            continue
         if info.get("service"):
             conf = (LAB / "configs" / "hosts" / f"{host}.conf").read_text()
-            assert f"listen {info['service']} default_server" in conf, host
+            want = f"listen {info['service']} ssl;" if info.get("tls") else f"listen {info['service']} default_server"
+            assert want in conf, host
+            if info.get("tls"):
+                assert "ssl_protocols TLSv1.2 TLSv1.3" in conf, host
             bind = f"configs/hosts/{host}.conf:/etc/nginx/conf.d/default.conf:ro"
             assert bind in TOPO["topology"]["nodes"][host]["binds"], host
 
@@ -239,7 +249,8 @@ def test_expected_references_known_nodes_and_addresses():
     for p in exp["paths"]:
         assert all(v in INTENT.devices for v in p["via"]), p
     for f in exp["flows"]:
-        assert f["expect"] in ("allow", "deny") and INTENT.hosts[owners[f["target"]]].get("service") == f["port"], f
+        h = INTENT.hosts[owners[f["target"]]]
+        assert f["expect"] in ("allow", "deny") and f["port"] in h.get("ports", [h.get("service")]), f
     for device, nhs in exp["default_nexthops"].items():
         neighbors = {l.other(device).node for l in INTENT.links_of(device)}
         assert set(nhs) <= neighbors, device

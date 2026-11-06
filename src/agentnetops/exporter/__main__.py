@@ -129,9 +129,10 @@ def collect_paths(runner: DockerRunner, intent: Intent) -> None:
 
 def _flow_open(runner: DockerRunner, f: dict) -> bool:
     """Uç sistemin kendi curl'üyle (docker exec, hızlı) TCP/HTTP bağlantı denemesi."""
+    scheme = "https" if f["port"] in (443, 8443) else "http"
     try:
-        out = runner.exec(f["source"], ["curl", "-s", "-o", "/dev/null", "-m", "2", "-w", "%{http_code}",
-                                        f"http://{f['target']}:{f['port']}/"], check=False)
+        out = runner.exec(f["source"], ["curl", "-sk", "-o", "/dev/null", "-m", "2", "-w", "%{http_code}",
+                                        f"{scheme}://{f['target']}:{f['port']}/"], check=False)
     except RunnerError:
         return False
     return out.strip().startswith(("2", "3"))

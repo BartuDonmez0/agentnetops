@@ -27,8 +27,11 @@ fresh_runtime() {
   rm -rf "$LAB_DIR/runtime/configs" "$LAB_DIR/runtime/secrets"; mkdir -p "$LAB_DIR/runtime"
   cp -a "$LAB_DIR/configs" "$LAB_DIR/runtime/configs"
   "$ROOT/.venv/bin/python" "$LAB_DIR/tools/gen_ipsec.py" "$LAB_DIR" --secrets   # IPsec PSK: rastgele, git dışı
+  "$ROOT/.venv/bin/python" "$LAB_DIR/tools/gen_pki.py" "$LAB_DIR"                # iç CA + sunucu sertifikaları
 }
-ensure_runtime() { [ -d "$LAB_DIR/runtime/configs" ] && [ -d "$LAB_DIR/runtime/secrets" ] || fresh_runtime; }
+ensure_runtime() {
+  [ -d "$LAB_DIR/runtime/configs" ] && [ -d "$LAB_DIR/runtime/secrets" ] && [ -d "$LAB_DIR/runtime/pki" ] || fresh_runtime
+}
 
 wait_converged() {
   # Tüm sağlık testleri (OSPF, BGP, varsayılan rota, erişim, yol, firewall akışı) geçene kadar bekle

@@ -5,7 +5,9 @@
 #
 # Tasarım:
 #   - İnternet kenarı: üç operatörden eBGP (TT ana, Vodafone yedek, Turkcell ikinci yedek), çift kenar router.
-#   - Çevre firewall: internet / DMZ / iç bölge; NAT yalnız internete.
+#   - Çevre firewall: internet / DMZ (ön: WAF, uygulama: web) / iç bölge; NAT yalnız internete.
+#   - İnternet bankacılığı: TLS internetten WAF'ta sonlanır (ModSecurity + OWASP CRS), WAF → web sunucusu da TLS;
+#     internet web sunucusuna ve core banking'e doğrudan ulaşamaz. Sertifikalar iç CA'dan, lab kurulurken üretilir.
 #   - Çekirdek: çift çekirdek, OSPF alan 0, açık maliyetler.
 #   - WAN toplama: şube ve felaket kurtarma devreleri çekirdeğe değil wan1/wan2'ye bağlanır (Cisco SAFE WAN kenarı).
 #   - Şubeler (Cisco Unified Branch profilleri): Ankara büyük, İzmir orta, Bursa küçük şube; Metro Ethernet ana +
@@ -83,11 +85,15 @@ switches:
 # Uç sistemler. service: dinlenen TCP portu (nginx; gerçek uygulamanın portunu temsil eder).
 hosts:
   dis-web:      {address: 203.0.113.10, gateway: inet,     site: internet, desc: "internetteki bir web sitesi", service: 80}
-  dmz-web:      {address: 198.51.100.10, gateway: fw-dis,  site: istanbul, desc: "internet bankacılığı ön yüzü (DMZ)", service: 80}
+  waf:          {address: 198.51.100.10, gateway: fw-dis,  site: istanbul, desc: "WAF / ters vekil: TLS sonlandırma + ModSecurity (OWASP CRS)",
+                 service: 443, ports: [80, 443], image: waf, tls: {names: [ibank.bankaa.com.tr]}}
+  dmz-web:      {address: 198.51.100.18, gateway: fw-dis,  site: istanbul, desc: "internet bankacılığı web sunucusu (DMZ uygulama segmenti)",
+                 service: 8443, tls: {names: [dmz-web.banka.local]}}
   cbs-app:      {address: 10.50.0.10, gateway: fw-dc,      site: istanbul, desc: "core banking uygulama sunucusu", service: 8080}
   cbs-db:       {address: 10.51.0.10, gateway: fw-dc,      site: istanbul, desc: "core banking veritabanı (PostgreSQL)", service: 5432}
   kart-otr:     {address: 10.52.0.10, gateway: fw-dc,      site: istanbul, desc: "kart otorizasyon (PCI DSS kart verisi ortamı, ISO 8583)", service: 8583}
-  swift-gw:     {address: 10.53.0.10, gateway: fw-dc,      site: istanbul, desc: "SWIFT bağlantı sunucusu (güvenli bölge)", service: 443}
+  swift-gw:     {address: 10.53.0.10, gateway: fw-dc,      site: istanbul, desc: "SWIFT bağlantı sunucusu (güvenli bölge, TLS)", service: 443,
+                 tls: {names: [swift-gw.banka.local]}}
   jump:         {address: 10.99.0.10, gateway: fw-dc,      site: istanbul, desc: "yönetim jump sunucusu (PAM)", service: 80}
   siem:         {address: 10.99.0.130, gateway: fw-dc,     site: istanbul, desc: "log toplama / SIEM (syslog udp/514)", service: 80, runs: [syslog]}
   altyapi:      {address: 10.98.0.10, gateway: fw-dc,      site: istanbul, desc: "altyapı sunucusu: iç DNS (banka.local) + NTP", runs: [dns, ntp]}
@@ -120,7 +126,8 @@ links:
   - {a: edge1:eth2, a_ip: 10.10.0.1, b: edge2:eth3, b_ip: 10.10.0.2, subnet: 10.10.0.0/30, protocol: ospf}
   - {a: edge1:eth3, a_ip: 10.10.0.5, b: fw-dis:eth1, b_ip: 10.10.0.6, subnet: 10.10.0.4/30, protocol: ospf}
   - {a: edge2:eth4, a_ip: 10.10.0.9, b: fw-dis:eth2, b_ip: 10.10.0.10, subnet: 10.10.0.8/30, protocol: ospf}
-  - {a: fw-dis:eth3, a_ip: 198.51.100.1, b: dmz-web:eth1, b_ip: 198.51.100.10, subnet: 198.51.100.0/28, protocol: access}
+  - {a: fw-dis:eth3, a_ip: 198.51.100.1, b: waf:eth1, b_ip: 198.51.100.10, subnet: 198.51.100.0/28, protocol: access}
+  - {a: fw-dis:eth6, a_ip: 198.51.100.17, b: dmz-web:eth1, b_ip: 198.51.100.18, subnet: 198.51.100.16/28, protocol: access}
   # Çekirdek: core1 ana, core2 yedek (çevre firewall'a yüksek maliyet)
   - {a: fw-dis:eth4, a_ip: 10.10.1.1, b: core1:eth1, b_ip: 10.10.1.2, subnet: 10.10.1.0/30, protocol: ospf}
   - {a: fw-dis:eth5, a_ip: 10.10.1.5, b: core2:eth1, b_ip: 10.10.1.6, subnet: 10.10.1.4/30, protocol: ospf, cost: 30}
@@ -210,7 +217,7 @@ cabling:
 # Politika bunu kullanarak önerilen bir izin kuralının beklenen "deny" akışlarından birini açıp açmadığına bakar.
 firewalls:
   fw-dis:
-    zones: {internet: [eth1, eth2], dmz: [eth3], ic: [eth4, eth5]}
+    zones: {internet: [eth1, eth2], dmz: [eth3], dmz-uygulama: [eth6], ic: [eth4, eth5]}
     remote: {ic: [10.0.0.0/8], internet: [0.0.0.0/0]}
     nat: {source: 10.0.0.0/8, to: 198.51.100.65, pool: 198.51.100.64/28, out: [eth1, eth2]}
   fw-ic:
@@ -242,13 +249,13 @@ slo:
   - {service: atm-otorizasyon, desc: "ATM'lerden kart otorizasyonu", objective: 0.999,
      flows: ["izm-atm>10.52.0.10:8583", "ank-atm>10.52.0.10:8583", "brs-atm>10.52.0.10:8583", "avm-atm>10.52.0.10:8583"]}
   - {service: internet-bankaciligi, desc: "İnternet bankacılığı (internet → DMZ → core banking)", objective: 0.9995,
-     flows: ["dis-web>198.51.100.10:80", "dmz-web>10.50.0.10:8080"]}
+     flows: ["dis-web>198.51.100.10:443", "waf>198.51.100.18:8443", "dmz-web>10.50.0.10:8080"]}
   - {service: swift, desc: "SWIFT bağlantısı (back office ve operatör)", objective: 0.999,
      flows: ["cbs-app>10.53.0.10:443", "jump>10.53.0.10:443"]}
   - {service: fkm-replikasyon, desc: "Felaket kurtarma merkezine veritabanı replikasyonu", objective: 0.995,
      flows: ["cbs-db>10.40.1.10:5432"]}
 
-# Bankanın internete duyurduğu tek önek: 198.51.100.0/24 (DMZ /28 + NAT havuzu /28 içinde).
+# Bankanın internete duyurduğu tek önek: 198.51.100.0/24 (DMZ ön /28, DMZ uygulama /28, NAT havuzu /28 içinde).
 public_prefixes: {65010: [198.51.100.0/24], 65000: [203.0.113.0/24]}
 
 # Doğrulamanın "ağ sağlıklı" tanımı. Dijital ikizde bunların HEPSİ geçmeli.
@@ -285,7 +292,7 @@ expected:
     - {source: izm-atm, target: 10.52.0.10}           # İzmir ATM → kart otorizasyon
     - {source: avm-atm, target: 10.52.0.10}           # AVM ATM (4G) → kart otorizasyon
     - {source: brs-gise, target: 10.50.0.10}          # Bursa şubesi gişe → core banking
-    - {source: dis-web, target: 198.51.100.10}        # internet → internet bankacılığı
+    - {source: dis-web, target: 198.51.100.10}        # internet → internet bankacılığı (WAF)
     - {source: cbs-db, target: 10.40.1.10}            # veritabanı → felaket kurtarma replikası
   # Beklenen yollar (traceroute; hedef hariç sıçrayan yönlendiriciler)
   paths:
@@ -311,10 +318,21 @@ expected:
   syslog:
     collector: siem
     sources: [core1, fw-dc, fw-dis, wan1, sube-ank, avm-rtr]
+  # İnternet bankacılığı L7: geçerli sertifikayla HTTPS, HTTP → HTTPS, eski TLS reddi, WAF'ın saldırıyı engellemesi
+  web:
+    - {source: dis-web, url: "https://ibank.bankaa.com.tr/", resolve: 198.51.100.10, status: 200, body: "dmz-web ok", desc: "HTTPS (iç CA)"}
+    - {source: dis-web, url: "http://ibank.bankaa.com.tr/", resolve: 198.51.100.10, status: 301, desc: "HTTP → HTTPS"}
+    - {source: dis-web, url: "https://ibank.bankaa.com.tr/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E", resolve: 198.51.100.10, status: 403, desc: "XSS engeli"}
+    - {source: dis-web, url: "https://ibank.bankaa.com.tr/?id=1%27%20OR%20%271%27%3D%271", resolve: 198.51.100.10, status: 403, desc: "SQL injection engeli"}
+    - {source: dis-web, url: "https://ibank.bankaa.com.tr/", resolve: 198.51.100.10, tls_max: "1.1", status: 0, desc: "TLS 1.0/1.1 reddi"}
   # Firewall akış matrisi (gerçek servis portları). allow: bağlantı kurulmalı; deny: kurulmamalı.
   # Bir "deny" akışının açılması da arızadır (güvenlik ihlali), erişim kaybı kadar önemlidir.
   flows:
-    - {source: dis-web, target: 198.51.100.10, port: 80, expect: allow}      # internet → internet bankacılığı
+    - {source: dis-web, target: 198.51.100.10, port: 443, expect: allow}     # internet → WAF (HTTPS)
+    - {source: dis-web, target: 198.51.100.10, port: 80, expect: allow}      # internet → WAF (HTTPS'e yönlendirir)
+    - {source: waf, target: 198.51.100.18, port: 8443, expect: allow}        # WAF → web sunucusu (iç TLS)
+    - {source: dis-web, target: 198.51.100.18, port: 8443, expect: deny}     # internet → web sunucusu doğrudan YASAK
+    - {source: waf, target: 10.50.0.10, port: 8080, expect: deny}            # WAF → core banking YASAK
     - {source: dmz-web, target: 10.50.0.10, port: 8080, expect: allow}       # ön yüz → core banking API
     - {source: pc-personel, target: 10.50.0.10, port: 8080, expect: allow}   # personel → core banking
     - {source: ank-gise, target: 10.50.0.10, port: 8080, expect: allow}      # şube gişe → core banking

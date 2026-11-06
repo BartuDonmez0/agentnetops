@@ -3,8 +3,10 @@ flush ruleset
 
 define INTERNET = { eth1, eth2 }
 define DMZ      = eth3
+define DMZ_APP  = eth6
 define IC       = { eth4, eth5 }
-define DMZ_WEB  = 198.51.100.10
+define WAF      = 198.51.100.10
+define DMZ_WEB  = 198.51.100.18
 define CBS_APP  = 10.50.0.10
 define NAT_IP   = 198.51.100.65
 
@@ -19,9 +21,10 @@ table inet filter {
         ct state invalid drop
         ip protocol icmp accept
 
-        iifname $INTERNET ip daddr $DMZ_WEB tcp dport { 80, 443 } accept comment "internet -> internet bankaciligi"
-        iifname $IC ip daddr $DMZ_WEB tcp dport { 80, 443 } accept comment "ic -> internet bankaciligi"
-        iifname $DMZ ip saddr $DMZ_WEB ip daddr $CBS_APP tcp dport 8080 accept comment "dmz -> core banking api"
+        iifname $INTERNET ip daddr $WAF tcp dport { 8080, 8443 } accept comment "internet -> waf (internet bankaciligi, dnat sonrasi)"
+        iifname $IC ip daddr $WAF tcp dport { 8080, 8443 } accept comment "ic -> waf (dnat sonrasi)"
+        iifname $DMZ ip saddr $WAF oifname $DMZ_APP ip daddr $DMZ_WEB tcp dport 8443 accept comment "waf -> web sunucusu (tls)"
+        iifname $DMZ_APP ip saddr $DMZ_WEB ip daddr $CBS_APP tcp dport 8080 accept comment "web -> core banking api"
         iifname $IC oifname $INTERNET accept comment "ic -> internet"
 
         counter log prefix "FW-DIS DROP " group 1 drop
@@ -29,6 +32,12 @@ table inet filter {
 }
 
 table ip nat {
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+        ip daddr $WAF tcp dport 443 dnat to $WAF:8443 comment "genel https -> waf"
+        ip daddr $WAF tcp dport 80 dnat to $WAF:8080 comment "genel http -> waf (https yonlendirmesi)"
+    }
+
     chain postrouting {
         type nat hook postrouting priority srcnat; policy accept;
         oifname $INTERNET ip saddr 10.0.0.0/8 ip daddr != { 10.0.0.0/8, 224.0.0.0/4 } snat to $NAT_IP

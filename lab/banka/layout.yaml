@@ -23,7 +23,8 @@ nodes:
   edge1: [1000, 570]
   edge2: [1600, 570]
   fw-dis: [1300, 780]
-  dmz-web: [1760, 780]
+  waf: [1640, 720]
+  dmz-web: [1830, 850]
   core1: [1000, 990]
   core2: [1600, 990]
   fw-ic: [520, 1230]
@@ -60,7 +61,7 @@ nodes:
   dr-rtr: [2950, 1460]
   dr-db: [2950, 1730]
 # Uç sistem ve bulut simgeleri (verilmeyenler cihaz türünden)
-icons: {inet: cloud, dis-web: server, dmz-web: server, cbs-app: server, cbs-db: server, kart-otr: server,
+icons: {inet: cloud, dis-web: server, dmz-web: server, waf: firewall, cbs-app: server, cbs-db: server, kart-otr: server,
         swift-gw: server, jump: server, siem: server, dr-db: server, pc-personel: pc, wifi-misafir: laptop,
         ank-gise: pc, izm-gise: pc, brs-gise: pc, ank-atm: atm, izm-atm: atm, brs-atm: atm, avm-atm: atm,
         ank-cctv: camera, altyapi: server}

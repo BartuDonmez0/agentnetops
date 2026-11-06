@@ -7,6 +7,7 @@ import yaml
 
 B = sys.argv[1]
 it = yaml.safe_load(open(f"{B}/intent.yaml"))
+WAF_IMG = "owasp/modsecurity-crs@sha256:873ce68a658d2e3b61484a8a24d215f7d15456e7ce5aec5e7114bf000d743365"
 MT = "ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140"
 out = []
 w = out.append
@@ -117,15 +118,43 @@ for h, info in it["hosts"].items():
     ifc, ip, pl, gwip = gw[h]
     port = info.get("service")
     runs = info.get("runs", [])
+    if info.get("image") == "waf":   # resmi OWASP imajı: nginx + ModSecurity v3 + Core Rule Set, ortam değişkeniyle
+        w(f"    {h}:")
+        w(f"      image: {WAF_IMG}")
+        w("      user: root")
+        w("      env:")
+        # İmaj 80/443'te dinlemeyi reddeder: WAF 8080/8443'te dinler, genel 80/443'ü çevre firewall'u DNAT eder
+        for k, v in {"PORT": "8080", "SSL_PORT": "8443", "SERVER_NAME": info["tls"]["names"][0],
+                     "BACKEND": "https://198.51.100.18:8443", "NGINX_ALWAYS_TLS_REDIRECT": "on",
+                     "SSL_PROTOCOLS": "TLSv1.2 TLSv1.3", "BLOCKING_PARANOIA": "1", "ANOMALY_INBOUND": "5",
+                     "MODSEC_AUDIT_LOG": "/dev/stdout", "LOGLEVEL": "warn"}.items():
+            w(f"        {k}: \"{v}\"")
+        w("      binds:")
+        w(f"        - runtime/pki/{h}.crt:/etc/nginx/conf/server.crt:ro")
+        w(f"        - runtime/pki/{h}.key:/etc/nginx/conf/server.key:ro")
+        w("      exec:")
+        w(f"        - ip addr add {ip}/{pl} dev {ifc}")
+        w("        - ip route del default")
+        w(f"        - ip route add default via {gwip} dev {ifc}")
+        continue
     w(f"    {h}:")
     w(f"      image: {'agentnetops/svc:1' if set(runs) & {'dns', 'ntp'} else MT}")
     if port:   # servis portu: nginx yalnız bu portu dinler (gerçek uygulamanın portunu temsil eder)
         Path(f"{B}/configs/hosts").mkdir(parents=True, exist_ok=True)
+        ssl = (" ssl;\n        ssl_certificate /etc/pki/server.crt;\n        ssl_certificate_key /etc/pki/server.key;"
+               "\n        ssl_protocols TLSv1.2 TLSv1.3;") if info.get("tls") else " default_server;"
         Path(f"{B}/configs/hosts/{h}.conf").write_text(
-            f"pid /tmp/nginx.pid;\nevents {{}}\nhttp {{\n    server {{\n        listen {port} default_server;\n"
+            f"pid /tmp/nginx.pid;\nevents {{}}\nhttp {{\n    server {{\n        listen {port}{ssl}\n"
             f"        location / {{ return 200 '{h} ok\\n'; }}\n    }}\n}}\n")
         w("      binds:")
         w(f"        - configs/hosts/{h}.conf:/etc/nginx/conf.d/default.conf:ro")
+        if info.get("tls"):
+            w(f"        - runtime/pki/{h}.crt:/etc/pki/server.crt:ro")
+            w(f"        - runtime/pki/{h}.key:/etc/pki/server.key:ro")
+    if h in ("dis-web", "pc-personel"):   # istemciler iç CA'ya güvenir (internetteki müşteri ve personel tarayıcısı)
+        if not port:
+            w("      binds:")
+        w("        - runtime/pki/ca.crt:/etc/pki/ca.crt:ro")
     if set(runs) & {"dns", "ntp"}:
         w("      binds:" if not port else "")
         w(f"        - configs/hosts/{h}-unbound.conf:/etc/unbound/unbound.conf:ro")

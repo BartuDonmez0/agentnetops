@@ -453,19 +453,43 @@ topology:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
         - configs/hosts/dis-web.conf:/etc/nginx/conf.d/default.conf:ro
+        - runtime/pki/ca.crt:/etc/pki/ca.crt:ro
       exec:
         - ip addr add 203.0.113.10/24 dev eth1
         - ip route del default
         - ip route add default via 203.0.113.1 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
-    dmz-web:
-      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+    waf:
+      image: owasp/modsecurity-crs@sha256:873ce68a658d2e3b61484a8a24d215f7d15456e7ce5aec5e7114bf000d743365
+      user: root
+      env:
+        PORT: "8080"
+        SSL_PORT: "8443"
+        SERVER_NAME: "ibank.bankaa.com.tr"
+        BACKEND: "https://198.51.100.18:8443"
+        NGINX_ALWAYS_TLS_REDIRECT: "on"
+        SSL_PROTOCOLS: "TLSv1.2 TLSv1.3"
+        BLOCKING_PARANOIA: "1"
+        ANOMALY_INBOUND: "5"
+        MODSEC_AUDIT_LOG: "/dev/stdout"
+        LOGLEVEL: "warn"
       binds:
-        - configs/hosts/dmz-web.conf:/etc/nginx/conf.d/default.conf:ro
+        - runtime/pki/waf.crt:/etc/nginx/conf/server.crt:ro
+        - runtime/pki/waf.key:/etc/nginx/conf/server.key:ro
       exec:
         - ip addr add 198.51.100.10/28 dev eth1
         - ip route del default
         - ip route add default via 198.51.100.1 dev eth1
+    dmz-web:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      binds:
+        - configs/hosts/dmz-web.conf:/etc/nginx/conf.d/default.conf:ro
+        - runtime/pki/dmz-web.crt:/etc/pki/server.crt:ro
+        - runtime/pki/dmz-web.key:/etc/pki/server.key:ro
+      exec:
+        - ip addr add 198.51.100.18/28 dev eth1
+        - ip route del default
+        - ip route add default via 198.51.100.17 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
         - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
         - sh -c "echo search banka.local >> /etc/resolv.conf"
@@ -506,6 +530,8 @@ topology:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
         - configs/hosts/swift-gw.conf:/etc/nginx/conf.d/default.conf:ro
+        - runtime/pki/swift-gw.crt:/etc/pki/server.crt:ro
+        - runtime/pki/swift-gw.key:/etc/pki/server.key:ro
       exec:
         - ip addr add 10.53.0.10/24 dev eth1
         - ip route del default
@@ -554,6 +580,7 @@ topology:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
         - configs/hosts/pc-personel.conf:/etc/nginx/conf.d/default.conf:ro
+        - runtime/pki/ca.crt:/etc/pki/ca.crt:ro
       exec:
         - ip addr add 10.20.10.10/24 dev eth1
         - ip route del default
@@ -666,8 +693,10 @@ topology:
       mtu: 1500   # 10.10.0.4/30
     - endpoints: ["edge2:eth4", "fw-dis:eth2"]
       mtu: 1500   # 10.10.0.8/30
-    - endpoints: ["fw-dis:eth3", "dmz-web:eth1"]
+    - endpoints: ["fw-dis:eth3", "waf:eth1"]
       mtu: 1500   # 198.51.100.0/28
+    - endpoints: ["fw-dis:eth6", "dmz-web:eth1"]
+      mtu: 1500   # 198.51.100.16/28
     - endpoints: ["fw-dis:eth4", "core1:eth1"]
       mtu: 1500   # 10.10.1.0/30
     - endpoints: ["fw-dis:eth5", "core2:eth1"]
