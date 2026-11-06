@@ -41,7 +41,8 @@ def test_nodes_match_topology():
 def test_physical_links_match_topology():
     """Topolojideki kablolar = aradaki L2 cihazı olmayan L3 linkler + L2 kablolama."""
     topo = {frozenset(l["endpoints"]) for l in TOPO["topology"]["links"]}
-    l3 = {frozenset([f"{l.a.node}:{l.a.interface}", f"{l.b.node}:{l.b.interface}"]) for l in INTENT.links if not l.via}
+    l3 = {frozenset([f"{l.a.node}:{l.a.interface}", f"{l.b.node}:{l.b.interface}"]) for l in INTENT.links
+          if not l.via and not l.tunnel}
     l2 = {frozenset([c["a"], c["b"]]) for c in INTENT.cabling}
     assert topo == l3 | l2
 
@@ -259,3 +260,35 @@ def test_twin_keeps_host_service_binds(tmp_path):
     bind = twin["topology"]["nodes"]["cbs-app"]["binds"][0]
     src = bind.split(":")[0]
     assert src.startswith("/") and src.endswith("configs/hosts/cbs-app.conf")
+
+
+def test_ipsec_tunnels_ride_on_transport_links_and_match_swanctl():
+    """Her tünel bir taşıma hattının üstünde; OSPF yalnız tünelde; swanctl adresleri ve if_id tutarlı."""
+    owners = {(ep.node, ep.interface): ep.ip for l in INTENT.links for ep in (l.a, l.b)}
+    tunnels = [l for l in INTENT.links if l.tunnel]
+    assert len(tunnels) == 10
+    for t in tunnels:
+        a_u, b_u, n = t.tunnel["a_underlay"], t.tunnel["b_underlay"], t.tunnel["if_id"]
+        under = [l for l in INTENT.links if {(l.a.node, l.a.interface), (l.b.node, l.b.interface)}
+                 == {(t.a.node, a_u), (t.b.node, b_u)}]
+        assert len(under) == 1 and under[0].protocol == "transport" and under[0].carrier, t
+        assert "ip ospf" not in _iface_block(t.a.node, a_u), (t.a.node, a_u)
+        assert "ip ospf network point-to-point" in _iface_block(t.a.node, t.a.interface)
+        for me, other, mu, ou in ((t.a, t.b, a_u, b_u), (t.b, t.a, b_u, a_u)):
+            sw = (LAB / "configs" / me.node / "swanctl.conf").read_text()
+            blk = sw[sw.index(f"  t{n} {{"):]
+            assert f"local_addrs = {owners[(me.node, mu)]}" in blk
+            assert f"remote_addrs = {owners[(other.node, ou)]}" in blk
+            assert f"if_id_in = {n}" in blk and "aes256gcm16" in blk
+            assert "mobike = no" in blk.split("children")[0]
+            execs = TOPO["topology"]["nodes"][me.node]["exec"]
+            assert f"ip link add {me.interface} type xfrm dev {mu} if_id {n}" in execs
+            assert f"ip rule add from {owners[(me.node, mu)]} unreachable pref {101 + 2 * n}" in execs
+            assert "secret =" not in sw          # anahtar depoda değil
+
+
+def test_branch_firewall_wan_zone_includes_tunnels():
+    for dev in ("sube-ank", "sube-izm", "sube-brs", "avm-rtr"):
+        wan = INTENT.firewalls[dev]["zones"]["wan"]
+        assert any(i.startswith("ipsec") for i in wan), dev
+        assert all(i in (LAB / "configs" / dev / "nftables.nft").read_text() for i in wan), dev

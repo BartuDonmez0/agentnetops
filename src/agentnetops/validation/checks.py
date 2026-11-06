@@ -150,6 +150,19 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
             continue
         results.append(CheckResult(f"path:{p['source']}->{p['target']}", got == p["via"],
                                    f"yol {got}, beklenen {p['via']}"))
+    # IPsec: tünelin IKE ve ESP SA'ları kurulu mu (OSPF tünelin içinden koşar)
+    for link in intent.links:
+        if not link.tunnel:
+            continue
+        n = link.tunnel["if_id"]
+        name = f"ipsec:{link.a.node}->{link.b.node}"
+        local = next(ep.ip for l in intent.links for ep in (l.a, l.b)
+                     if ep.node == link.a.node and ep.interface == link.tunnel["a_underlay"])
+        rc, out, _ = runner.exec_rc(link.a.node, ["swanctl", "--list-sas", "--ike", f"t{n}"])
+        up = rc == 0 and "ESTABLISHED" in out and "INSTALLED" in out
+        on_path = f"@ {local}[" in out          # SA kendi taşıma hattında mı (başka yola kaçmamış)
+        detail = "SA yok" if not up else "SA kurulu" if on_path else f"SA taşıma hattı dışında ({local} değil)"
+        results.append(CheckResult(name, up and on_path, f"{link.a.interface} (t{n}) {detail}"))
     # Firewall akış matrisi: "deny" akışın açılması da arızadır (güvenlik ihlali)
     for f in exp.get("flows", []):
         name = f"flow:{f['source']}->{f['target']}:{f['port']}"

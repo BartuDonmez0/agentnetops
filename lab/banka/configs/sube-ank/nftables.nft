@@ -1,7 +1,7 @@
 #!/usr/sbin/nft -f
 flush ruleset
 
-define WAN      = { eth1, eth2 }
+define WAN      = { eth1, eth2, ipsec1, ipsec2 }
 define GISE     = eth3.110
 define ATM      = eth3.120
 define CCTV     = eth3.130

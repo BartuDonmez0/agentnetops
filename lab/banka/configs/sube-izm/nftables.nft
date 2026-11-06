@@ -1,7 +1,7 @@
 #!/usr/sbin/nft -f
 flush ruleset
 
-define WAN      = { eth1, eth2 }
+define WAN      = { eth1, eth2, ipsec3, ipsec4 }
 define GISE     = eth3.110
 define ATM      = eth3.120
 define KART_OTR = 10.52.0.10

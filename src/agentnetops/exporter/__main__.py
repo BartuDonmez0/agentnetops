@@ -40,6 +40,7 @@ FLOW_LABELS = ["source", "target", "port", "expect", "service"]
 FLOW_OPEN = Gauge("frr_flow_open", "Sentetik L4 akış: TCP bağlantısı kuruldu mu", FLOW_LABELS)
 FLOW_OK = Gauge("frr_flow_ok", "Akış beklenen gibi mi (allow: açık, deny: kapalı)", FLOW_LABELS)
 FW_DROPS = Gauge("frr_fw_drop_packets_total", "Firewall'ın son (log + drop) kuralının paket sayacı", ["device"])
+IPSEC_UP = Gauge("frr_ipsec_sa_up", "IPsec tüneli: IKE ve ESP (CHILD) SA kurulu mu", ["device", "tunnel", "peer"])
 SLO_OBJ = Gauge("frr_slo_objective", "Servisin SLO hedefi (intent.yaml)", ["service"])
 HEALTHY = Gauge("frr_network_healthy", "Tüm link, yol, erişim ve next-hop beklentileri sağlanıyor mu")
 SCRAPE_ERR = Gauge("frr_exporter_errors", "Son turda hata veren cihaz sayısı (-1: tur hatası)")
@@ -79,7 +80,7 @@ def collect_routers(runner: DockerRunner, intent: Intent) -> None:
             data = json.loads(runner.vtysh(device, "show interface json") or "{}")
             if_up[device] = {}
             for name, info in data.items():
-                if not name.startswith("eth") or name == "eth0":
+                if not name.startswith(("eth", "ipsec")) or name == "eth0":
                     continue
                 up = info.get("operationalStatus") == "up"
                 if_up[device][name] = up
@@ -151,6 +152,16 @@ def collect_flows(runner: DockerRunner, intent: Intent) -> None:
         FLOW_OK.labels(*lbl).set(1 if is_open == (f["expect"] == "allow") else 0)
 
 
+def collect_ipsec(runner: DockerRunner, intent: Intent) -> None:
+    for link in intent.links:
+        if not link.tunnel:
+            continue
+        n = link.tunnel["if_id"]
+        rc, out, _ = runner.exec_rc(link.a.node, ["swanctl", "--list-sas", "--ike", f"t{n}"])
+        up = rc == 0 and "ESTABLISHED" in out and "INSTALLED" in out
+        IPSEC_UP.labels(link.a.node, link.a.interface, link.b.node).set(1 if up else 0)
+
+
 def collect_fw_drops(runner: DockerRunner, intent: Intent) -> None:
     for fw in intent.firewalls:
         rc, out, _ = runner.exec_rc(fw, ["nft", "-j", "list", "chain", "inet", "filter", "forward"])
@@ -196,6 +207,7 @@ def main() -> None:
     threading.Thread(target=loop, args=(collect_paths, 15, runner, intent), daemon=True).start()
     threading.Thread(target=loop, args=(collect_flows, 30, runner, intent), daemon=True).start()
     threading.Thread(target=loop, args=(collect_fw_drops, 15, runner, intent), daemon=True).start()
+    threading.Thread(target=loop, args=(collect_ipsec, 15, runner, intent), daemon=True).start()
     threading.Thread(target=loop, args=(publish, 3, s.state_dir / "topology.json", intent, layout),
                      daemon=True).start()
     loop(collect_routers, 5, runner, intent)

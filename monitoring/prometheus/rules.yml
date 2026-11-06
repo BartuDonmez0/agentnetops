@@ -41,6 +41,13 @@ groups:
         annotations:
           summary: "{{ $labels.source }} → {{ $labels.target }} trafiği beklenen yoldan gitmiyor"
 
+      - alert: IPsecTunnelDown
+        expr: frr_ipsec_sa_up == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.device }} {{ $labels.tunnel }} ↔ {{ $labels.peer }} IPsec tüneli kurulu değil"
+
       - alert: ProbeLoss
         expr: frr_probe_loss_ratio > 0.05
         for: 20s

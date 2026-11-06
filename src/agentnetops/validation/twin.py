@@ -56,8 +56,10 @@ def build_topology(live_topology: Path, snapshot: dict[str, netstate.DeviceState
         if node in snapshot:
             (workdir / node).mkdir(exist_ok=True)
             (workdir / node / "frr.conf").write_text(snapshot[node].running_config)
+            keep = [_absolute_bind(b, live_topology.parent) for b in spec.get("binds", [])
+                    if not b.split(":")[1].startswith(("/etc/frr/", "/etc/nftables.nft"))]
             spec["binds"] = [f"{node}/frr.conf:/etc/frr/frr.conf", "daemons:/etc/frr/daemons",
-                             "vtysh.conf:/etc/frr/vtysh.conf"]
+                             "vtysh.conf:/etc/frr/vtysh.conf", *keep]
             if snapshot[node].firewall:   # canlıdaki (belki arızalı) kurallar, depodaki değil
                 (workdir / node / "nftables.nft").write_text("flush ruleset\n" + snapshot[node].firewall)
                 spec["binds"].append(f"{node}/nftables.nft:/etc/nftables.nft")

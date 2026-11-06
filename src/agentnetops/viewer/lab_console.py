@@ -72,7 +72,12 @@ def model(settings) -> dict:
     for link in intent.links:
         info = {"subnet": link.subnet, "protocol": link.protocol, "carrier": link.carrier, "cost": link.cost,
                 "vlan": link.vlan, "addrs": f"{link.a.node} {link.a.ip}  ↔  {link.b.node} {link.b.ip}"}
-        l3[frozenset([link.a.node, link.b.node])] = info
+        key = frozenset([link.a.node, link.b.node])
+        if link.tunnel:                       # tünel fiziksel kablo değil: taşıma hattının kablosuna işaret düşülür
+            if key in l3:
+                l3[key]["ipsec"] = link.a.interface
+            continue
+        l3[key] = info
     cables = []
     for c in topo["topology"]["links"]:
         a, b = c["endpoints"]
@@ -98,7 +103,7 @@ def model(settings) -> dict:
 
 def _ifaces(intent: Intent) -> dict[str, list[dict]]:
     """Terminal açılış mesajındaki arayüz tablosu: adres, komşu, protokol/maliyet/hat."""
-    proto = {"ospf": "OSPF", "ebgp": "eBGP", "access": "erişim (pasif)"}
+    proto = {"ospf": "OSPF", "ebgp": "eBGP", "access": "erişim (pasif)", "transport": "IPsec taşıma hattı"}
     out: dict[str, list[dict]] = {}
     for link in intent.links:
         prefix = link.subnet.split("/")[1]
@@ -106,6 +111,9 @@ def _ifaces(intent: Intent) -> dict[str, list[dict]]:
             note = proto.get(link.protocol, link.protocol)
             if link.protocol == "ospf":
                 note += f" cost {link.cost or intent.defaults.get('ospf_cost', 10)}"
+            if link.tunnel:
+                under = link.tunnel["a_underlay" if me is link.a else "b_underlay"]
+                note += f" · IPsec t{link.tunnel['if_id']} (taşıma {under})"
             note += "".join(x for x in (f" · VLAN {link.vlan}" if link.vlan else "",
                                         f" · {link.carrier}" if link.carrier else "") if x)
             out.setdefault(me.node, []).append({"if": me.interface, "ip": f"{me.ip}/{prefix}", "peer": other.node,

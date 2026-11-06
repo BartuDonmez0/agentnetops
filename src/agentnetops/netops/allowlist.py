@@ -12,7 +12,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 # eth0 (yönetim) bilerek dışarıda; eth4.10 gibi VLAN alt arayüzleri (802.1Q, 1–4094) kabul edilir
-IFACE_RE = re.compile(r"^(eth([1-9]|[1-9][0-9])(\.([1-9][0-9]{0,2}|[1-3][0-9]{3}|40[0-8][0-9]|409[0-4]))?|lo)$")
+# ipsecN: route-based IPsec tünel (XFRM) arayüzü
+IFACE_RE = re.compile(r"^(eth([1-9]|[1-9][0-9])(\.([1-9][0-9]{0,2}|[1-3][0-9]{3}|40[0-8][0-9]|409[0-4]))?"
+                      r"|ipsec[1-9][0-9]{0,2}|lo)$")
 
 
 class NotAllowed(ValueError):

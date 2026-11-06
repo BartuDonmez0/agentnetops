@@ -51,6 +51,13 @@ def link_state(intent: Intent, link: Link, obs: Observation) -> tuple[str, str]:
         known = known or up is not None
     if not known:
         return UNKNOWN, "veri yok"
+    if link.protocol == "transport":            # operatör hattı: üstündeki IPsec tüneli ve OSPF komşuluğu
+        for t in intent.links:
+            if t.tunnel and {t.a.node, t.b.node} == {link.a.node, link.b.node} and \
+                    {t.tunnel["a_underlay"], t.tunnel["b_underlay"]} == {link.a.interface, link.b.interface}:
+                st, why = link_state(intent, t, obs)
+                return (st, f"IPsec {t.a.interface}: {why}") if st != UP else (UP, f"IPsec {t.a.interface} + OSPF")
+        return UP, "taşıma hattı"
     if link.protocol == "ospf":
         a_sees = link.b.ip in obs.ospf_full_ips.get(link.a.node, set())
         b_sees = link.a.ip in obs.ospf_full_ips.get(link.b.node, set())

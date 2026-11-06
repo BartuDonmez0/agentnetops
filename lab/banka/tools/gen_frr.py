@@ -1,5 +1,6 @@
 """İç OSPF yönlendiricilerinin frr.conf'unu intent.yaml'dan üretir (edge, operatör ve fw-dis elle yazılır)."""
 
+import re
 import sys
 
 import yaml
@@ -34,14 +35,20 @@ for dev in GEN:
                 continue
             peer = link[other].split(":")[0]
             ifs.append((ifc, link, peer, link[f"{me}_ip"]))
-    ifs.sort(key=lambda x: [int(p) for p in x[0].removeprefix("eth").split(".")])
+    ifs.sort(key=lambda x: (x[0].startswith("ipsec"), [int(p) for p in re.findall(r"\d+", x[0])]))
     out = ["frr version 10.2", "frr defaults traditional", f"hostname {dev}", "log syslog informational",
            "service integrated-vtysh-config", "!", "interface lo", f" ip address {info['loopback']}/32",
            f" ip ospf area {D['ospf_area']}", " ip ospf passive", "!"]
     for ifc, link, peer, ip in ifs:
         pl = link["subnet"].split("/")[1]
-        out += [f"interface {ifc}", f" description {desc(peer, link.get('carrier'), link.get('vlan'))}",
+        d = f"{peer.upper()}-IPSEC-T{link['tunnel']['if_id']}" if link.get("tunnel") else \
+            desc(peer, link.get("carrier"), link.get("vlan"))
+        out += [f"interface {ifc}", f" description {d}",
                 f" ip address {ip}/{pl}", f" ip ospf area {D['ospf_area']}"]
+        if link["protocol"] == "transport":      # yalnız IPsec taşıyan operatör hattı: OSPF yok
+            out[-1:] = []
+            out.append("!")
+            continue
         if link["protocol"] == "ospf":
             out += [" ip ospf network point-to-point", f" ip ospf hello-interval {D['ospf_hello']}",
                     f" ip ospf dead-interval {D['ospf_dead']}", f" ip ospf cost {link.get('cost') or D['ospf_cost']}"]

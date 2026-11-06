@@ -30,6 +30,7 @@ class Link:
     carrier: str | None = None    # hattı sağlayan operatör (yalnız bilgi)
     via: str | None = None        # araya giren L2 cihaz (switch/AP); fiziksel kablo cabling bölümündedir
     vlan: int | None = None
+    tunnel: dict | None = None    # IPsec: {a_underlay, b_underlay, if_id}; fiziksel kablo değildir
 
     def other(self, node: str) -> Endpoint:
         return self.b if self.a.node == node else self.a
@@ -55,7 +56,7 @@ class Intent:
         raw = yaml.safe_load(path.read_text())
         links = [
             Link(Endpoint.parse(l["a"], l["a_ip"]), Endpoint.parse(l["b"], l["b_ip"]), l["subnet"], l["protocol"],
-                 l.get("cost"), l.get("carrier"), l.get("via"), l.get("vlan"))
+                 l.get("cost"), l.get("carrier"), l.get("via"), l.get("vlan"), l.get("tunnel"))
             for l in raw["links"]
         ]
         return cls(raw["lab"], raw["management_interface"], raw["devices"], raw["hosts"], links,

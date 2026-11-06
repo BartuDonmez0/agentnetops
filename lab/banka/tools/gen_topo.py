@@ -32,6 +32,15 @@ topology:
 
   nodes:""")
 fw = it["firewalls"]
+xfrm: dict[str, list[tuple[str, str, int, str]]] = {}  # cihaz → (tünel arayüzü, taşıma arayüzü, if_id, taşıma IP)
+ips = {l[m]: l[f"{m}_ip"] for l in it["links"] for m in ("a", "b")}
+for link in it["links"]:
+    t = link.get("tunnel")
+    if t:
+        for me in ("a", "b"):
+            node, ifc = link[me].split(":")
+            under = t[f"{me}_underlay"]
+            xfrm.setdefault(node, []).append((ifc, under, t["if_id"], ips[f"{node}:{under}"]))
 subifs: dict[str, list[tuple[str, int]]] = {}
 for link in it["links"]:
     if link.get("vlan"):
@@ -48,6 +57,9 @@ for d in it["devices"]:
     if d in fw:
         w(f"        - runtime/configs/{d}/nftables.nft:/etc/nftables.nft")
         w("        - configs/ulogd.conf:/etc/ulogd.conf:ro")   # drop logları: NFLOG → ulogd → cihaz log çıktısı
+    if d in xfrm:
+        w(f"        - configs/{d}/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro")
+        w(f"        - runtime/secrets/{d}.conf:/etc/swanctl/conf.d/secrets.conf:ro")   # lab kurulurken üretilir
     w("      exec:")
     # Gerçek cihazdaki gibi syslog: FRR ve ulogd /dev/log'a yazar, syslogd cihazın log çıktısına aktarır
     # (docker logs → Alloy → Loki). FRR süreçleri arka planda (daemon) çalıştığından "log stdout" görünmez.
@@ -56,6 +68,16 @@ for d in it["devices"]:
     for parent, vid in subifs.get(d, []):
         w(f"        - ip link add link {parent} name {parent}.{vid} type vlan id {vid}")
         w(f"        - ip link set {parent}.{vid} up")
+    for ifc, under, n, local in xfrm.get(d, []):
+        w(f"        - ip link add {ifc} type xfrm dev {under} if_id {n}")
+        w(f"        - ip link set {ifc} up")
+        # Recursive routing koruması: tünel paketleri (kaynak = taşıma IP) yalnız kendi taşıma hattından çıkar;
+        # varsayılan rota yok sayılır, hat yoksa paket düşer ve OSPF yedek tünele geçer
+        w(f"        - ip rule add from {local} lookup main suppress_prefixlength 0 pref {100 + 2 * n}")
+        w(f"        - ip rule add from {local} unreachable pref {101 + 2 * n}")
+    if d in xfrm:
+        w("        - ipsec start")
+        w('        - sh -c "sleep 3; swanctl --load-all --noprompt"')
     if d in fw:
         w("        - ulogd -d -c /etc/ulogd.conf")
         w("        - nft -f /etc/nftables.nft")
@@ -108,7 +130,7 @@ for h, info in it["hosts"].items():
         w("        - nginx -c /etc/nginx/conf.d/default.conf")
 w("\n  links:")
 for link in it["links"]:
-    if link.get("via"):
+    if link.get("via") or link.get("tunnel"):
         continue
     note = f" · {link['carrier']}" if link.get("carrier") else ""
     w(f'    - endpoints: ["{link["a"]}", "{link["b"]}"]')

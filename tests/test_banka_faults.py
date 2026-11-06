@@ -42,8 +42,8 @@ def test_templates_skip_operator_devices():
 
 
 def test_routing_cost_fix_restores_declared_cost():
-    item = next(i for i in CATALOG if i["id"] == "T-routing_cost-wan2-eth3")
-    assert item["known_fix"]["frr_changes"][0]["lines"] == ["interface eth3", "ip ospf cost 100"]
+    item = next(i for i in CATALOG if i["id"] == "T-routing_cost-wan2-ipsec2")
+    assert item["known_fix"]["frr_changes"][0]["lines"] == ["interface ipsec2", "ip ospf cost 100"]
 
 
 @pytest.mark.parametrize("item", [i for i in CATALOG if i.get("known_fix")], ids=lambda i: i["id"])

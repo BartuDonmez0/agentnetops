@@ -16,6 +16,7 @@
 #   - Veri merkezi firewall'u: uygulama, veritabanı, kart sistemleri (PCI DSS kart verisi ortamı), SWIFT güvenli
 #     bölgesi (SWIFT CSP: erişim yalnız jump sunucusundan), yönetim (jump/PAM) ve log (SIEM) segmentleri.
 #   - Felaket kurtarma merkezi Ankara'da (BDDK: birincil ve ikincil sistemler yurt içinde), iki operatörden DCI.
+#   - Tüm şube, ATM ve FKM devreleri IPsec ile şifreli (trafik operatöre girmeden şifrelenir).
 # Operatör adları yalnız etikettir; AS numaraları ve adresler temsilidir (özel kullanım ve belge aralıkları).
 
 lab: banka
@@ -99,7 +100,8 @@ hosts:
   avm-atm:      {address: 10.30.14.10, gateway: avm-rtr,   site: istanbul-avm, desc: "İstanbul AVM şube dışı ATM (yalnız 4G)"}
   dr-db:        {address: 10.40.1.10, gateway: dr-rtr,     site: ankara-fkm, desc: "felaket kurtarma veritabanı (replika)", service: 5432}
 
-# Katman 3 linkler. protocol: ospf | ebgp | access. carrier: hattı sağlayan operatör.
+# Katman 3 linkler. protocol: ospf | ebgp | access | transport (yalnız IPsec taşıyan operatör hattı).
+# carrier: hattı sağlayan operatör. tunnel: IPsec tünelinin taşıma arayüzleri ve XFRM if_id'si.
 # cost: OSPF maliyeti (iki uçta aynı). via: araya giren L2 cihaz (o zaman fiziksel kablo cabling'dedir).
 links:
   # İnternet omurgası: operatörler IX/transit'e bağlı
@@ -139,14 +141,14 @@ links:
   - {a: core2:eth5, a_ip: 10.10.3.5, b: wan2:eth1, b_ip: 10.10.3.6, subnet: 10.10.3.4/30, protocol: ospf}
   - {a: wan1:eth2, a_ip: 10.10.3.9, b: wan2:eth2, b_ip: 10.10.3.10, subnet: 10.10.3.8/30, protocol: ospf}
   # Şube hatları: Metro Ethernet ana (maliyet 10), 4G yedek (maliyet 100); ana ve yedek farklı operatör
-  - {a: wan1:eth3, a_ip: 10.30.0.1, b: sube-ank:eth1, b_ip: 10.30.0.2, subnet: 10.30.0.0/30, protocol: ospf, carrier: Türk Telekom Metro Ethernet}
-  - {a: wan2:eth3, a_ip: 10.30.0.5, b: sube-ank:eth2, b_ip: 10.30.0.6, subnet: 10.30.0.4/30, protocol: ospf, cost: 100, carrier: Turkcell 4G yedek}
-  - {a: wan2:eth4, a_ip: 10.30.0.9, b: sube-izm:eth1, b_ip: 10.30.0.10, subnet: 10.30.0.8/30, protocol: ospf, carrier: Turkcell Metro Ethernet}
-  - {a: wan1:eth4, a_ip: 10.30.0.13, b: sube-izm:eth2, b_ip: 10.30.0.14, subnet: 10.30.0.12/30, protocol: ospf, cost: 100, carrier: Vodafone 4G yedek}
-  - {a: wan1:eth6, a_ip: 10.30.0.17, b: sube-brs:eth1, b_ip: 10.30.0.18, subnet: 10.30.0.16/30, protocol: ospf, carrier: Türk Telekom Metro Ethernet}
-  - {a: wan2:eth6, a_ip: 10.30.0.21, b: sube-brs:eth2, b_ip: 10.30.0.22, subnet: 10.30.0.20/30, protocol: ospf, cost: 100, carrier: Vodafone 4G yedek}
-  - {a: wan2:eth7, a_ip: 10.30.0.25, b: avm-rtr:eth1, b_ip: 10.30.0.26, subnet: 10.30.0.24/30, protocol: ospf, cost: 100, carrier: Turkcell 4G}
-  - {a: wan1:eth7, a_ip: 10.30.0.29, b: avm-rtr:eth2, b_ip: 10.30.0.30, subnet: 10.30.0.28/30, protocol: ospf, cost: 150, carrier: Vodafone 4G yedek}
+  - {a: wan1:eth3, a_ip: 10.30.0.1, b: sube-ank:eth1, b_ip: 10.30.0.2, subnet: 10.30.0.0/30, protocol: transport, carrier: Türk Telekom Metro Ethernet}
+  - {a: wan2:eth3, a_ip: 10.30.0.5, b: sube-ank:eth2, b_ip: 10.30.0.6, subnet: 10.30.0.4/30, protocol: transport, carrier: Turkcell 4G yedek}
+  - {a: wan2:eth4, a_ip: 10.30.0.9, b: sube-izm:eth1, b_ip: 10.30.0.10, subnet: 10.30.0.8/30, protocol: transport, carrier: Turkcell Metro Ethernet}
+  - {a: wan1:eth4, a_ip: 10.30.0.13, b: sube-izm:eth2, b_ip: 10.30.0.14, subnet: 10.30.0.12/30, protocol: transport, carrier: Vodafone 4G yedek}
+  - {a: wan1:eth6, a_ip: 10.30.0.17, b: sube-brs:eth1, b_ip: 10.30.0.18, subnet: 10.30.0.16/30, protocol: transport, carrier: Türk Telekom Metro Ethernet}
+  - {a: wan2:eth6, a_ip: 10.30.0.21, b: sube-brs:eth2, b_ip: 10.30.0.22, subnet: 10.30.0.20/30, protocol: transport, carrier: Vodafone 4G yedek}
+  - {a: wan2:eth7, a_ip: 10.30.0.25, b: avm-rtr:eth1, b_ip: 10.30.0.26, subnet: 10.30.0.24/30, protocol: transport, carrier: Turkcell 4G}
+  - {a: wan1:eth7, a_ip: 10.30.0.29, b: avm-rtr:eth2, b_ip: 10.30.0.30, subnet: 10.30.0.28/30, protocol: transport, carrier: Vodafone 4G yedek}
   # Şube LAN'ları: şube router'ında VLAN alt arayüzleri (router-on-a-stick), şube switch'i üzerinden
   - {a: sube-ank:eth3.110, a_ip: 10.30.1.1, b: ank-gise:eth1, b_ip: 10.30.1.10, subnet: 10.30.1.0/24, protocol: access, via: sw-ank, vlan: 110}
   - {a: sube-ank:eth3.120, a_ip: 10.30.11.1, b: ank-atm:eth1, b_ip: 10.30.11.10, subnet: 10.30.11.0/24, protocol: access, via: sw-ank, vlan: 120}
@@ -157,9 +159,23 @@ links:
   - {a: sube-brs:eth3.120, a_ip: 10.30.13.1, b: brs-atm:eth1, b_ip: 10.30.13.10, subnet: 10.30.13.0/24, protocol: access, via: sw-brs, vlan: 120}
   - {a: avm-rtr:eth3, a_ip: 10.30.14.1, b: avm-atm:eth1, b_ip: 10.30.14.10, subnet: 10.30.14.0/24, protocol: access}
   # Felaket kurtarma merkezi (Ankara): iki operatörden veri merkezleri arası devre (DCI)
-  - {a: wan1:eth5, a_ip: 10.40.0.1, b: dr-rtr:eth1, b_ip: 10.40.0.2, subnet: 10.40.0.0/30, protocol: ospf, carrier: Türk Telekom DCI}
-  - {a: wan2:eth5, a_ip: 10.40.0.5, b: dr-rtr:eth2, b_ip: 10.40.0.6, subnet: 10.40.0.4/30, protocol: ospf, cost: 20, carrier: Turkcell DCI}
+  - {a: wan1:eth5, a_ip: 10.40.0.1, b: dr-rtr:eth1, b_ip: 10.40.0.2, subnet: 10.40.0.0/30, protocol: transport, carrier: Türk Telekom DCI}
+  - {a: wan2:eth5, a_ip: 10.40.0.5, b: dr-rtr:eth2, b_ip: 10.40.0.6, subnet: 10.40.0.4/30, protocol: transport, carrier: Turkcell DCI}
   - {a: dr-rtr:eth3, a_ip: 10.40.1.1, b: dr-db:eth1, b_ip: 10.40.1.10, subnet: 10.40.1.0/24, protocol: access}
+
+  # IPsec tünelleri (route-based, XFRM): OSPF operatör hattının değil tünelin içinden koşar; operatör trafiği
+  # göremez. IKEv2, AES-GCM-256, SHA-384, ECP-384; DPD 5 sn. Ön paylaşımlı anahtar lab kurulurken rastgele
+  # üretilir (lab/banka/runtime/secrets, git dışı). Maliyet tünelde; taşıma hattında OSPF yok.
+  - {a: wan1:ipsec1, a_ip: 10.32.1.1, b: sube-ank:ipsec1, b_ip: 10.32.1.2, subnet: 10.32.1.0/30, protocol: ospf, tunnel: {a_underlay: eth3, b_underlay: eth1, if_id: 1}}
+  - {a: wan2:ipsec2, a_ip: 10.32.2.1, b: sube-ank:ipsec2, b_ip: 10.32.2.2, subnet: 10.32.2.0/30, protocol: ospf, cost: 100, tunnel: {a_underlay: eth3, b_underlay: eth2, if_id: 2}}
+  - {a: wan2:ipsec3, a_ip: 10.32.3.1, b: sube-izm:ipsec3, b_ip: 10.32.3.2, subnet: 10.32.3.0/30, protocol: ospf, tunnel: {a_underlay: eth4, b_underlay: eth1, if_id: 3}}
+  - {a: wan1:ipsec4, a_ip: 10.32.4.1, b: sube-izm:ipsec4, b_ip: 10.32.4.2, subnet: 10.32.4.0/30, protocol: ospf, cost: 100, tunnel: {a_underlay: eth4, b_underlay: eth2, if_id: 4}}
+  - {a: wan1:ipsec5, a_ip: 10.32.5.1, b: sube-brs:ipsec5, b_ip: 10.32.5.2, subnet: 10.32.5.0/30, protocol: ospf, tunnel: {a_underlay: eth6, b_underlay: eth1, if_id: 5}}
+  - {a: wan2:ipsec6, a_ip: 10.32.6.1, b: sube-brs:ipsec6, b_ip: 10.32.6.2, subnet: 10.32.6.0/30, protocol: ospf, cost: 100, tunnel: {a_underlay: eth6, b_underlay: eth2, if_id: 6}}
+  - {a: wan2:ipsec7, a_ip: 10.32.7.1, b: avm-rtr:ipsec7, b_ip: 10.32.7.2, subnet: 10.32.7.0/30, protocol: ospf, cost: 100, tunnel: {a_underlay: eth7, b_underlay: eth1, if_id: 7}}
+  - {a: wan1:ipsec8, a_ip: 10.32.8.1, b: avm-rtr:ipsec8, b_ip: 10.32.8.2, subnet: 10.32.8.0/30, protocol: ospf, cost: 150, tunnel: {a_underlay: eth7, b_underlay: eth2, if_id: 8}}
+  - {a: wan1:ipsec9, a_ip: 10.32.9.1, b: dr-rtr:ipsec9, b_ip: 10.32.9.2, subnet: 10.32.9.0/30, protocol: ospf, tunnel: {a_underlay: eth5, b_underlay: eth1, if_id: 9}}
+  - {a: wan2:ipsec10, a_ip: 10.32.10.1, b: dr-rtr:ipsec10, b_ip: 10.32.10.2, subnet: 10.32.10.0/30, protocol: ospf, cost: 20, tunnel: {a_underlay: eth5, b_underlay: eth2, if_id: 10}}
 
 # L2 kablolama (IP'siz): firewall trunk'ları switch'lere, switch'lerden uç sistemlere.
 cabling:
@@ -201,16 +217,16 @@ firewalls:
     remote: {omurga: [0.0.0.0/0]}
   # Şube router'ları şube firewall'udur (zone-based firewall): ATM VLAN'ı yalnız kart otorizasyonuna
   sube-ank:
-    zones: {wan: [eth1, eth2], gise: [eth3.110], atm: [eth3.120], cctv: [eth3.130]}
+    zones: {wan: [eth1, eth2, ipsec1, ipsec2], gise: [eth3.110], atm: [eth3.120], cctv: [eth3.130]}
     remote: {wan: [0.0.0.0/0]}
   sube-izm:
-    zones: {wan: [eth1, eth2], gise: [eth3.110], atm: [eth3.120]}
+    zones: {wan: [eth1, eth2, ipsec3, ipsec4], gise: [eth3.110], atm: [eth3.120]}
     remote: {wan: [0.0.0.0/0]}
   sube-brs:
-    zones: {wan: [eth1, eth2], gise: [eth3.110], atm: [eth3.120]}
+    zones: {wan: [eth1, eth2, ipsec5, ipsec6], gise: [eth3.110], atm: [eth3.120]}
     remote: {wan: [0.0.0.0/0]}
   avm-rtr:
-    zones: {wan: [eth1, eth2], atm: [eth3]}
+    zones: {wan: [eth1, eth2, ipsec7, ipsec8], atm: [eth3]}
     remote: {wan: [0.0.0.0/0]}
 
 # Hizmet düzeyi hedefleri (SLO). SLI = servisin akışlarından başarılı olanların oranı (sentetik prob, 30 sn'de bir).

@@ -127,18 +127,66 @@ topology:
         - runtime/configs/wan1/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - configs/wan1/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
+        - runtime/secrets/wan1.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
         - syslogd -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add ipsec1 type xfrm dev eth3 if_id 1
+        - ip link set ipsec1 up
+        - ip rule add from 10.30.0.1 lookup main suppress_prefixlength 0 pref 102
+        - ip rule add from 10.30.0.1 unreachable pref 103
+        - ip link add ipsec4 type xfrm dev eth4 if_id 4
+        - ip link set ipsec4 up
+        - ip rule add from 10.30.0.13 lookup main suppress_prefixlength 0 pref 108
+        - ip rule add from 10.30.0.13 unreachable pref 109
+        - ip link add ipsec5 type xfrm dev eth6 if_id 5
+        - ip link set ipsec5 up
+        - ip rule add from 10.30.0.17 lookup main suppress_prefixlength 0 pref 110
+        - ip rule add from 10.30.0.17 unreachable pref 111
+        - ip link add ipsec8 type xfrm dev eth7 if_id 8
+        - ip link set ipsec8 up
+        - ip rule add from 10.30.0.29 lookup main suppress_prefixlength 0 pref 116
+        - ip rule add from 10.30.0.29 unreachable pref 117
+        - ip link add ipsec9 type xfrm dev eth5 if_id 9
+        - ip link set ipsec9 up
+        - ip rule add from 10.40.0.1 lookup main suppress_prefixlength 0 pref 118
+        - ip rule add from 10.40.0.1 unreachable pref 119
+        - ipsec start
+        - sh -c "sleep 3; swanctl --load-all --noprompt"
     wan2:
       image: agentnetops/frr-sec:10.2.1
       binds:
         - runtime/configs/wan2/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - configs/wan2/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
+        - runtime/secrets/wan2.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
         - syslogd -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add ipsec2 type xfrm dev eth3 if_id 2
+        - ip link set ipsec2 up
+        - ip rule add from 10.30.0.5 lookup main suppress_prefixlength 0 pref 104
+        - ip rule add from 10.30.0.5 unreachable pref 105
+        - ip link add ipsec3 type xfrm dev eth4 if_id 3
+        - ip link set ipsec3 up
+        - ip rule add from 10.30.0.9 lookup main suppress_prefixlength 0 pref 106
+        - ip rule add from 10.30.0.9 unreachable pref 107
+        - ip link add ipsec6 type xfrm dev eth6 if_id 6
+        - ip link set ipsec6 up
+        - ip rule add from 10.30.0.21 lookup main suppress_prefixlength 0 pref 112
+        - ip rule add from 10.30.0.21 unreachable pref 113
+        - ip link add ipsec7 type xfrm dev eth7 if_id 7
+        - ip link set ipsec7 up
+        - ip rule add from 10.30.0.25 lookup main suppress_prefixlength 0 pref 114
+        - ip rule add from 10.30.0.25 unreachable pref 115
+        - ip link add ipsec10 type xfrm dev eth5 if_id 10
+        - ip link set ipsec10 up
+        - ip rule add from 10.40.0.5 lookup main suppress_prefixlength 0 pref 120
+        - ip rule add from 10.40.0.5 unreachable pref 121
+        - ipsec start
+        - sh -c "sleep 3; swanctl --load-all --noprompt"
     fw-dc:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -170,6 +218,8 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
         - runtime/configs/sube-ank/nftables.nft:/etc/nftables.nft
         - configs/ulogd.conf:/etc/ulogd.conf:ro
+        - configs/sube-ank/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
+        - runtime/secrets/sube-ank.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
         - syslogd -O /proc/1/fd/1
         - ip route del default dev eth0
@@ -179,6 +229,16 @@ topology:
         - ip link set eth3.120 up
         - ip link add link eth3 name eth3.130 type vlan id 130
         - ip link set eth3.130 up
+        - ip link add ipsec1 type xfrm dev eth1 if_id 1
+        - ip link set ipsec1 up
+        - ip rule add from 10.30.0.2 lookup main suppress_prefixlength 0 pref 102
+        - ip rule add from 10.30.0.2 unreachable pref 103
+        - ip link add ipsec2 type xfrm dev eth2 if_id 2
+        - ip link set ipsec2 up
+        - ip rule add from 10.30.0.6 lookup main suppress_prefixlength 0 pref 104
+        - ip rule add from 10.30.0.6 unreachable pref 105
+        - ipsec start
+        - sh -c "sleep 3; swanctl --load-all --noprompt"
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
     sube-izm:
@@ -189,6 +249,8 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
         - runtime/configs/sube-izm/nftables.nft:/etc/nftables.nft
         - configs/ulogd.conf:/etc/ulogd.conf:ro
+        - configs/sube-izm/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
+        - runtime/secrets/sube-izm.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
         - syslogd -O /proc/1/fd/1
         - ip route del default dev eth0
@@ -196,6 +258,16 @@ topology:
         - ip link set eth3.110 up
         - ip link add link eth3 name eth3.120 type vlan id 120
         - ip link set eth3.120 up
+        - ip link add ipsec3 type xfrm dev eth1 if_id 3
+        - ip link set ipsec3 up
+        - ip rule add from 10.30.0.10 lookup main suppress_prefixlength 0 pref 106
+        - ip rule add from 10.30.0.10 unreachable pref 107
+        - ip link add ipsec4 type xfrm dev eth2 if_id 4
+        - ip link set ipsec4 up
+        - ip rule add from 10.30.0.14 lookup main suppress_prefixlength 0 pref 108
+        - ip rule add from 10.30.0.14 unreachable pref 109
+        - ipsec start
+        - sh -c "sleep 3; swanctl --load-all --noprompt"
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
     dr-rtr:
@@ -204,9 +276,21 @@ topology:
         - runtime/configs/dr-rtr/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - configs/dr-rtr/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
+        - runtime/secrets/dr-rtr.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
         - syslogd -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add ipsec9 type xfrm dev eth1 if_id 9
+        - ip link set ipsec9 up
+        - ip rule add from 10.40.0.2 lookup main suppress_prefixlength 0 pref 118
+        - ip rule add from 10.40.0.2 unreachable pref 119
+        - ip link add ipsec10 type xfrm dev eth2 if_id 10
+        - ip link set ipsec10 up
+        - ip rule add from 10.40.0.6 lookup main suppress_prefixlength 0 pref 120
+        - ip rule add from 10.40.0.6 unreachable pref 121
+        - ipsec start
+        - sh -c "sleep 3; swanctl --load-all --noprompt"
     sube-brs:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -215,6 +299,8 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
         - runtime/configs/sube-brs/nftables.nft:/etc/nftables.nft
         - configs/ulogd.conf:/etc/ulogd.conf:ro
+        - configs/sube-brs/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
+        - runtime/secrets/sube-brs.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
         - syslogd -O /proc/1/fd/1
         - ip route del default dev eth0
@@ -222,6 +308,16 @@ topology:
         - ip link set eth3.110 up
         - ip link add link eth3 name eth3.120 type vlan id 120
         - ip link set eth3.120 up
+        - ip link add ipsec5 type xfrm dev eth1 if_id 5
+        - ip link set ipsec5 up
+        - ip rule add from 10.30.0.18 lookup main suppress_prefixlength 0 pref 110
+        - ip rule add from 10.30.0.18 unreachable pref 111
+        - ip link add ipsec6 type xfrm dev eth2 if_id 6
+        - ip link set ipsec6 up
+        - ip rule add from 10.30.0.22 lookup main suppress_prefixlength 0 pref 112
+        - ip rule add from 10.30.0.22 unreachable pref 113
+        - ipsec start
+        - sh -c "sleep 3; swanctl --load-all --noprompt"
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
     avm-rtr:
@@ -232,9 +328,21 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
         - runtime/configs/avm-rtr/nftables.nft:/etc/nftables.nft
         - configs/ulogd.conf:/etc/ulogd.conf:ro
+        - configs/avm-rtr/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
+        - runtime/secrets/avm-rtr.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
         - syslogd -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add ipsec7 type xfrm dev eth1 if_id 7
+        - ip link set ipsec7 up
+        - ip rule add from 10.30.0.26 lookup main suppress_prefixlength 0 pref 114
+        - ip rule add from 10.30.0.26 unreachable pref 115
+        - ip link add ipsec8 type xfrm dev eth2 if_id 8
+        - ip link set ipsec8 up
+        - ip rule add from 10.30.0.30 lookup main suppress_prefixlength 0 pref 116
+        - ip rule add from 10.30.0.30 unreachable pref 117
+        - ipsec start
+        - sh -c "sleep 3; swanctl --load-all --noprompt"
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
     sw-erisim:
