@@ -54,7 +54,8 @@ for d in it["devices"]:
     w("      image: agentnetops/frr-sec:10.2.1")   # FRR + nftables + tcpdump + strongSwan + keepalived
     w("      binds:")
     w(f"        - runtime/configs/{d}/frr.conf:/etc/frr/frr.conf")   # startup-config (write memory buraya)
-    w("        - configs/daemons:/etc/frr/daemons:ro")
+    mpls = it["devices"][d].get("role", "").startswith("isp-mpls")
+    w(f"        - configs/{'daemons-mpls' if mpls else 'daemons'}:/etc/frr/daemons:ro")
     w("        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro")
     if d in fw:
         w(f"        - runtime/configs/{d}/nftables.nft:/etc/nftables.nft")
@@ -75,6 +76,20 @@ for d in it["devices"]:
     else:
         w("        - syslogd -l 6 -O /proc/1/fd/1")
     w("        - ip route del default dev eth0")
+    if mpls:   # MPLS etiket tablosu ve çekirdek arayüzlerinde etiketli paket kabulü (cihazın ağ ad alanında)
+        w("        - sysctl -w net.mpls.platform_labels=100000")
+        for link in it["links"]:
+            for ep in (link["a"], link["b"]):
+                if ep.startswith(d + ":") and link["protocol"] == "mpls":
+                    w(f"        - sysctl -w net.mpls.conf.{ep.split(':')[1]}.input=1")
+        for vpn in it.get("l3vpn", []):
+            if d in vpn["ce"]:
+                w(f"        - ip link add {vpn['vrf']} type vrf table 100")
+                w(f"        - ip link set {vpn['vrf']} up")
+                for link in it["links"]:
+                    for ep in (link["a"], link["b"]):
+                        if ep.startswith(d + ":") and link["protocol"] == "l3vpn":
+                            w(f"        - ip link set {ep.split(':')[1]} master {vpn['vrf']}")
     for parent, vid in subifs.get(d, []):
         w(f"        - ip link add link {parent} name {parent}.{vid} type vlan id {vid}")
         w(f"        - ip link set {parent}.{vid} up")
@@ -193,7 +208,7 @@ for link in it["links"]:
         continue
     note = f" · {link['carrier']}" if link.get("carrier") else ""
     w(f'    - endpoints: ["{link["a"]}", "{link["b"]}"]')
-    w(f"      mtu: 1500   # {link['subnet']}{note}")
+    w(f"      mtu: {link.get('mtu', 1500)}   # {link['subnet']}{note}")
 for c in it["cabling"]:
     w(f'    - endpoints: ["{c["a"]}", "{c["b"]}"]')
     w(f"      mtu: 1500   # L2 {c['mode']}")

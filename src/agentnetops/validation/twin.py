@@ -50,15 +50,17 @@ def build_topology(live_topology: Path, snapshot: dict[str, netstate.DeviceState
     twin = copy.deepcopy(topo)
     twin["name"] = topo["name"] + TWIN_SUFFIX
     twin["mgmt"] = dict(TWIN_MGMT)
-    for name in ("daemons", "vtysh.conf"):
-        shutil.copy(live_topology.parent / "configs" / name, workdir / name)
+    shutil.copy(live_topology.parent / "configs" / "vtysh.conf", workdir / "vtysh.conf")
     for node, spec in twin["topology"]["nodes"].items():
         if node in snapshot:
             (workdir / node).mkdir(exist_ok=True)
             (workdir / node / "frr.conf").write_text(snapshot[node].running_config)
             keep = [_absolute_bind(b, live_topology.parent) for b in spec.get("binds", [])
                     if not b.split(":")[1].startswith(("/etc/frr/", "/etc/nftables.nft"))]
-            spec["binds"] = [f"{node}/frr.conf:/etc/frr/frr.conf", "daemons:/etc/frr/daemons",
+            # cihazın kendi daemon listesi (ör. operatör MPLS düğümü: isisd + ldpd, ospfd yok)
+            daemons = next((b for b in spec.get("binds", []) if b.split(":")[1] == "/etc/frr/daemons"),
+                           "configs/daemons:/etc/frr/daemons:ro")
+            spec["binds"] = [f"{node}/frr.conf:/etc/frr/frr.conf", _absolute_bind(daemons, live_topology.parent),
                              "vtysh.conf:/etc/frr/vtysh.conf", *keep]
             if snapshot[node].firewall:   # canlıdaki (belki arızalı) kurallar, depodaki değil
                 (workdir / node / "nftables.nft").write_text("flush ruleset\n" + snapshot[node].firewall)

@@ -159,24 +159,24 @@ topology:
         - ip route del default dev eth0
         - ip link add ipsec1 type xfrm dev eth3 if_id 1
         - ip link set ipsec1 up
-        - ip rule add from 10.30.0.1 lookup main suppress_prefixlength 0 pref 102
-        - ip rule add from 10.30.0.1 unreachable pref 103
+        - ip rule add from 10.33.0.2 lookup main suppress_prefixlength 0 pref 102
+        - ip rule add from 10.33.0.2 unreachable pref 103
         - ip link add ipsec4 type xfrm dev eth4 if_id 4
         - ip link set ipsec4 up
         - ip rule add from 10.30.0.13 lookup main suppress_prefixlength 0 pref 108
         - ip rule add from 10.30.0.13 unreachable pref 109
-        - ip link add ipsec5 type xfrm dev eth6 if_id 5
+        - ip link add ipsec5 type xfrm dev eth3 if_id 5
         - ip link set ipsec5 up
-        - ip rule add from 10.30.0.17 lookup main suppress_prefixlength 0 pref 110
-        - ip rule add from 10.30.0.17 unreachable pref 111
+        - ip rule add from 10.33.0.2 lookup main suppress_prefixlength 0 pref 110
+        - ip rule add from 10.33.0.2 unreachable pref 111
         - ip link add ipsec8 type xfrm dev eth7 if_id 8
         - ip link set ipsec8 up
         - ip rule add from 10.30.0.29 lookup main suppress_prefixlength 0 pref 116
         - ip rule add from 10.30.0.29 unreachable pref 117
-        - ip link add ipsec9 type xfrm dev eth5 if_id 9
+        - ip link add ipsec9 type xfrm dev eth3 if_id 9
         - ip link set ipsec9 up
-        - ip rule add from 10.40.0.1 lookup main suppress_prefixlength 0 pref 118
-        - ip rule add from 10.40.0.1 unreachable pref 119
+        - ip rule add from 10.33.0.2 lookup main suppress_prefixlength 0 pref 118
+        - ip rule add from 10.33.0.2 unreachable pref 119
         - ipsec start
         - sh -c "sleep 3; swanctl --load-all --noprompt"
     wan2:
@@ -258,8 +258,8 @@ topology:
         - ip link set eth3.130 up
         - ip link add ipsec1 type xfrm dev eth1 if_id 1
         - ip link set ipsec1 up
-        - ip rule add from 10.30.0.2 lookup main suppress_prefixlength 0 pref 102
-        - ip rule add from 10.30.0.2 unreachable pref 103
+        - ip rule add from 10.33.0.6 lookup main suppress_prefixlength 0 pref 102
+        - ip rule add from 10.33.0.6 unreachable pref 103
         - ip link add ipsec2 type xfrm dev eth2 if_id 2
         - ip link set ipsec2 up
         - ip rule add from 10.30.0.6 lookup main suppress_prefixlength 0 pref 104
@@ -310,8 +310,8 @@ topology:
         - ip route del default dev eth0
         - ip link add ipsec9 type xfrm dev eth1 if_id 9
         - ip link set ipsec9 up
-        - ip rule add from 10.40.0.2 lookup main suppress_prefixlength 0 pref 118
-        - ip rule add from 10.40.0.2 unreachable pref 119
+        - ip rule add from 10.33.0.10 lookup main suppress_prefixlength 0 pref 118
+        - ip rule add from 10.33.0.10 unreachable pref 119
         - ip link add ipsec10 type xfrm dev eth2 if_id 10
         - ip link set ipsec10 up
         - ip rule add from 10.40.0.6 lookup main suppress_prefixlength 0 pref 120
@@ -337,8 +337,8 @@ topology:
         - ip link set eth3.120 up
         - ip link add ipsec5 type xfrm dev eth1 if_id 5
         - ip link set ipsec5 up
-        - ip rule add from 10.30.0.18 lookup main suppress_prefixlength 0 pref 110
-        - ip rule add from 10.30.0.18 unreachable pref 111
+        - ip rule add from 10.33.0.14 lookup main suppress_prefixlength 0 pref 110
+        - ip rule add from 10.33.0.14 unreachable pref 111
         - ip link add ipsec6 type xfrm dev eth2 if_id 6
         - ip link set ipsec6 up
         - ip rule add from 10.30.0.22 lookup main suppress_prefixlength 0 pref 112
@@ -372,6 +372,64 @@ topology:
         - sh -c "sleep 3; swanctl --load-all --noprompt"
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
+    tt-mpe1:
+      image: agentnetops/frr-sec:10.2.1
+      binds:
+        - runtime/configs/tt-mpe1/frr.conf:/etc/frr/frr.conf
+        - configs/daemons-mpls:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - syslogd -l 6 -O /proc/1/fd/1
+        - ip route del default dev eth0
+        - sysctl -w net.mpls.platform_labels=100000
+        - sysctl -w net.mpls.conf.eth1.input=1
+        - sysctl -w net.mpls.conf.eth3.input=1
+        - ip link add BANKAA type vrf table 100
+        - ip link set BANKAA up
+        - ip link set eth2 master BANKAA
+    tt-mp1:
+      image: agentnetops/frr-sec:10.2.1
+      binds:
+        - runtime/configs/tt-mp1/frr.conf:/etc/frr/frr.conf
+        - configs/daemons-mpls:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - syslogd -l 6 -O /proc/1/fd/1
+        - ip route del default dev eth0
+        - sysctl -w net.mpls.platform_labels=100000
+        - sysctl -w net.mpls.conf.eth1.input=1
+        - sysctl -w net.mpls.conf.eth2.input=1
+        - sysctl -w net.mpls.conf.eth3.input=1
+    tt-mpe2:
+      image: agentnetops/frr-sec:10.2.1
+      binds:
+        - runtime/configs/tt-mpe2/frr.conf:/etc/frr/frr.conf
+        - configs/daemons-mpls:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - syslogd -l 6 -O /proc/1/fd/1
+        - ip route del default dev eth0
+        - sysctl -w net.mpls.platform_labels=100000
+        - sysctl -w net.mpls.conf.eth1.input=1
+        - sysctl -w net.mpls.conf.eth4.input=1
+        - ip link add BANKAA type vrf table 100
+        - ip link set BANKAA up
+        - ip link set eth2 master BANKAA
+        - ip link set eth3 master BANKAA
+    tt-mpe3:
+      image: agentnetops/frr-sec:10.2.1
+      binds:
+        - runtime/configs/tt-mpe3/frr.conf:/etc/frr/frr.conf
+        - configs/daemons-mpls:/etc/frr/daemons:ro
+        - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - syslogd -l 6 -O /proc/1/fd/1
+        - ip route del default dev eth0
+        - sysctl -w net.mpls.platform_labels=100000
+        - sysctl -w net.mpls.conf.eth1.input=1
+        - ip link add BANKAA type vrf table 100
+        - ip link set BANKAA up
+        - ip link set eth2 master BANKAA
     sw-erisim:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
@@ -766,16 +824,28 @@ topology:
       mtu: 1500   # 10.10.3.4/30
     - endpoints: ["wan1:eth2", "wan2:eth2"]
       mtu: 1500   # 10.10.3.8/30
-    - endpoints: ["wan1:eth3", "sube-ank:eth1"]
-      mtu: 1500   # 10.30.0.0/30 · Türk Telekom Metro Ethernet
+    - endpoints: ["wan1:eth3", "tt-mpe1:eth2"]
+      mtu: 1500   # 10.33.0.0/30 · Türk Telekom MPLS VPN
+    - endpoints: ["sube-ank:eth1", "tt-mpe2:eth2"]
+      mtu: 1500   # 10.33.0.4/30 · Türk Telekom MPLS VPN
+    - endpoints: ["dr-rtr:eth1", "tt-mpe2:eth3"]
+      mtu: 1500   # 10.33.0.8/30 · Türk Telekom MPLS VPN
+    - endpoints: ["sube-brs:eth1", "tt-mpe3:eth2"]
+      mtu: 1500   # 10.33.0.12/30 · Türk Telekom MPLS VPN
+    - endpoints: ["tt-mpe1:eth1", "tt-mp1:eth1"]
+      mtu: 1600   # 100.70.0.0/30
+    - endpoints: ["tt-mp1:eth2", "tt-mpe2:eth1"]
+      mtu: 1600   # 100.70.0.4/30
+    - endpoints: ["tt-mp1:eth3", "tt-mpe3:eth1"]
+      mtu: 1600   # 100.70.0.8/30
+    - endpoints: ["tt-mpe1:eth3", "tt-mpe2:eth4"]
+      mtu: 1600   # 100.70.0.12/30
     - endpoints: ["wan2:eth3", "sube-ank:eth2"]
       mtu: 1500   # 10.30.0.4/30 · Turkcell 4G yedek
     - endpoints: ["wan2:eth4", "sube-izm:eth1"]
       mtu: 1500   # 10.30.0.8/30 · Turkcell Metro Ethernet
     - endpoints: ["wan1:eth4", "sube-izm:eth2"]
       mtu: 1500   # 10.30.0.12/30 · Vodafone 4G yedek
-    - endpoints: ["wan1:eth6", "sube-brs:eth1"]
-      mtu: 1500   # 10.30.0.16/30 · Türk Telekom Metro Ethernet
     - endpoints: ["wan2:eth6", "sube-brs:eth2"]
       mtu: 1500   # 10.30.0.20/30 · Vodafone 4G yedek
     - endpoints: ["wan2:eth7", "avm-rtr:eth1"]
@@ -784,8 +854,6 @@ topology:
       mtu: 1500   # 10.30.0.28/30 · Vodafone 4G yedek
     - endpoints: ["avm-rtr:eth3", "avm-atm:eth1"]
       mtu: 1500   # 10.30.14.0/24
-    - endpoints: ["wan1:eth5", "dr-rtr:eth1"]
-      mtu: 1500   # 10.40.0.0/30 · Türk Telekom DCI
     - endpoints: ["wan2:eth5", "dr-rtr:eth2"]
       mtu: 1500   # 10.40.0.4/30 · Turkcell DCI
     - endpoints: ["dr-rtr:eth3", "dr-db:eth1"]

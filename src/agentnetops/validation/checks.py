@@ -124,6 +124,31 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
             results.append(CheckResult(f"bgp:{device}", not missing, f"eksik: {missing}" if missing else "tamam"))
         except (RunnerError, json.JSONDecodeError) as exc:
             results.append(CheckResult(f"bgp:{device}", False, str(exc)))
+    for device, want in exp.get("ldp_neighbors", {}).items():
+        try:
+            data = json.loads(runner.vtysh(device, "show mpls ldp neighbor json") or "{}")
+            got = sum(1 for n in data.get("neighbors", []) if n.get("state") == "OPERATIONAL")
+            results.append(CheckResult(f"ldp:{device}", got >= want, f"OPERATIONAL {got}/{want}"))
+        except (RunnerError, json.JSONDecodeError) as exc:
+            results.append(CheckResult(f"ldp:{device}", False, str(exc)))
+    # Operatör L3VPN: PE'de CE oturumları VRF'te kurulu ve tüm CE taşıma önekleri VPN'den gelmiş
+    for vpn in intent.raw.get("l3vpn", []):
+        prefixes = {l.subnet for l in intent.links if l.protocol == "l3vpn"}
+        for pe, ces in vpn["ce"].items():
+            name = f"l3vpn:{vpn['name']}:{pe}"
+            try:
+                summ = json.loads(runner.vtysh(pe, f"show bgp vrf {vpn['vrf']} ipv4 unicast summary json") or "{}")
+                table = json.loads(runner.vtysh(pe, f"show bgp vrf {vpn['vrf']} ipv4 unicast json") or "{}")
+            except (RunnerError, json.JSONDecodeError) as exc:
+                results.append(CheckResult(name, False, str(exc)))
+                continue
+            ce_ips = {l.other(pe).ip for l in intent.links_of(pe) if l.protocol == "l3vpn"}
+            down = sorted(ip for ip in ce_ips if summ.get("peers", {}).get(ip, {}).get("state") != "Established")
+            missing = sorted(prefixes - set(table.get("routes", {})))
+            detail = "; ".join(x for x in (f"CE oturumu yok: {down}" if down else "",
+                                           f"VPN'de eksik: {missing}" if missing else "") if x)
+            results.append(CheckResult(name, not down and not missing,
+                                       detail or f"{len(ces)} CE, {len(prefixes)} önek ({vpn['vrf']})"))
     for device in exp.get("default_route_on", []):
         try:
             results.append(CheckResult(f"default:{device}", _has_default(runner, device)))

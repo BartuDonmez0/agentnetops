@@ -148,6 +148,8 @@ def test_bgp_sessions_symmetric():
     for device, peers in exp.items():
         for peer in peers:
             other = owners[peer]
+            if any(other in v["ce"] for v in INTENT.raw.get("l3vpn", [])):
+                continue   # PE tarafı VRF'te: test_l3vpn_pe_ce_consistent
             mine = {l.other(other).ip for l in INTENT.links_of(other) if l.other(other).node == device}
             assert set(exp[other]) & mine, f"{device}↔{other} tek yönlü"
 
@@ -292,9 +294,14 @@ def test_ipsec_tunnels_ride_on_transport_links_and_match_swanctl():
     assert len(tunnels) == 10
     for t in tunnels:
         a_u, b_u, n = t.tunnel["a_underlay"], t.tunnel["b_underlay"], t.tunnel["if_id"]
-        under = [l for l in INTENT.links if {(l.a.node, l.a.interface), (l.b.node, l.b.interface)}
-                 == {(t.a.node, a_u), (t.b.node, b_u)}]
-        assert len(under) == 1 and under[0].protocol == "transport" and under[0].carrier, t
+        ua, ub = ([l for l in INTENT.links if not l.tunnel and (n_, u) in {(l.a.node, l.a.interface),
+                                                                           (l.b.node, l.b.interface)}]
+                  for n_, u in ((t.a.node, a_u), (t.b.node, b_u)))
+        assert len(ua) == 1 and len(ub) == 1, t
+        assert ua[0].protocol in ("transport", "l3vpn") and ua[0].carrier, t
+        # doğrudan operatör hattı (iki uç aynı kabloda) ya da aynı operatörün MPLS VPN'i (CE → PE ... PE → CE)
+        assert ua[0] is ub[0] if ua[0].protocol == "transport" else (ub[0].protocol == "l3vpn"
+                                                                       and ub[0].carrier == ua[0].carrier), t
         assert "ip ospf" not in _iface_block(t.a.node, a_u), (t.a.node, a_u)
         assert "ip ospf network point-to-point" in _iface_block(t.a.node, t.a.interface)
         for me, other, mu, ou in ((t.a, t.b, a_u, b_u), (t.b, t.a, b_u, a_u)):
@@ -338,3 +345,42 @@ def test_ha_pair_vrrp_and_conntrackd_consistent():
             assert any(e.startswith("keepalived") for e in execs) and any("conntrackd -d" in e for e in execs)
         # pasif cihaz OSPF'te pahalı: trafik normalde aktiften akar
         assert "ip ospf cost 50" in _iface_block(sb, "eth1") and "ip ospf cost 10" in _iface_block(act, "eth1")
+
+
+def test_l3vpn_pe_ce_consistent():
+    """MPLS VPN: CE–PE eBGP iki uçta, PE arayüzü VRF'te, RD/RT ve as-override PE'de, çekirdekte IS-IS + LDP."""
+    for v in INTENT.raw["l3vpn"]:
+        rr = v["route_reflector"]
+        assert "route-reflector-client" in _frr(rr)
+        for pe, ces in v["ce"].items():
+            conf = _frr(pe)
+            assert f"router bgp 65101 vrf {v['vrf']}" in conf and f"rd vpn export {v['rd']}" in conf
+            assert f"rt vpn both {v['rt']}" in conf and "label vpn export auto" in conf
+            assert f"neighbor {INTENT.devices[rr]['loopback']} activate" in conf
+            execs = TOPO["topology"]["nodes"][pe]["exec"]
+            for ce in ces:
+                (l,) = [l for l in INTENT.links_of(pe) if l.protocol == "l3vpn" and l.other(pe).node == ce]
+                me, other = (l.a, l.b) if l.a.node == pe else (l.b, l.a)
+                assert f"ip link set {me.interface} master {v['vrf']}" in execs
+                assert f"neighbor {other.ip} remote-as 65010" in conf and f"neighbor {other.ip} as-override" in conf
+                _, block = _bgp_block(ce)
+                assert f"neighbor {me.ip} remote-as 65101" in block and f"network {l.subnet}" in block
+                assert "ip ospf" not in _iface_block(ce, other.interface)
+    for l in INTENT.links:
+        if l.protocol == "mpls":
+            for ep in (l.a, l.b):
+                assert "ip router isis TT" in _iface_block(ep.node, ep.interface)
+                assert f"  interface {ep.interface}" in _frr(ep.node).split("mpls ldp")[1]
+                assert f"sysctl -w net.mpls.conf.{ep.interface}.input=1" in TOPO["topology"]["nodes"][ep.node]["exec"]
+    mtus = [ln for ln in (LAB / "topology.clab.yml").read_text().splitlines() if "mtu: 1600" in ln]
+    assert len(mtus) == sum(1 for l in INTENT.links if l.protocol == "mpls")
+
+
+def test_twin_keeps_per_device_daemons(tmp_path):
+    from agentnetops.netops.state import DeviceState
+    from agentnetops.validation.twin import build_topology
+    snap = {d: DeviceState(d, "frr version 10.2\n") for d in INTENT.devices}
+    twin = yaml.safe_load(build_topology(LAB / "topology.clab.yml", snap, tmp_path).read_text())
+    nodes = twin["topology"]["nodes"]
+    assert any(b.endswith("configs/daemons-mpls:/etc/frr/daemons:ro") for b in nodes["tt-mp1"]["binds"])
+    assert any(b.endswith("configs/daemons:/etc/frr/daemons:ro") for b in nodes["core1"]["binds"])

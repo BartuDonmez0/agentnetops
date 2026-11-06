@@ -74,6 +74,7 @@ for dev, items in per_dev.items():
             "    dpd_delay = 5s",
             "    mobike = no                  # SA başka yola (ör. yönetim ağı) taşınmaz; hat koparsa tünel düşer",
             "    rekey_time = 4h",
+            "    keyingtries = 0              # taşıma yolu (ör. operatör VPN'i) hazır olana kadar denemeye devam",
             "    local {", "      auth = psk", f"      id = {local}", "    }",
             "    remote {", "      auth = psk", f"      id = {remote}", "    }",
             "    children {",

@@ -35,7 +35,7 @@ def test_catalog_ids_unique_and_steps_target_known_nodes():
 
 def test_templates_skip_operator_devices():
     unmanaged = {d for d in INTENT.devices if not INTENT.managed(d)}
-    assert unmanaged == {"inet", "tt-pe", "vf-pe", "tc-pe"}
+    assert unmanaged == {"inet", "tt-pe", "vf-pe", "tc-pe", "tt-mpe1", "tt-mp1", "tt-mpe2", "tt-mpe3"}
     for item in CATALOG:
         if item["id"].startswith("T-"):
             assert item["steps"][0]["device"] not in unmanaged, item["id"]
