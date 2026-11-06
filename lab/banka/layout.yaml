@@ -6,6 +6,7 @@ view: [0, 0, 3100, 1840]
 groups:
   - {label: "İnternet · operatörler (eBGP)", x: 700, y: 30, w: 1250, h: 390}
   - {label: "İstanbul genel müdürlük · internet kenarı ve çekirdek · AS 65010 · OSPF alan 0", x: 760, y: 460, w: 1180, h: 630}
+  - {label: "Bant dışı yönetim (OOB) · mgmt VRF · 10.250.0.0/24", x: 290, y: 880, w: 450, h: 200}
   - {label: "Kampüs (personel / misafir Wi-Fi)", x: 290, y: 1130, w: 470, h: 600}
   - {label: "Veri merkezi (uygulama · veritabanı · kart CDE · SWIFT · yönetim)", x: 800, y: 1130, w: 820, h: 600}
   - {label: "Türk Telekom MPLS IP-VPN · IS-IS + LDP · VRF BANKAA (RD 65101:100)", x: 1990, y: 460, w: 1080, h: 630}
@@ -44,6 +45,8 @@ nodes:
   kart-otr: [1150, 1630]
   swift-gw: [1280, 1630]
   jump: [1410, 1630]
+  aaa: [1410, 1430]
+  oob-sw: [515, 990]
   altyapi: [1540, 1630]
   tt-mpe1: [2150, 850]
   tt-mp1: [2520, 600]

@@ -61,18 +61,52 @@ topology:
         - runtime/configs/edge1/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add mgmt type vrf table 1000
+        - ip link set mgmt up
+        - ip link set mgmt0 master mgmt
+        - ip addr add 10.250.0.11/24 dev mgmt0
+        - ip link set mgmt0 up
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - ip vrf exec mgmt /usr/sbin/sshd.pam -o ListenAddress=10.250.0.11
     edge2:
       image: agentnetops/frr-sec:10.2.1
       binds:
         - runtime/configs/edge2/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add mgmt type vrf table 1000
+        - ip link set mgmt up
+        - ip link set mgmt0 master mgmt
+        - ip addr add 10.250.0.12/24 dev mgmt0
+        - ip link set mgmt0 up
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - ip vrf exec mgmt /usr/sbin/sshd.pam -o ListenAddress=10.250.0.12
     fw-dis:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -85,11 +119,28 @@ topology:
         - configs/fw-dis/conntrackd.conf:/etc/conntrackd/conntrackd.conf:ro
         - configs/ha.sh:/etc/keepalived/ha.sh:ro
         - configs/ospf-ok.sh:/etc/keepalived/ospf-ok.sh:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add mgmt type vrf table 1000
+        - ip link set mgmt up
+        - ip link set mgmt0 master mgmt
+        - ip addr add 10.250.0.13/24 dev mgmt0
+        - ip link set mgmt0 up
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - ip vrf exec mgmt /usr/sbin/sshd.pam -o ListenAddress=10.250.0.13
         - sh -c "for i in $(seq 50); do ip -4 addr show eth7 | grep -q inet && break; sleep 0.2; done; conntrackd -d -C /etc/conntrackd/conntrackd.conf"
         - keepalived -f /etc/keepalived/keepalived.conf
     fw-dis2:
@@ -104,11 +155,28 @@ topology:
         - configs/fw-dis2/conntrackd.conf:/etc/conntrackd/conntrackd.conf:ro
         - configs/ha.sh:/etc/keepalived/ha.sh:ro
         - configs/ospf-ok.sh:/etc/keepalived/ospf-ok.sh:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add mgmt type vrf table 1000
+        - ip link set mgmt up
+        - ip link set mgmt0 master mgmt
+        - ip addr add 10.250.0.14/24 dev mgmt0
+        - ip link set mgmt0 up
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - ip vrf exec mgmt /usr/sbin/sshd.pam -o ListenAddress=10.250.0.14
         - sh -c "for i in $(seq 50); do ip -4 addr show eth7 | grep -q inet && break; sleep 0.2; done; conntrackd -d -C /etc/conntrackd/conntrackd.conf"
         - keepalived -f /etc/keepalived/keepalived.conf
     core1:
@@ -117,18 +185,52 @@ topology:
         - runtime/configs/core1/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add mgmt type vrf table 1000
+        - ip link set mgmt up
+        - ip link set mgmt0 master mgmt
+        - ip addr add 10.250.0.15/24 dev mgmt0
+        - ip link set mgmt0 up
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - ip vrf exec mgmt /usr/sbin/sshd.pam -o ListenAddress=10.250.0.15
     core2:
       image: agentnetops/frr-sec:10.2.1
       binds:
         - runtime/configs/core2/frr.conf:/etc/frr/frr.conf
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add mgmt type vrf table 1000
+        - ip link set mgmt up
+        - ip link set mgmt0 master mgmt
+        - ip addr add 10.250.0.16/24 dev mgmt0
+        - ip link set mgmt0 up
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - ip vrf exec mgmt /usr/sbin/sshd.pam -o ListenAddress=10.250.0.16
     fw-ic:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -137,15 +239,32 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
         - runtime/configs/fw-ic/nftables.nft:/etc/nftables.nft
         - configs/ulogd.conf:/etc/ulogd.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add mgmt type vrf table 1000
+        - ip link set mgmt up
+        - ip link set mgmt0 master mgmt
+        - ip addr add 10.250.0.17/24 dev mgmt0
+        - ip link set mgmt0 up
         - ip link add link eth3 name eth3.10 type vlan id 10
         - ip link set eth3.10 up
         - ip link add link eth3 name eth3.20 type vlan id 20
         - ip link set eth3.20 up
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - ip vrf exec mgmt /usr/sbin/sshd.pam -o ListenAddress=10.250.0.17
     wan1:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -154,9 +273,21 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
         - configs/wan1/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/wan1.conf:/etc/swanctl/conf.d/secrets.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add mgmt type vrf table 1000
+        - ip link set mgmt up
+        - ip link set mgmt0 master mgmt
+        - ip addr add 10.250.0.19/24 dev mgmt0
+        - ip link set mgmt0 up
         - ip link add ipsec1 type xfrm dev eth3 if_id 1
         - ip link set ipsec1 up
         - ip rule add from 10.33.0.2 lookup main suppress_prefixlength 0 pref 102
@@ -179,6 +310,11 @@ topology:
         - ip rule add from 10.33.0.2 unreachable pref 119
         - ipsec start
         - sh -c "sleep 3; swanctl --load-all --noprompt"
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - ip vrf exec mgmt /usr/sbin/sshd.pam -o ListenAddress=10.250.0.19
     wan2:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -187,9 +323,21 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
         - configs/wan2/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/wan2.conf:/etc/swanctl/conf.d/secrets.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add mgmt type vrf table 1000
+        - ip link set mgmt up
+        - ip link set mgmt0 master mgmt
+        - ip addr add 10.250.0.20/24 dev mgmt0
+        - ip link set mgmt0 up
         - ip link add ipsec2 type xfrm dev eth3 if_id 2
         - ip link set ipsec2 up
         - ip rule add from 10.30.0.5 lookup main suppress_prefixlength 0 pref 104
@@ -212,6 +360,11 @@ topology:
         - ip rule add from 10.40.0.5 unreachable pref 121
         - ipsec start
         - sh -c "sleep 3; swanctl --load-all --noprompt"
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - ip vrf exec mgmt /usr/sbin/sshd.pam -o ListenAddress=10.250.0.20
     fw-dc:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -220,9 +373,21 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
         - runtime/configs/fw-dc/nftables.nft:/etc/nftables.nft
         - configs/ulogd.conf:/etc/ulogd.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
+        - ip link add mgmt type vrf table 1000
+        - ip link set mgmt up
+        - ip link set mgmt0 master mgmt
+        - ip addr add 10.250.0.18/24 dev mgmt0
+        - ip link set mgmt0 up
         - ip link add link eth3 name eth3.50 type vlan id 50
         - ip link set eth3.50 up
         - ip link add link eth3 name eth3.51 type vlan id 51
@@ -237,6 +402,11 @@ topology:
         - ip link set eth3.98 up
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - ip vrf exec mgmt /usr/sbin/sshd.pam -o ListenAddress=10.250.0.18
     sube-ank:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -247,6 +417,13 @@ topology:
         - configs/ulogd.conf:/etc/ulogd.conf:ro
         - configs/sube-ank/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/sube-ank.conf:/etc/swanctl/conf.d/secrets.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-inband.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
@@ -268,6 +445,11 @@ topology:
         - sh -c "sleep 3; swanctl --load-all --noprompt"
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - sh -c "for i in $(seq 50); do ip -4 addr show lo | grep -q 10.255.10.11 && break; sleep 0.2; done; /usr/sbin/sshd.pam -o ListenAddress=10.255.10.11"
     sube-izm:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -278,6 +460,13 @@ topology:
         - configs/ulogd.conf:/etc/ulogd.conf:ro
         - configs/sube-izm/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/sube-izm.conf:/etc/swanctl/conf.d/secrets.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-inband.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
@@ -297,6 +486,11 @@ topology:
         - sh -c "sleep 3; swanctl --load-all --noprompt"
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - sh -c "for i in $(seq 50); do ip -4 addr show lo | grep -q 10.255.10.12 && break; sleep 0.2; done; /usr/sbin/sshd.pam -o ListenAddress=10.255.10.12"
     dr-rtr:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -305,6 +499,13 @@ topology:
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
         - configs/dr-rtr/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/dr-rtr.conf:/etc/swanctl/conf.d/secrets.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-inband.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
@@ -318,6 +519,11 @@ topology:
         - ip rule add from 10.40.0.6 unreachable pref 121
         - ipsec start
         - sh -c "sleep 3; swanctl --load-all --noprompt"
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - sh -c "for i in $(seq 50); do ip -4 addr show lo | grep -q 10.255.10.13 && break; sleep 0.2; done; /usr/sbin/sshd.pam -o ListenAddress=10.255.10.13"
     sube-brs:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -328,6 +534,13 @@ topology:
         - configs/ulogd.conf:/etc/ulogd.conf:ro
         - configs/sube-brs/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/sube-brs.conf:/etc/swanctl/conf.d/secrets.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-inband.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
@@ -347,6 +560,11 @@ topology:
         - sh -c "sleep 3; swanctl --load-all --noprompt"
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - sh -c "for i in $(seq 50); do ip -4 addr show lo | grep -q 10.255.10.14 && break; sleep 0.2; done; /usr/sbin/sshd.pam -o ListenAddress=10.255.10.14"
     avm-rtr:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -357,6 +575,13 @@ topology:
         - configs/ulogd.conf:/etc/ulogd.conf:ro
         - configs/avm-rtr/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/avm-rtr.conf:/etc/swanctl/conf.d/secrets.conf:ro
+        - configs/aaa/sshd_config:/etc/ssh/sshd_config:ro
+        - configs/aaa/banner:/etc/ssh/banner:ro
+        - configs/aaa/pam-sshd:/etc/pam.d/sshd:ro
+        - configs/aaa/radius-pam:/usr/local/sbin/radius-pam:ro
+        - configs/aaa/radius-inband.conf:/etc/raddb/client.conf:ro
+        - runtime/secrets/radius.secret:/etc/raddb/secret:ro
+        - runtime/secrets/acil.hash:/etc/ssh/acil.hash:ro
       exec:
         - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
@@ -372,6 +597,11 @@ topology:
         - sh -c "sleep 3; swanctl --load-all --noprompt"
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
+        - ssh-keygen -A -q
+        - sh -c "adduser -D -s /bin/sh netops && addgroup netops frrvty"
+        - sh -c "adduser -D -s /bin/sh acil && addgroup acil frrvty"
+        - sh -c "echo acil:$(cat /etc/ssh/acil.hash) | chpasswd -e"
+        - sh -c "for i in $(seq 50); do ip -4 addr show lo | grep -q 10.255.10.15 && break; sleep 0.2; done; /usr/sbin/sshd.pam -o ListenAddress=10.255.10.15"
     tt-mpe1:
       image: agentnetops/frr-sec:10.2.1
       binds:
@@ -431,7 +661,10 @@ topology:
         - ip link set BANKAA up
         - ip link set eth2 master BANKAA
     sw-erisim:
-      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      image: agentnetops/sw:1
+      binds:
+        - configs/aaa/dot1x-action:/usr/local/sbin/dot1x-action:ro
+        - runtime/secrets/sw-erisim-eth2.hostapd.conf:/etc/hostapd/eth2.conf:ro
       exec:
         - ip link add br0 type bridge vlan_filtering 1
         - ip link set eth1 master br0
@@ -444,7 +677,12 @@ topology:
         - bridge vlan add dev eth2 vid 10 pvid untagged
         - bridge vlan del dev eth3 vid 1
         - bridge vlan add dev eth3 vid 20 pvid untagged
+        - ip addr add 10.250.0.40/24 dev mgmt0
+        - ip link set mgmt0 up
         - ip link set br0 up
+        - bridge link set dev eth2 locked on learning off
+        - hostapd -B -P /run/hostapd-eth2.pid /etc/hostapd/eth2.conf
+        - hostapd_cli -B -a /usr/local/sbin/dot1x-action -p /var/run/hostapd -i eth2
     ap1:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
@@ -467,6 +705,24 @@ topology:
         - ip link set eth1 master br0
         - ip link set eth2 master br0
         - ip link set eth3 master br0
+        - ip link set br0 up
+    oob-sw:
+      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      exec:
+        - ip link add br0 type bridge
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - ip link set eth4 master br0
+        - ip link set eth5 master br0
+        - ip link set eth6 master br0
+        - ip link set eth7 master br0
+        - ip link set eth8 master br0
+        - ip link set eth9 master br0
+        - ip link set eth10 master br0
+        - ip link set eth11 master br0
+        - ip link set eth12 master br0
+        - ip link set eth13 master br0
         - ip link set br0 up
     sw-ank:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
@@ -528,6 +784,7 @@ topology:
         - ip link set eth5 master br0
         - ip link set eth6 master br0
         - ip link set eth7 master br0
+        - ip link set eth8 master br0
         - bridge vlan del dev eth1 vid 1
         - bridge vlan add dev eth1 vid 50
         - bridge vlan add dev eth1 vid 51
@@ -547,6 +804,8 @@ topology:
         - bridge vlan add dev eth6 vid 99 pvid untagged
         - bridge vlan del dev eth7 vid 1
         - bridge vlan add dev eth7 vid 98 pvid untagged
+        - bridge vlan del dev eth8 vid 1
+        - bridge vlan add dev eth8 vid 99 pvid untagged
         - ip link set br0 up
     dis-web:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
@@ -642,13 +901,42 @@ topology:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
         - configs/hosts/jump.conf:/etc/nginx/conf.d/default.conf:ro
+        - configs/aaa/yonet:/usr/local/bin/yonet:ro
+        - configs/aaa/kasa-askpass:/usr/local/bin/kasa-askpass:ro
+        - runtime/secrets/netops.pass:/run/secrets/netops:ro
+        - runtime/secrets/acil.pass:/run/secrets/acil:ro
       exec:
         - ip addr add 10.99.0.10/25 dev eth1
         - ip route del default
         - ip route add default via 10.99.0.1 dev eth1
+        - ip addr add 10.250.0.10/24 dev eth2
+        - ip link set eth2 up
+        - sysctl -w net.ipv4.ip_forward=0
         - nginx -c /etc/nginx/conf.d/default.conf
         - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
         - sh -c "echo search banka.local >> /etc/resolv.conf"
+    aaa:
+      image: agentnetops/aaa:1
+      binds:
+        - configs/aaa/site-banka:/etc/raddb/sites-enabled/banka:ro
+        - configs/aaa/eap:/etc/raddb/mods-available/eap:ro
+        - runtime/secrets/aaa-clients:/etc/raddb/clients.conf:ro
+        - runtime/secrets/aaa-users:/etc/raddb/mods-config/files/authorize:ro
+        - runtime/pki/aaa.crt:/etc/raddb/certs/aaa.crt:ro
+        - runtime/pki/aaa.key:/etc/raddb/certs/aaa.key:ro
+        - runtime/pki/ca.crt:/etc/raddb/certs/ca.crt:ro
+      exec:
+        - ip addr add 10.99.0.20/25 dev eth1
+        - ip route del default
+        - ip route add default via 10.99.0.1 dev eth1
+        - ip addr add 10.250.0.30/24 dev eth2
+        - ip link set eth2 up
+        - sysctl -w net.ipv4.ip_forward=0
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
+        - rm -f /etc/raddb/sites-enabled/default /etc/raddb/sites-enabled/inner-tunnel
+        - sed -i 's/^\tauth = no/\tauth = yes/' /etc/raddb/radiusd.conf
+        - sh -c "radiusd -f -l stdout >/proc/1/fd/1 2>&1 &"
     siem:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
@@ -676,14 +964,19 @@ topology:
         - mkdir -p /var/log/chrony
         - chronyd -x -f /etc/chrony/chrony.conf
     pc-personel:
-      image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
+      image: agentnetops/pc:1
       binds:
         - configs/hosts/pc-personel.conf:/etc/nginx/conf.d/default.conf:ro
         - runtime/pki/ca.crt:/etc/pki/ca.crt:ro
+        - configs/hosts/pc-personel-wpa.conf:/etc/wpa_supplicant/wpa_supplicant.conf:ro
+        - configs/hosts/dot1x-supplicant:/usr/local/sbin/dot1x-supplicant:ro
+        - runtime/pki/pc-personel-8021x.crt:/etc/pki/8021x.crt:ro
+        - runtime/pki/pc-personel-8021x.key:/etc/pki/8021x.key:ro
       exec:
         - ip addr add 10.20.10.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.20.10.1 dev eth1
+        - sh -c "dot1x-supplicant eth1 >/dev/null 2>&1 &"
         - nginx -c /etc/nginx/conf.d/default.conf
         - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
         - sh -c "echo search banka.local >> /etc/resolv.conf"
@@ -892,6 +1185,34 @@ topology:
       mtu: 1500   # L2 access
     - endpoints: ["dc-sw:eth7", "altyapi:eth1"]
       mtu: 1500   # L2 access
+    - endpoints: ["dc-sw:eth8", "aaa:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["edge1:mgmt0", "oob-sw:eth1"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["edge2:mgmt0", "oob-sw:eth2"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["fw-dis:mgmt0", "oob-sw:eth3"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["fw-dis2:mgmt0", "oob-sw:eth4"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["core1:mgmt0", "oob-sw:eth5"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["core2:mgmt0", "oob-sw:eth6"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["fw-ic:mgmt0", "oob-sw:eth7"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["fw-dc:mgmt0", "oob-sw:eth8"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["wan1:mgmt0", "oob-sw:eth9"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["wan2:mgmt0", "oob-sw:eth10"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["sw-erisim:mgmt0", "oob-sw:eth11"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["jump:eth2", "oob-sw:eth12"]
+      mtu: 1500   # L2 oob
+    - endpoints: ["aaa:eth2", "oob-sw:eth13"]
+      mtu: 1500   # L2 oob
     - endpoints: ["sube-ank:eth3", "sw-ank:eth1"]
       mtu: 1500   # L2 trunk
     - endpoints: ["sw-ank:eth2", "ank-gise:eth1"]

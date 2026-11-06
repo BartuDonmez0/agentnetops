@@ -4,10 +4,12 @@ flush ruleset
 define WAN      = { eth1, eth2, ipsec7, ipsec8 }
 define ATM      = eth3
 define KART_OTR = 10.52.0.10
+define JUMP     = 10.99.0.10
 
 table inet filter {
     chain input {
         type filter hook input priority filter; policy accept;
+        iifname $WAN tcp dport 22 ip saddr != $JUMP drop comment "yonetim yalniz jump'tan"
         iifname $ATM tcp dport { 22, 179, 2601, 2604, 2605 } drop
     }
 

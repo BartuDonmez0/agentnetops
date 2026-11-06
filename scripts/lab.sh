@@ -28,9 +28,10 @@ fresh_runtime() {
   cp -a "$LAB_DIR/configs" "$LAB_DIR/runtime/configs"
   "$ROOT/.venv/bin/python" "$LAB_DIR/tools/gen_ipsec.py" "$LAB_DIR" --secrets   # IPsec PSK: rastgele, git dışı
   "$ROOT/.venv/bin/python" "$LAB_DIR/tools/gen_pki.py" "$LAB_DIR"                # iç CA + sunucu sertifikaları
+  "$ROOT/.venv/bin/python" "$LAB_DIR/tools/gen_aaa.py" "$LAB_DIR"                # RADIUS anahtarı, parolalar
 }
 ensure_runtime() {
-  [ -d "$LAB_DIR/runtime/configs" ] && [ -d "$LAB_DIR/runtime/secrets" ] && [ -d "$LAB_DIR/runtime/pki" ] || fresh_runtime
+  [ -d "$LAB_DIR/runtime/configs" ] && [ -f "$LAB_DIR/runtime/secrets/radius.secret" ] && [ -d "$LAB_DIR/runtime/pki" ] || fresh_runtime
 }
 
 # Operatör MPLS omurgası mpls_router/mpls_iptunnel ve vrf modüllerini ister. Modüller ayrıcalıklı bir container'dan

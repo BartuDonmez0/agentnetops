@@ -16,7 +16,8 @@
 #     4G yedek, farklı operatörlerden. Şube router'ı aynı zamanda şube firewall'udur: gişe, ATM (PCI DSS kart
 #     verisi ortamı) ve CCTV ayrı VLAN; ATM yalnız kart otorizasyonuna gidebilir.
 #   - Şube dışı ATM (İstanbul AVM): yalnız 4G, çift operatör SIM (Turkcell ana, Vodafone yedek).
-#   - Kampüs firewall'u: personel ve misafir Wi-Fi VLAN'ları.
+#   - Kampüs firewall'u: personel ve misafir Wi-Fi VLAN'ları. Personel portları kablolu 802.1X (EAP-TLS, makine
+#     sertifikası iç CA'dan): port, AAA kimliği doğrulayana kadar kilitli (yalnız EAPOL geçer).
 #   - Veri merkezi firewall'u: uygulama, veritabanı, kart sistemleri (PCI DSS kart verisi ortamı), SWIFT güvenli
 #     bölgesi (SWIFT CSP: erişim yalnız jump sunucusundan), yönetim (jump/PAM) ve log (SIEM) segmentleri.
 #   - Felaket kurtarma merkezi Ankara'da (BDDK: birincil ve ikincil sistemler yurt içinde), iki operatörden DCI.
@@ -24,6 +25,9 @@
 #   - Türk Telekom devreleri (Ankara, Bursa, FKM ana hatları) operatörün MPLS IP-VPN hizmetidir (RFC 4364):
 #     CE'ler PE'ye eBGP ile bağlanır, VPN yalnız CE taşıma adreslerini taşır; IPsec onun üstünden geçer.
 #   - Çekirdek servisler: iç DNS (banka.local) ve NTP altyapı sunucusunda; cihazlar logları SIEM'e (udp/514) gönderir.
+#   - Bant dışı yönetim (OOB): genel müdürlük ve veri merkezi cihazlarının ayrı yönetim portu (mgmt0) mgmt VRF'inde,
+#     veri düzleminden yalıtık; şube cihazları bant içi (yalnız loopback, yalnız jump'tan). Girişler AAA
+#     sunucusunda (RADIUS) doğrulanır ve kaydedilir; RADIUS'a ulaşılamazsa yalnız yerel acil durum hesabı.
 # Operatör adları yalnız etikettir; AS numaraları ve adresler temsilidir (özel kullanım ve belge aralıkları).
 
 lab: banka
@@ -73,11 +77,13 @@ devices:
 switches:
   sw-erisim: {role: access-switch, site: istanbul,
               vlans: {10: personel, 20: misafir-wifi},
+              dot1x: [eth2],                    # 802.1X kimlik doğrulamalı (kilitli) portlar
               ports: {eth1: {mode: trunk, vlans: [10, 20]}, eth2: {mode: access, vlan: 10},
                       eth3: {mode: access, vlan: 20}}}
   ap1:       {role: wifi-ap, site: istanbul, ssid: BankaA-Misafir, vlan: 20}
   dmz-sw:    {role: dmz-switch, site: istanbul}       # DMZ ön segmenti: fw-dis, fw-dis2, WAF (VLAN'sız köprü)
   dmzapp-sw: {role: dmz-switch, site: istanbul}       # DMZ uygulama segmenti: fw-dis, fw-dis2, web sunucusu
+  oob-sw:    {role: oob-switch, site: istanbul}       # bant dışı yönetim ağı (VLAN'sız köprü)
   sw-ank:    {role: branch-switch, site: ankara, vlans: {110: gise, 120: atm, 130: cctv},
               ports: {eth1: {mode: trunk, vlans: [110, 120, 130]}, eth2: {mode: access, vlan: 110},
                       eth3: {mode: access, vlan: 120}, eth4: {mode: access, vlan: 130}}}
@@ -92,7 +98,7 @@ switches:
               ports: {eth1: {mode: trunk, vlans: [50, 51, 52, 53, 98, 99]}, eth2: {mode: access, vlan: 50},
                       eth3: {mode: access, vlan: 51}, eth4: {mode: access, vlan: 52},
                       eth5: {mode: access, vlan: 53}, eth6: {mode: access, vlan: 99},
-                      eth7: {mode: access, vlan: 98}}}
+                      eth7: {mode: access, vlan: 98}, eth8: {mode: access, vlan: 99}}}
 
 # Uç sistemler. service: dinlenen TCP portu (nginx; gerçek uygulamanın portunu temsil eder).
 hosts:
@@ -106,10 +112,14 @@ hosts:
   kart-otr:     {address: 10.52.0.10, gateway: fw-dc,      site: istanbul, desc: "kart otorizasyon (PCI DSS kart verisi ortamı, ISO 8583)", service: 8583}
   swift-gw:     {address: 10.53.0.10, gateway: fw-dc,      site: istanbul, desc: "SWIFT bağlantı sunucusu (güvenli bölge, TLS)", service: 443,
                  tls: {names: [swift-gw.banka.local]}}
-  jump:         {address: 10.99.0.10, gateway: fw-dc,      site: istanbul, desc: "yönetim jump sunucusu (PAM)", service: 80}
+  jump:         {address: 10.99.0.10, gateway: fw-dc,      site: istanbul, desc: "yönetim jump sunucusu (PAM): cihaz hesaplarının kasası, OOB'ye tek geçiş", service: 80,
+                 runs: [pam]}
+  aaa:          {address: 10.99.0.20, gateway: fw-dc,      site: istanbul, desc: "AAA sunucusu (FreeRADIUS): cihaz girişi, oturum kaydı, 802.1X EAP-TLS",
+                 runs: [radius], tls: {names: [aaa.banka.local]}}
   siem:         {address: 10.99.0.130, gateway: fw-dc,     site: istanbul, desc: "log toplama / SIEM (syslog udp/514)", service: 80, runs: [syslog]}
   altyapi:      {address: 10.98.0.10, gateway: fw-dc,      site: istanbul, desc: "altyapı sunucusu: iç DNS (banka.local) + NTP", runs: [dns, ntp]}
-  pc-personel:  {address: 10.20.10.10, gateway: fw-ic,     site: istanbul, desc: "genel müdürlük personel PC'si (VLAN 10)", service: 80}
+  pc-personel:  {address: 10.20.10.10, gateway: fw-ic,     site: istanbul, desc: "genel müdürlük personel PC'si (VLAN 10)", service: 80,
+                 dot1x: {identity: pc-personel.banka.local}}
   wifi-misafir: {address: 10.20.20.10, gateway: fw-ic,     site: istanbul, desc: "misafir Wi-Fi istemcisi (VLAN 20)"}
   ank-gise:     {address: 10.30.1.10, gateway: sube-ank,   site: ankara,   desc: "Ankara Kızılay şubesi gişe PC'si (VLAN 110)"}
   ank-atm:      {address: 10.30.11.10, gateway: sube-ank,  site: ankara,   desc: "Ankara Kızılay şubesi ATM'si (VLAN 120)"}
@@ -169,6 +179,7 @@ links:
   - {a: fw-dc:eth3.52, a_ip: 10.52.0.1, b: kart-otr:eth1, b_ip: 10.52.0.10, subnet: 10.52.0.0/24, protocol: access, via: dc-sw, vlan: 52}
   - {a: fw-dc:eth3.53, a_ip: 10.53.0.1, b: swift-gw:eth1, b_ip: 10.53.0.10, subnet: 10.53.0.0/24, protocol: access, via: dc-sw, vlan: 53}
   - {a: fw-dc:eth3.99, a_ip: 10.99.0.1, b: jump:eth1, b_ip: 10.99.0.10, subnet: 10.99.0.0/25, protocol: access, via: dc-sw, vlan: 99}
+  - {a: fw-dc:eth3.99, a_ip: 10.99.0.1, b: aaa:eth1, b_ip: 10.99.0.20, subnet: 10.99.0.0/25, protocol: access, via: dc-sw, vlan: 99}
   - {a: fw-dc:eth3.98, a_ip: 10.98.0.1, b: altyapi:eth1, b_ip: 10.98.0.10, subnet: 10.98.0.0/24, protocol: access, via: dc-sw, vlan: 98}
   - {a: fw-dc:eth4, a_ip: 10.99.0.129, b: siem:eth1, b_ip: 10.99.0.130, subnet: 10.99.0.128/25, protocol: access}
   # WAN toplama: şube ve felaket kurtarma devreleri burada sonlanır
@@ -238,6 +249,21 @@ cabling:
   - {a: dc-sw:eth5, b: swift-gw:eth1, mode: access, vlan: 53}
   - {a: dc-sw:eth6, b: jump:eth1, mode: access, vlan: 99}
   - {a: dc-sw:eth7, b: altyapi:eth1, mode: access, vlan: 98}
+  - {a: dc-sw:eth8, b: aaa:eth1, mode: access, vlan: 99}
+  # Bant dışı yönetim ağı: cihazların yönetim portu (mgmt0), jump ve AAA sunucusunun ikinci arayüzü
+  - {a: edge1:mgmt0, b: oob-sw:eth1, mode: oob}
+  - {a: edge2:mgmt0, b: oob-sw:eth2, mode: oob}
+  - {a: fw-dis:mgmt0, b: oob-sw:eth3, mode: oob}
+  - {a: fw-dis2:mgmt0, b: oob-sw:eth4, mode: oob}
+  - {a: core1:mgmt0, b: oob-sw:eth5, mode: oob}
+  - {a: core2:mgmt0, b: oob-sw:eth6, mode: oob}
+  - {a: fw-ic:mgmt0, b: oob-sw:eth7, mode: oob}
+  - {a: fw-dc:mgmt0, b: oob-sw:eth8, mode: oob}
+  - {a: wan1:mgmt0, b: oob-sw:eth9, mode: oob}
+  - {a: wan2:mgmt0, b: oob-sw:eth10, mode: oob}
+  - {a: sw-erisim:mgmt0, b: oob-sw:eth11, mode: oob}
+  - {a: jump:eth2, b: oob-sw:eth12, mode: oob}
+  - {a: aaa:eth2, b: oob-sw:eth13, mode: oob}
   - {a: sube-ank:eth3, b: sw-ank:eth1, mode: trunk, vlans: [110, 120, 130]}
   - {a: sw-ank:eth2, b: ank-gise:eth1, mode: access, vlan: 110}
   - {a: sw-ank:eth3, b: ank-atm:eth1, mode: access, vlan: 120}
@@ -307,6 +333,30 @@ ha:
       - {name: DMZ_ON, iface: eth3, vrid: 10, vip: 198.51.100.1/28}
       - {name: DMZ_APP, iface: eth6, vrid: 11, vip: 198.51.100.17/28}
     track: [eth1, eth2, eth4]
+
+# Bant dışı yönetim (OOB) ağı. members: yönetim portu (interface) bu ağda olan cihazlar; yönlendiricilerde
+# port vrf'e alınır (veri düzleminde yönetim ağına rota yok). servers: OOB'de arayüzü olan sunucular.
+oob:
+  switch: oob-sw
+  subnet: 10.250.0.0/24
+  vrf: mgmt
+  interface: mgmt0
+  members: {edge1: 10.250.0.11, edge2: 10.250.0.12, fw-dis: 10.250.0.13, fw-dis2: 10.250.0.14, core1: 10.250.0.15, core2: 10.250.0.16, fw-ic: 10.250.0.17, fw-dc: 10.250.0.18, wan1: 10.250.0.19, wan2: 10.250.0.20, sw-erisim: 10.250.0.40}
+  servers: {jump: {iface: eth2, address: 10.250.0.10}, aaa: {iface: eth2, address: 10.250.0.30}}
+  isolation_probe: pc-personel       # veri düzleminden OOB'ye ulaşılamamalı
+
+# AAA: cihaz girişleri RADIUS'ta (sshd → PAM → RADIUS PAP), oturumlar RADIUS accounting'e yazılır.
+# inband: OOB'de olmayan, bant içi yönetilen cihazlar (sshd yalnız loopback'te; şube firewall'u yalnız jump'a açık).
+# nas_clients: RADIUS istemci ağları (OOB ve şube tünel adresleri). Parolalar/anahtar lab kurulurken üretilir.
+aaa:
+  server: aaa
+  oob_address: 10.250.0.30
+  inband_address: 10.99.0.20
+  jump: jump
+  users: [netops]
+  break_glass: acil
+  inband: [sube-ank, sube-izm, sube-brs, avm-rtr, dr-rtr]
+  nas_clients: {oob-yonetim: 10.250.0.0/24, sube-bant-ici: 10.32.0.0/16}
 
 # Operatör MPLS L3VPN hizmetleri (RFC 4364). ce: PE → bağlı banka CE'leri; transport: CE–PE adres bloğu.
 l3vpn:

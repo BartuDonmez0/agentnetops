@@ -40,4 +40,18 @@ for host, spec in it["hosts"].items():
         "-CAcreateserial", "-days", "397", "-out", str(crt), "-extfile", ext.name)
     csr.unlink()
     key.chmod(0o644)        # container içindeki nginx okur; dizin git dışında
+for host, spec in it["hosts"].items():   # 802.1X makine sertifikası (EAP-TLS istemcisi)
+    d1x = spec.get("dot1x")
+    if not d1x:
+        continue
+    key, csr, crt = out / f"{host}-8021x.key", out / f"{host}-8021x.csr", out / f"{host}-8021x.crt"
+    run("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-subj",
+        f"/C=TR/O=Banka A/CN={d1x['identity']}", "-keyout", str(key), "-out", str(csr))
+    with tempfile.NamedTemporaryFile("w", suffix=".ext", delete=False) as ext:
+        ext.write(f"subjectAltName=DNS:{d1x['identity']}\nextendedKeyUsage=clientAuth\n"
+                  "keyUsage=critical,digitalSignature\n")
+    run("x509", "-req", "-in", str(csr), "-CA", str(out / "ca.crt"), "-CAkey", str(out / "ca.key"),
+        "-CAcreateserial", "-days", "397", "-out", str(crt), "-extfile", ext.name)
+    csr.unlink()
+    key.chmod(0o644)
 print("PKI:", sorted(p.name for p in out.glob("*.crt")))

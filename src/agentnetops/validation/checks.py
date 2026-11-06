@@ -234,6 +234,7 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
             ok = any(f"{token} {dev}" in ln for ln in seen.splitlines())
             results.append(CheckResult(f"syslog:{dev}->{sl['collector']}", ok,
                                        "SIEM'e ulaştı" if ok else "SIEM'de görünmedi"))
+    results += _aaa_checks(runner, intent)
     # Yüksek erişilebilirlik: VRRP sanal IP'leri aktif cihazda (pasifte değil), oturum tablosu pasife akıyor
     for pair in intent.raw.get("ha", []):
         act, sb = pair["active"], pair["standby"]
@@ -261,6 +262,62 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
         detail = ("açık" if is_open else "kapalı") + f", beklenen {'açık' if want_open else 'kapalı'}"
         results.append(CheckResult(name, is_open == want_open, detail))
     return results
+
+
+def mgmt_targets(intent: Intent) -> list[tuple[str, str, str]]:
+    """(cihaz, yönetim adresi, yol): OOB'deki yönlendiriciler ve bant içi yönetilen cihazlar."""
+    oob, aaa = intent.raw.get("oob", {}), intent.raw.get("aaa", {})
+    out = [(d, ip, "OOB") for d, ip in oob.get("members", {}).items() if d in intent.devices]
+    return out + [(d, intent.devices[d]["loopback"], "bant içi") for d in aaa.get("inband", [])]
+
+
+def _aaa_checks(runner: DockerRunner, intent: Intent) -> list[CheckResult]:
+    """Yönetim düzlemi: jump'tan her cihaza RADIUS hesabıyla giriş, yanlış parolanın reddi, oturum kaydı,
+    veri düzleminden OOB'ye erişilememesi."""
+    aaa, oob = intent.raw.get("aaa"), intent.raw.get("oob", {})
+    if not aaa:
+        return []
+    out: list[CheckResult] = []
+    targets = mgmt_targets(intent)
+    script = " ".join(f"(yonet {ip} 'vtysh -c \"show version\"' 2>/dev/null | grep -q FRRouting && echo '{d} ok' "
+                      f"|| echo '{d} hata') &" for d, ip, _ in targets) + " wait"
+    got = runner.exec(aaa["jump"], ["sh", "-c", script], check=False)
+    ok = {ln.split()[0] for ln in got.splitlines() if ln.endswith(" ok")}
+    for d, ip, via in targets:
+        out.append(CheckResult(f"aaa:{d}", d in ok, f"RADIUS hesabıyla giriş ({via} {ip})"
+                               + ("" if d in ok else " başarısız")))
+    d, ip, _ = targets[0]
+    got = runner.exec(aaa["jump"], ["sh", "-c", "head -c 18 /dev/urandom | base64 > /tmp/yanlis; "
+                                    f"yonet -k /tmp/yanlis {ip} 'echo GIRDI'; rm -f /tmp/yanlis"], check=False)
+    rejected = "GIRDI" not in got
+    out.append(CheckResult("aaa:yanlis-parola", rejected,
+                           f"{d}: yanlış parola " + ("reddedildi" if rejected else "KABUL EDİLDİ")))
+    got = runner.exec(aaa["server"], ["sh", "-c", "cat /var/log/radius/radacct/*/detail-* 2>/dev/null | "
+                                      "grep -o 'NAS-Identifier = \"[^\"]*\"' | sort -u"], check=False)
+    seen = set(re.findall(r'"([^"]+)"', got))
+    missing = sorted(d for d, _, _ in targets if d not in seen)
+    out.append(CheckResult("aaa:oturum-kaydi", not missing, f"eksik: {missing}" if missing
+                           else f"{len(targets)} cihazın oturumları RADIUS accounting'de"))
+    for sw, spec in intent.switches.items():   # 802.1X: port kilitli, istemci doğrulanmış ve yalnız o geçiyor
+        for port in spec.get("dot1x", []):
+            host = next((c["b" if c["a"] == f"{sw}:{port}" else "a"].split(":")[0] for c in intent.cabling
+                         if f"{sw}:{port}" in (c["a"], c["b"])), "?")
+            sta = runner.exec(sw, ["hostapd_cli", "-p", "/var/run/hostapd", "-i", port, "all_sta"], check=False)
+            macs = re.findall(r"^([0-9a-f]{2}(?::[0-9a-f]{2}){5})$", sta, re.M)
+            fdb = runner.exec(sw, ["bridge", "fdb", "show", "dev", port], check=False)
+            locked = "locked on" in runner.exec(sw, ["bridge", "-d", "link", "show", "dev", port], check=False)
+            authed = bool(macs) and "[AUTHORIZED]" in sta and all(f"{m} vlan" in fdb and "static" in fdb
+                                                                   for m in macs)
+            why = ("port kilitli değil" if not locked else f"{host} doğrulanmamış" if not authed
+                   else f"{host} EAP-TLS ile doğrulandı, port kilitli")
+            out.append(CheckResult(f"dot1x:{sw}:{port}", locked and authed, why))
+    probe = oob.get("isolation_probe")
+    if probe and oob.get("members"):
+        dev, ip = next(iter(oob["members"].items()))
+        loss = _ping(runner, probe, ip, count=3)
+        out.append(CheckResult(f"oob:yalitim:{probe}", loss == 1.0, f"{probe} → {dev} yönetim adresi {ip}: "
+                               + ("ulaşılamıyor" if loss == 1.0 else "ULAŞILIYOR")))
+    return out
 
 
 def wait_until(runner: DockerRunner, intent: Intent, healthy: bool, timeout_s: float, interval_s: float = 2.0

@@ -83,8 +83,10 @@ def model(settings) -> dict:
         a, b = c["endpoints"]
         na, nb = a.split(":")[0], b.split(":")[0]
         info = l3.get(frozenset([na, nb]))
+        cab = next((x for x in intent.cabling if {x["a"], x["b"]} == {a, b}), {})
+        if cab.get("mode") == "oob":     # bant dışı yönetim kabloları çizilmez (OOB anahtarı ayrı gösterilir)
+            continue
         if info is None:     # L2 kablo (switch/AP): trunk/access ve VLAN bilgisi
-            cab = next((x for x in intent.cabling if {x["a"], x["b"]} == {a, b}), {})
             info = {"protocol": "l2", "mode": cab.get("mode"), "vlan": cab.get("vlan"), "vlans": cab.get("vlans")}
         cables.append({"a": a, "b": b, **info})
     nodes = []

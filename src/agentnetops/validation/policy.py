@@ -159,6 +159,7 @@ def _switch_action(a: LinkAction, intent: Intent, version: int, v: list[Violatio
 def check(proposal: Proposal, intent: Intent, version: int = POLICY_VERSION) -> list[Violation]:
     v: list[Violation] = []
     mgmt = intent.management_interface
+    oob_if = intent.raw.get("oob", {}).get("interface")      # bant dışı yönetim portu (mgmt VRF)
     forbidden = FORBIDDEN + (FORBIDDEN_V2 if version >= 2 else [])
     asns = {int(d["asn"]) for d in intent.devices.values() if "asn" in d}
 
@@ -194,8 +195,8 @@ def check(proposal: Proposal, intent: Intent, version: int = POLICY_VERSION) -> 
             m = INTERFACE_RE.match(line)
             if m:
                 ctx["iface"] = m.group(1)
-                if ctx["iface"] == mgmt:
-                    v.append(Violation("yonetim-arayuzu", change.device, f"{mgmt} değiştirilemez"))
+                if ctx["iface"] in (mgmt, oob_if):
+                    v.append(Violation("yonetim-arayuzu", change.device, f"{ctx['iface']} değiştirilemez"))
                 elif not IFACE_RE.fullmatch(ctx["iface"]):
                     v.append(Violation("gecersiz-arayuz", change.device, ctx["iface"]))
                 continue

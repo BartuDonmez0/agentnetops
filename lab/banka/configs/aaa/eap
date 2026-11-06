@@ -1,0 +1,27 @@
+# 802.1X: yalnız EAP-TLS (istemci ve sunucu sertifikası iç CA'dan). Parola tabanlı EAP yöntemleri kapalı.
+eap {
+	default_eap_type = tls
+	timer_expire = 60
+	ignore_unknown_eap_types = no
+	cisco_accounting_username_bug = no
+	max_sessions = ${max_requests}
+	tls-config tls-banka {
+		private_key_file = /etc/raddb/certs/aaa.key
+		certificate_file = /etc/raddb/certs/aaa.crt
+		ca_file = /etc/raddb/certs/ca.crt
+		ca_path = ${cadir}
+		cipher_list = "HIGH"
+		cipher_server_preference = yes
+		tls_min_version = "1.2"
+		tls_max_version = "1.2"
+		ecdh_curve = "prime256v1"
+		cache {
+			enable = no
+		}
+		verify {
+		}
+	}
+	tls {
+		tls = tls-banka
+	}
+}

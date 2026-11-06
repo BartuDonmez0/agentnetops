@@ -38,7 +38,8 @@ for dev in GEN:
             if node != dev:
                 continue
             peer = link[other].split(":")[0]
-            ifs.append((ifc, link, peer, link[f"{me}_ip"]))
+            if all(i[0] != ifc for i in ifs):   # paylaşımlı segment (bir VLAN'da birden çok uç sistem): tek blok
+                ifs.append((ifc, link, peer, link[f"{me}_ip"]))
     ifs.sort(key=lambda x: (x[0].startswith("ipsec"), [int(p) for p in re.findall(r"\d+", x[0])]))
     out = ["frr version 10.2", "frr defaults traditional", f"hostname {dev}", "log syslog informational",
            "service integrated-vtysh-config", "!", "interface lo", f" ip address {info['loopback']}/32",

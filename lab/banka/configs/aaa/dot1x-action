@@ -1,0 +1,12 @@
+#!/bin/sh
+# hostapd_cli olay betiği: EAP başarılı → istemcinin MAC'i kilitli porta yetkili olarak yazılır; ayrılınca silinir.
+# Çağrı: <port> <olay> <MAC> (hostapd sürümüne göre olay ve MAC tek argümanda gelebilir)
+port=$1 ev=$2 mac=$3
+[ -z "$mac" ] && set -- $2 && ev=$1 mac=$2
+vlan=$(bridge vlan show dev "$port" | awk '/PVID/ {for (i = 1; i <= NF; i++) if ($i == "PVID") print $(i - 1); exit}')
+case "$ev" in
+AP-STA-CONNECTED)    bridge fdb replace "$mac" dev "$port" master static vlan "$vlan" ;;
+AP-STA-DISCONNECTED) bridge fdb del "$mac" dev "$port" master vlan "$vlan" ;;
+*) exit 0 ;;
+esac
+logger -t dot1x "$port $ev $mac vlan $vlan"

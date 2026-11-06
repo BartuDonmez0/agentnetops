@@ -14,6 +14,8 @@ define CBS_DB     = 10.51.0.10
 define KART_OTR   = 10.52.0.10
 define SWIFT_GW   = 10.53.0.10
 define JUMP       = 10.99.0.10
+define AAA        = 10.99.0.20
+define SUBE_YON   = { 10.32.0.0/16, 10.255.10.0/24 }   # sube/fkm tunel ve loopback adresleri
 define SIEM       = 10.99.0.130
 define INFRA      = 10.98.0.10
 define DR_DB      = 10.40.1.10
@@ -25,6 +27,7 @@ define ATM_AG     = 10.30.8.0/21
 table inet filter {
     chain input {
         type filter hook input priority filter; policy accept;
+        iifname { "mgmt", "mgmt0" } tcp dport 22 accept comment "oob yonetim (mgmt vrf)"
         iifname != $YONETIM tcp dport { 22, 2601, 2604, 2605 } drop
     }
 
@@ -43,6 +46,8 @@ table inet filter {
         iifname $YONETIM ip saddr $JUMP ip daddr $SWIFT_GW tcp dport 443 accept comment "swift operatoru (pam)"
         iifname $VERITABANI ip saddr $CBS_DB ip daddr $DR_DB tcp dport 5432 accept comment "replikasyon -> fkm"
         oifname $LOG ip daddr $SIEM udp dport 514 accept comment "syslog -> siem"
+        iifname $OMURGA ip saddr $SUBE_YON ip daddr $AAA udp dport { 1812, 1813 } accept comment "sube cihazlari -> aaa (radius)"
+        iifname $YONETIM ip saddr $JUMP oifname $OMURGA ip daddr $SUBE_YON tcp dport 22 accept comment "jump -> sube cihazlari (ssh, bant ici)"
         oifname $ALTYAPI ip daddr $INFRA meta l4proto { tcp, udp } th dport { 53, 123 } accept comment "ic dns ve ntp"
 
         counter log prefix "FW-DC DROP " group 1 drop

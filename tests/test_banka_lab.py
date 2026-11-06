@@ -48,8 +48,9 @@ def test_physical_links_match_topology():
 
 
 def _shared(l, ep) -> bool:
-    """Paylaşımlı L2 segmentinde (HA) uç sistemin arayüzü iki firewall'a da bağlıdır."""
-    return bool(l.via) and ep.node in INTENT.hosts and not l.vlan
+    """Paylaşımlı L2 segmenti: HA'da uç sistemin arayüzü iki firewall'a da bağlıdır; VLAN'da firewall alt
+    arayüzü birden çok uç sisteme hizmet eder."""
+    return bool(l.via) and (ep.node in INTENT.hosts and not l.vlan or ep.node in INTENT.devices and bool(l.vlan))
 
 
 def test_no_interface_used_twice():
@@ -384,3 +385,57 @@ def test_twin_keeps_per_device_daemons(tmp_path):
     nodes = twin["topology"]["nodes"]
     assert any(b.endswith("configs/daemons-mpls:/etc/frr/daemons:ro") for b in nodes["tt-mp1"]["binds"])
     assert any(b.endswith("configs/daemons:/etc/frr/daemons:ro") for b in nodes["core1"]["binds"])
+
+
+def test_oob_and_aaa_consistent():
+    """OOB: yönetim portu mgmt VRF'inde, sshd yalnız orada; bant içi cihazda sshd loopback'te ve yalnız jump'a açık;
+    tüm kurum cihazlarında PAM → RADIUS; gizli bilgi depoda değil."""
+    oob, aaa = INTENT.raw["oob"], INTENT.raw["aaa"]
+    nodes = TOPO["topology"]["nodes"]
+    oob_cab = {c["a"].split(":")[0] for c in INTENT.cabling if c["mode"] == "oob"}
+    assert set(oob["members"]) | set(oob["servers"]) == oob_cab
+    for d, ip in oob["members"].items():
+        execs = nodes[d]["exec"]
+        assert f"ip addr add {ip}/24 dev {oob['interface']}" in execs, d
+        if d in INTENT.devices:
+            assert f"ip link set {oob['interface']} master {oob['vrf']}" in execs
+            assert f"ip vrf exec {oob['vrf']} /usr/sbin/sshd.pam -o ListenAddress={ip}" in execs
+            assert "configs/aaa/radius-oob.conf:/etc/raddb/client.conf:ro" in nodes[d]["binds"]
+    for d in aaa["inband"]:
+        lo = INTENT.devices[d]["loopback"]
+        assert any(f"sshd.pam -o ListenAddress={lo}" in e for e in nodes[d]["exec"]), d
+        assert "configs/aaa/radius-inband.conf:/etc/raddb/client.conf:ro" in nodes[d]["binds"]
+        if d in INTENT.firewalls:
+            assert "tcp dport 22 ip saddr != $JUMP drop" in (LAB / "configs" / d / "nftables.nft").read_text()
+    managed = {d for d in INTENT.devices if INTENT.managed(d)}
+    assert managed == set(oob["members"]) & set(INTENT.devices) | set(aaa["inband"])
+    for d in managed:
+        assert "configs/aaa/pam-sshd:/etc/pam.d/sshd:ro" in nodes[d]["binds"], d
+    for d in set(INTENT.devices) - managed:
+        assert not any("sshd" in e for e in nodes[d]["exec"]), d
+    for f in (LAB / "configs" / "aaa").iterdir():
+        assert "secret =" not in f.read_text() and "Cleartext-Password" not in f.read_text(), f
+    assert "pam_exec.so quiet expose_authtok /usr/local/sbin/radius-pam auth" in \
+        (LAB / "configs" / "aaa" / "pam-sshd").read_text()
+
+
+def test_ipsec_secrets_only_on_tunnel_devices():
+    tunnel_devs = {ep.node for l in INTENT.links if l.tunnel for ep in (l.a, l.b)}
+    for name, spec in TOPO["topology"]["nodes"].items():
+        has = any("swanctl/conf.d/secrets.conf" in b for b in spec.get("binds", []))
+        assert has == (name in tunnel_devs), name
+
+
+def test_dot1x_ports_locked_and_supplicants_have_certs():
+    nodes = TOPO["topology"]["nodes"]
+    for sw, spec in INTENT.switches.items():
+        for port in spec.get("dot1x", []):
+            execs = nodes[sw]["exec"]
+            assert f"bridge link set dev {port} locked on learning off" in execs
+            assert any(e.startswith("hostapd -B") and f"{port}.conf" in e for e in execs)
+            (cab,) = [c for c in INTENT.cabling if f"{sw}:{port}" in (c["a"], c["b"])]
+            host = (cab["b"] if cab["a"] == f"{sw}:{port}" else cab["a"]).split(":")[0]
+            wpa = (LAB / "configs" / "hosts" / f"{host}-wpa.conf").read_text()
+            assert INTENT.hosts[host]["dot1x"]["identity"] in wpa and "eap=TLS" in wpa
+            assert f"runtime/pki/{host}-8021x.key:/etc/pki/8021x.key:ro" in nodes[host]["binds"]
+    assert "default_eap_type = tls" in (LAB / "configs" / "aaa" / "eap").read_text()

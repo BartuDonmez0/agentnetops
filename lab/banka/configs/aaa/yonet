@@ -1,0 +1,11 @@
+#!/bin/sh
+# PAM kasası: cihaz hesabının parolası kasadan okunur, operatöre gösterilmez; giriş cihazda RADIUS'a sorulur.
+#   yonet <cihaz adresi> [komut]          (netops hesabı)
+#   yonet -k <kasa dosyası> <adres> ...   (başka hesap / kasa, ör. acil durum)
+KASA=/run/secrets/netops
+[ "$1" = "-k" ] && { KASA=$2; shift 2; }
+# OpenSSH < 8.4'te SSH_ASKPASS_REQUIRE yok: terminal yokken ve DISPLAY tanımlıysa askpass kullanılır
+export KASA SSH_ASKPASS=/usr/local/bin/kasa-askpass SSH_ASKPASS_REQUIRE=force DISPLAY=:0
+exec ssh -q -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o LogLevel=ERROR \
+    -o PreferredAuthentications=keyboard-interactive -o NumberOfPasswordPrompts=1 -o BatchMode=no \
+    "${YONET_USER:-netops}@$1" "$2"
