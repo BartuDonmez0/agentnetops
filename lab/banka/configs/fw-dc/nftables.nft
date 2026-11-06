@@ -8,12 +8,14 @@ define KART       = eth3.52
 define SWIFT      = eth3.53
 define YONETIM    = eth3.99
 define LOG        = eth4
+define ALTYAPI    = eth3.98
 define CBS_APP    = 10.50.0.10
 define CBS_DB     = 10.51.0.10
 define KART_OTR   = 10.52.0.10
 define SWIFT_GW   = 10.53.0.10
 define JUMP       = 10.99.0.10
 define SIEM       = 10.99.0.130
+define INFRA      = 10.98.0.10
 define DR_DB      = 10.40.1.10
 define DMZ_WEB    = 198.51.100.10
 define PERSONEL   = 10.20.10.0/24
@@ -41,6 +43,7 @@ table inet filter {
         iifname $YONETIM ip saddr $JUMP ip daddr $SWIFT_GW tcp dport 443 accept comment "swift operatoru (pam)"
         iifname $VERITABANI ip saddr $CBS_DB ip daddr $DR_DB tcp dport 5432 accept comment "replikasyon -> fkm"
         oifname $LOG ip daddr $SIEM udp dport 514 accept comment "syslog -> siem"
+        oifname $ALTYAPI ip daddr $INFRA meta l4proto { tcp, udp } th dport { 53, 123 } accept comment "ic dns ve ntp"
 
         counter log prefix "FW-DC DROP " group 1 drop
     }

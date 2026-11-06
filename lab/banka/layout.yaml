@@ -39,6 +39,7 @@ nodes:
   kart-otr: [1150, 1630]
   swift-gw: [1280, 1630]
   jump: [1410, 1630]
+  altyapi: [1540, 1630]
   wan1: [2050, 1225]
   wan2: [2650, 1225]
   sube-ank: [1820, 1460]
@@ -62,4 +63,4 @@ nodes:
 icons: {inet: cloud, dis-web: server, dmz-web: server, cbs-app: server, cbs-db: server, kart-otr: server,
         swift-gw: server, jump: server, siem: server, dr-db: server, pc-personel: pc, wifi-misafir: laptop,
         ank-gise: pc, izm-gise: pc, brs-gise: pc, ank-atm: atm, izm-atm: atm, brs-atm: atm, avm-atm: atm,
-        ank-cctv: camera}
+        ank-cctv: camera, altyapi: server}

@@ -63,7 +63,10 @@ for d in it["devices"]:
     w("      exec:")
     # Gerçek cihazdaki gibi syslog: FRR ve ulogd /dev/log'a yazar, syslogd cihazın log çıktısına aktarır
     # (docker logs → Alloy → Loki). FRR süreçleri arka planda (daemon) çalıştığından "log stdout" görünmez.
-    w("        - syslogd -O /proc/1/fd/1")
+    if it["devices"][d].get("managed", True):   # kurum cihazları logu yerelde tutar ve SIEM'e gönderir
+        w("        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1")   # notice ve üstü (info gürültüsü yok)
+    else:
+        w("        - syslogd -l 6 -O /proc/1/fd/1")
     w("        - ip route del default dev eth0")
     for parent, vid in subifs.get(d, []):
         w(f"        - ip link add link {parent} name {parent}.{vid} type vlan id {vid}")
@@ -113,8 +116,9 @@ for link in it["links"]:
 for h, info in it["hosts"].items():
     ifc, ip, pl, gwip = gw[h]
     port = info.get("service")
+    runs = info.get("runs", [])
     w(f"    {h}:")
-    w(f"      image: {MT}")
+    w(f"      image: {'agentnetops/svc:1' if set(runs) & {'dns', 'ntp'} else MT}")
     if port:   # servis portu: nginx yalnız bu portu dinler (gerçek uygulamanın portunu temsil eder)
         Path(f"{B}/configs/hosts").mkdir(parents=True, exist_ok=True)
         Path(f"{B}/configs/hosts/{h}.conf").write_text(
@@ -122,12 +126,26 @@ for h, info in it["hosts"].items():
             f"        location / {{ return 200 '{h} ok\\n'; }}\n    }}\n}}\n")
         w("      binds:")
         w(f"        - configs/hosts/{h}.conf:/etc/nginx/conf.d/default.conf:ro")
+    if set(runs) & {"dns", "ntp"}:
+        w("      binds:" if not port else "")
+        w(f"        - configs/hosts/{h}-unbound.conf:/etc/unbound/unbound.conf:ro")
+        w(f"        - configs/hosts/{h}-chrony.conf:/etc/chrony/chrony.conf:ro")
     w("      exec:")
     w(f"        - ip addr add {ip}/{pl} dev {ifc}")
     w("        - ip route del default")
     w(f"        - ip route add default via {gwip} dev {ifc}")
     if port:
         w("        - nginx -c /etc/nginx/conf.d/default.conf")
+    if h != "dis-web":   # iç uç sistemler iç DNS'i kullanır (Docker'ın gömülü DNS'i değil)
+        w('        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"')
+        w('        - sh -c "echo search banka.local >> /etc/resolv.conf"')
+    if "dns" in runs:
+        w("        - unbound -c /etc/unbound/unbound.conf")
+    if "ntp" in runs:
+        w("        - mkdir -p /var/log/chrony")
+        w("        - chronyd -x -f /etc/chrony/chrony.conf")
+    if "syslog" in runs:   # SIEM alıcısı: udp/514'e gelen syslog'u kendi log çıktısına (→ Loki) ve dosyaya yazar
+        w('        - sh -c "socat -u UDP4-RECV:514,reuseaddr OPEN:/proc/1/fd/1 >/dev/null 2>&1 &"')
 w("\n  links:")
 for link in it["links"]:
     if link.get("via") or link.get("tunnel"):

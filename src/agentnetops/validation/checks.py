@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import time
 from dataclasses import dataclass
 
@@ -163,6 +164,35 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
         on_path = f"@ {local}[" in out          # SA kendi taşıma hattında mı (başka yola kaçmamış)
         detail = "SA yok" if not up else "SA kurulu" if on_path else f"SA taşıma hattı dışında ({local} değil)"
         results.append(CheckResult(name, up and on_path, f"{link.a.interface} (t{n}) {detail}"))
+    # Çekirdek servisler (L7): DNS ad çözümü, NTP cevabı, SIEM'e syslog ulaşımı
+    for d in exp.get("dns", []):
+        out = runner.exec(d["source"], ["dig", "+short", "+time=1", "+tries=1", "@10.98.0.10", d["name"]], check=False)
+        got = out.strip().splitlines()[-1] if out.strip() and not out.startswith(";;") else ""
+        if d.get("expect") == "deny":
+            results.append(CheckResult(f"dns:{d['source']}", got == "", "cevap yok, beklenen yok" if not got
+                                       else f"{d['name']} çözüldü ({got}), beklenen erişim yok"))
+        else:
+            results.append(CheckResult(f"dns:{d['source']}", got == d["answer"],
+                                       f"{d['name']} → {got or 'cevap yok'}, beklenen {d['answer']}"))
+    for n in exp.get("ntp", []):
+        out = runner.exec(n["source"], ["sh", "-c", f"timeout 4 ntpd -n -w -d -p {n['server']} 2>&1 | head -20"],
+                          check=False)
+        ok = "reply from" in out
+        detail = "cevap verdi" if ok else "cevap yok"
+        results.append(CheckResult(f"ntp:{n['source']}", ok, f"{n['server']} {detail}"))
+    sl = exp.get("syslog")
+    if sl:
+        token = f"agentnetops-probe-{int(time.time())}"
+        for dev in sl["sources"]:    # busybox syslogd uzak mesaja cihaz adını eklemez: mesajın içine yazılır
+            runner.exec(dev, ["logger", "-t", "agentnetops", f"{token} {dev}"], check=False)
+        time.sleep(2)
+        got = subprocess.run(["docker", "logs", "--since", "30s", runner.container(sl["collector"])],
+                             capture_output=True, text=True, timeout=10)
+        seen = got.stdout + got.stderr
+        for dev in sl["sources"]:
+            ok = any(f"{token} {dev}" in ln for ln in seen.splitlines())
+            results.append(CheckResult(f"syslog:{dev}->{sl['collector']}", ok,
+                                       "SIEM'e ulaştı" if ok else "SIEM'de görünmedi"))
     # Firewall akış matrisi: "deny" akışın açılması da arızadır (güvenlik ihlali)
     for f in exp.get("flows", []):
         name = f"flow:{f['source']}->{f['target']}:{f['port']}"

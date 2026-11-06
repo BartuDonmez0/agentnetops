@@ -1,216 +1,221 @@
 ---
-ank-atm:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.27
-ank-cctv:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.25
-ank-gise:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.33
-ap1:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.43
-avm-atm:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.28
-avm-rtr:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.37
-brs-atm:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.8
-brs-gise:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.29
-cbs-app:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.34
-cbs-db:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.17
-core1:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.44
-core2:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.38
-dc-sw:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.2
-dis-web:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.12
-dmz-web:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.18
-dr-db:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.3
-dr-rtr:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.19
-edge1:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.30
-edge2:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.4
-fw-dc:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.35
-fw-dis:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.36
-fw-ic:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.20
-inet:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.5
-izm-atm:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.26
-izm-gise:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.13
-jump:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.21
-kart-otr:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.6
-pc-personel:
+altyapi:
     username: 
     password: 
     platform: linux
     hostname: 172.20.40.31
-siem:
+ank-atm:
     username: 
     password: 
     platform: linux
-    hostname: 172.20.40.7
-sube-ank:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.39
-sube-brs:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.22
-sube-izm:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.40
-sw-ank:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.9
-sw-brs:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.10
-sw-erisim:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.14
-sw-izm:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.23
-swift-gw:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.15
-tc-pe:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.24
-tt-pe:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.16
-vf-pe:
-    username: 
-    password: 
-    platform: linux
-    hostname: 172.20.40.11
-wan1:
+    hostname: 172.20.40.20
+ank-cctv:
     username: 
     password: 
     platform: linux
     hostname: 172.20.40.32
-wan2:
+ank-gise:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.38
+ap1:
     username: 
     password: 
     platform: linux
     hostname: 172.20.40.41
-wifi-misafir:
+avm-atm:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.23
+avm-rtr:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.8
+brs-atm:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.24
+brs-gise:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.21
+cbs-app:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.33
+cbs-db:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.2
+core1:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.13
+core2:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.14
+dc-sw:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.25
+dis-web:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.3
+dmz-web:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.9
+dr-db:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.22
+dr-rtr:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.34
+edge1:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.4
+edge2:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.10
+fw-dc:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.26
+fw-dis:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.15
+fw-ic:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.27
+inet:
     username: 
     password: 
     platform: linux
     hostname: 172.20.40.42
+izm-atm:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.11
+izm-gise:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.16
+jump:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.39
+kart-otr:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.28
+pc-personel:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.43
+siem:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.17
+sube-ank:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.5
+sube-brs:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.35
+sube-izm:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.6
+sw-ank:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.7
+sw-brs:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.40
+sw-erisim:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.29
+sw-izm:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.18
+swift-gw:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.44
+tc-pe:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.45
+tt-pe:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.30
+vf-pe:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.12
+wan1:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.19
+wan2:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.36
+wifi-misafir:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.40.37

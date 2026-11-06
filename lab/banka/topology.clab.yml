@@ -26,7 +26,7 @@ topology:
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -O /proc/1/fd/1
         - ip route del default dev eth0
     tt-pe:
       image: agentnetops/frr-sec:10.2.1
@@ -35,7 +35,7 @@ topology:
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -O /proc/1/fd/1
         - ip route del default dev eth0
     vf-pe:
       image: agentnetops/frr-sec:10.2.1
@@ -44,7 +44,7 @@ topology:
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -O /proc/1/fd/1
         - ip route del default dev eth0
     tc-pe:
       image: agentnetops/frr-sec:10.2.1
@@ -53,7 +53,7 @@ topology:
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -O /proc/1/fd/1
         - ip route del default dev eth0
     edge1:
       image: agentnetops/frr-sec:10.2.1
@@ -62,7 +62,7 @@ topology:
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
     edge2:
       image: agentnetops/frr-sec:10.2.1
@@ -71,7 +71,7 @@ topology:
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
     fw-dis:
       image: agentnetops/frr-sec:10.2.1
@@ -82,7 +82,7 @@ topology:
         - runtime/configs/fw-dis/nftables.nft:/etc/nftables.nft
         - configs/ulogd.conf:/etc/ulogd.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
@@ -93,7 +93,7 @@ topology:
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
     core2:
       image: agentnetops/frr-sec:10.2.1
@@ -102,7 +102,7 @@ topology:
         - configs/daemons:/etc/frr/daemons:ro
         - configs/vtysh.conf:/etc/frr/vtysh.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
     fw-ic:
       image: agentnetops/frr-sec:10.2.1
@@ -113,7 +113,7 @@ topology:
         - runtime/configs/fw-ic/nftables.nft:/etc/nftables.nft
         - configs/ulogd.conf:/etc/ulogd.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ip link add link eth3 name eth3.10 type vlan id 10
         - ip link set eth3.10 up
@@ -130,7 +130,7 @@ topology:
         - configs/wan1/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/wan1.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ip link add ipsec1 type xfrm dev eth3 if_id 1
         - ip link set ipsec1 up
@@ -163,7 +163,7 @@ topology:
         - configs/wan2/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/wan2.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ip link add ipsec2 type xfrm dev eth3 if_id 2
         - ip link set ipsec2 up
@@ -196,7 +196,7 @@ topology:
         - runtime/configs/fw-dc/nftables.nft:/etc/nftables.nft
         - configs/ulogd.conf:/etc/ulogd.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ip link add link eth3 name eth3.50 type vlan id 50
         - ip link set eth3.50 up
@@ -208,6 +208,8 @@ topology:
         - ip link set eth3.53 up
         - ip link add link eth3 name eth3.99 type vlan id 99
         - ip link set eth3.99 up
+        - ip link add link eth3 name eth3.98 type vlan id 98
+        - ip link set eth3.98 up
         - ulogd -d -c /etc/ulogd.conf
         - nft -f /etc/nftables.nft
     sube-ank:
@@ -221,7 +223,7 @@ topology:
         - configs/sube-ank/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/sube-ank.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ip link add link eth3 name eth3.110 type vlan id 110
         - ip link set eth3.110 up
@@ -252,7 +254,7 @@ topology:
         - configs/sube-izm/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/sube-izm.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ip link add link eth3 name eth3.110 type vlan id 110
         - ip link set eth3.110 up
@@ -279,7 +281,7 @@ topology:
         - configs/dr-rtr/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/dr-rtr.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ip link add ipsec9 type xfrm dev eth1 if_id 9
         - ip link set ipsec9 up
@@ -302,7 +304,7 @@ topology:
         - configs/sube-brs/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/sube-brs.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ip link add link eth3 name eth3.110 type vlan id 110
         - ip link set eth3.110 up
@@ -331,7 +333,7 @@ topology:
         - configs/avm-rtr/swanctl.conf:/etc/swanctl/conf.d/banka.conf:ro
         - runtime/secrets/avm-rtr.conf:/etc/swanctl/conf.d/secrets.conf:ro
       exec:
-        - syslogd -O /proc/1/fd/1
+        - syslogd -l 6 -L -R 10.99.0.130:514 -O /proc/1/fd/1
         - ip route del default dev eth0
         - ip link add ipsec7 type xfrm dev eth1 if_id 7
         - ip link set ipsec7 up
@@ -426,11 +428,13 @@ topology:
         - ip link set eth4 master br0
         - ip link set eth5 master br0
         - ip link set eth6 master br0
+        - ip link set eth7 master br0
         - bridge vlan del dev eth1 vid 1
         - bridge vlan add dev eth1 vid 50
         - bridge vlan add dev eth1 vid 51
         - bridge vlan add dev eth1 vid 52
         - bridge vlan add dev eth1 vid 53
+        - bridge vlan add dev eth1 vid 98
         - bridge vlan add dev eth1 vid 99
         - bridge vlan del dev eth2 vid 1
         - bridge vlan add dev eth2 vid 50 pvid untagged
@@ -442,6 +446,8 @@ topology:
         - bridge vlan add dev eth5 vid 53 pvid untagged
         - bridge vlan del dev eth6 vid 1
         - bridge vlan add dev eth6 vid 99 pvid untagged
+        - bridge vlan del dev eth7 vid 1
+        - bridge vlan add dev eth7 vid 98 pvid untagged
         - ip link set br0 up
     dis-web:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
@@ -461,6 +467,8 @@ topology:
         - ip route del default
         - ip route add default via 198.51.100.1 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     cbs-app:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
@@ -470,6 +478,8 @@ topology:
         - ip route del default
         - ip route add default via 10.50.0.1 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     cbs-db:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
@@ -479,6 +489,8 @@ topology:
         - ip route del default
         - ip route add default via 10.51.0.1 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     kart-otr:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
@@ -488,6 +500,8 @@ topology:
         - ip route del default
         - ip route add default via 10.52.0.1 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     swift-gw:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
@@ -497,6 +511,8 @@ topology:
         - ip route del default
         - ip route add default via 10.53.0.1 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     jump:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
@@ -506,6 +522,8 @@ topology:
         - ip route del default
         - ip route add default via 10.99.0.1 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     siem:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
@@ -515,6 +533,23 @@ topology:
         - ip route del default
         - ip route add default via 10.99.0.129 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
+        - sh -c "socat -u UDP4-RECV:514,reuseaddr OPEN:/proc/1/fd/1 >/dev/null 2>&1 &"
+    altyapi:
+      image: agentnetops/svc:1
+      binds:
+        - configs/hosts/altyapi-unbound.conf:/etc/unbound/unbound.conf:ro
+        - configs/hosts/altyapi-chrony.conf:/etc/chrony/chrony.conf:ro
+      exec:
+        - ip addr add 10.98.0.10/24 dev eth1
+        - ip route del default
+        - ip route add default via 10.98.0.1 dev eth1
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
+        - unbound -c /etc/unbound/unbound.conf
+        - mkdir -p /var/log/chrony
+        - chronyd -x -f /etc/chrony/chrony.conf
     pc-personel:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
@@ -524,60 +559,80 @@ topology:
         - ip route del default
         - ip route add default via 10.20.10.1 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     wifi-misafir:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.20.20.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.20.20.1 dev eth1
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     ank-gise:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.30.1.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.1.1 dev eth1
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     ank-atm:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.30.11.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.11.1 dev eth1
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     ank-cctv:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.30.21.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.21.1 dev eth1
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     izm-gise:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.30.2.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.2.1 dev eth1
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     izm-atm:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.30.12.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.12.1 dev eth1
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     brs-gise:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.30.3.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.3.1 dev eth1
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     brs-atm:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.30.13.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.13.1 dev eth1
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     avm-atm:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       exec:
         - ip addr add 10.30.14.10/24 dev eth1
         - ip route del default
         - ip route add default via 10.30.14.1 dev eth1
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
     dr-db:
       image: ghcr.io/hellt/network-multitool@sha256:a8d96c19e593e227d7b16d320a04256ba00434028f0adb9f7da206bf098c7140
       binds:
@@ -587,6 +642,8 @@ topology:
         - ip route del default
         - ip route add default via 10.40.1.1 dev eth1
         - nginx -c /etc/nginx/conf.d/default.conf
+        - sh -c "echo nameserver 10.98.0.10 > /etc/resolv.conf"
+        - sh -c "echo search banka.local >> /etc/resolv.conf"
 
   links:
     - endpoints: ["inet:eth1", "tt-pe:eth1"]
@@ -676,6 +733,8 @@ topology:
     - endpoints: ["dc-sw:eth5", "swift-gw:eth1"]
       mtu: 1500   # L2 access
     - endpoints: ["dc-sw:eth6", "jump:eth1"]
+      mtu: 1500   # L2 access
+    - endpoints: ["dc-sw:eth7", "altyapi:eth1"]
       mtu: 1500   # L2 access
     - endpoints: ["sube-ank:eth3", "sw-ank:eth1"]
       mtu: 1500   # L2 trunk
