@@ -22,6 +22,8 @@
   header .pill.ok { color: var(--ok); border-color: #4ac26b; background: #dafbe1; }
   header .pill.bad { color: var(--bad); border-color: #ff8182; background: #ffebe9; }
   header .sp { flex: 1; }
+  header .tools a { color: var(--muted); text-decoration: none; font-size: 12.5px; margin-left: 14px; }
+  header .tools a:hover { color: var(--acc); }
   main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(440px, 40vw, 780px); height: calc(100% - 45px); }
   main.wide { grid-template-columns: minmax(0, 1fr) 0; }
   main.wide aside { display: none; }
@@ -156,6 +158,9 @@
   <span class="sp"></span>
   <span id="age" hidden></span><span id="alerts" hidden></span><span id="health" hidden></span>
   <span id="chaosPill" hidden></span><span id="lock" hidden></span>
+  <nav class="tools"><a id="lgraf" target="_blank" title="panolar: SLO, NOC logları, ağ, ajanlar">Grafana</a>
+    <a id="lprom" target="_blank" title="metrikler ve alarm kuralları">Prometheus</a>
+    <a id="lalert" target="_blank" title="aktif alarmlar">Alertmanager</a></nav>
 </header>
 <main>
   <div id="diagram">
@@ -753,6 +758,11 @@ async function poll() {
 }
 
 (async () => {
+  // SSH tüneli portları (Mac): 13000 Grafana, 19090 Prometheus, 19093 Alertmanager
+  const host = location.hostname;
+  $("lgraf").href = `http://${host}:13000/dashboards`;
+  $("lprom").href = `http://${host}:19090/alerts`;
+  $("lalert").href = `http://${host}:19093/#/alerts`;
   M = await (await fetch("/lab/model.json")).json();
   draw();
   renderChat();

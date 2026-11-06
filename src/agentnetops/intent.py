@@ -48,6 +48,7 @@ class Intent:
     cabling: list[dict] = field(default_factory=list)         # L2 kablolar (IP'siz fiziksel bağlantılar)
     firewalls: dict[str, dict] = field(default_factory=dict)  # firewall cihazı → bölge (zone) → arayüzler
     root: Path | None = None                                  # intent.yaml'ın klasörü (lab'a özel dosyalar)
+    raw: dict = field(default_factory=dict, repr=False)       # dosyanın tamamı (slo gibi ek bölümler için)
 
     @classmethod
     def load(cls, path: Path) -> Intent:
@@ -59,7 +60,7 @@ class Intent:
         ]
         return cls(raw["lab"], raw["management_interface"], raw["devices"], raw["hosts"], links,
                    raw.get("expected", {}), raw.get("defaults", {}), raw.get("switches", {}),
-                   raw.get("cabling", []), raw.get("firewalls", {}), path.parent)
+                   raw.get("cabling", []), raw.get("firewalls", {}), path.parent, raw)
 
     @property
     def routers(self) -> list[str]:

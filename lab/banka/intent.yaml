@@ -213,6 +213,20 @@ firewalls:
     zones: {wan: [eth1, eth2], atm: [eth3]}
     remote: {wan: [0.0.0.0/0]}
 
+# Hizmet düzeyi hedefleri (SLO). SLI = servisin akışlarından başarılı olanların oranı (sentetik prob, 30 sn'de bir).
+# Hata bütçesi = 1 − hedef; burn-rate alarmları Google SRE Workbook'taki çok pencereli yönteme göre (rules.yml).
+slo:
+  - {service: sube-core-banking, desc: "Şube gişelerinden core banking", objective: 0.999,
+     flows: ["ank-gise>10.50.0.10:8080", "brs-gise>10.50.0.10:8080"]}
+  - {service: atm-otorizasyon, desc: "ATM'lerden kart otorizasyonu", objective: 0.999,
+     flows: ["izm-atm>10.52.0.10:8583", "ank-atm>10.52.0.10:8583", "brs-atm>10.52.0.10:8583", "avm-atm>10.52.0.10:8583"]}
+  - {service: internet-bankaciligi, desc: "İnternet bankacılığı (internet → DMZ → core banking)", objective: 0.9995,
+     flows: ["dis-web>198.51.100.10:80", "dmz-web>10.50.0.10:8080"]}
+  - {service: swift, desc: "SWIFT bağlantısı (back office ve operatör)", objective: 0.999,
+     flows: ["cbs-app>10.53.0.10:443", "jump>10.53.0.10:443"]}
+  - {service: fkm-replikasyon, desc: "Felaket kurtarma merkezine veritabanı replikasyonu", objective: 0.995,
+     flows: ["cbs-db>10.40.1.10:5432"]}
+
 # Bankanın internete duyurduğu tek önek: 198.51.100.0/24 (DMZ /28 + NAT havuzu /28 içinde).
 public_prefixes: {65010: [198.51.100.0/24], 65000: [203.0.113.0/24]}
 

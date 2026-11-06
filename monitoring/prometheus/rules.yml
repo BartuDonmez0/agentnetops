@@ -47,3 +47,56 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "{{ $labels.source }} → {{ $labels.target }} paket kaybı {{ $value | humanizePercentage }}"
+
+  # SRE: hizmet düzeyi (SLO) ve güvenlik. SLI = servisin izinli akışlarının başarı oranı (sentetik prob).
+  - name: agentnetops-slo
+    rules:
+      - record: sli:flow_success:ratio
+        expr: avg by (service) (frr_flow_ok{expect="allow", service!=""})
+      - record: sli:flow_success:ratio_rate5m
+        expr: avg_over_time(sli:flow_success:ratio[5m])
+      - record: sli:flow_success:ratio_rate30m
+        expr: avg_over_time(sli:flow_success:ratio[30m])
+      - record: sli:flow_success:ratio_rate1h
+        expr: avg_over_time(sli:flow_success:ratio[1h])
+      - record: sli:flow_success:ratio_rate6h
+        expr: avg_over_time(sli:flow_success:ratio[6h])
+      - record: slo:error_budget_remaining:ratio_30d
+        expr: 1 - (1 - avg_over_time(sli:flow_success:ratio[30d])) / on(service) (1 - frr_slo_objective)
+
+      # Google SRE Workbook, çok pencereli burn-rate: hızlı yanma (1sa + 5dk, 14.4x) sayfalar,
+      # yavaş yanma (6sa + 30dk, 6x) bilet açar. Hata bütçesi = 1 − hedef.
+      - alert: SLOFastBurn
+        expr: |
+          ((1 - sli:flow_success:ratio_rate1h) / on(service) (1 - frr_slo_objective) > 14.4)
+          and ((1 - sli:flow_success:ratio_rate5m) / on(service) (1 - frr_slo_objective) > 14.4)
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} hata bütçesini hızlı tüketiyor (1 sa ve 5 dk pencerelerinde 14.4x)"
+      - alert: SLOSlowBurn
+        expr: |
+          ((1 - sli:flow_success:ratio_rate6h) / on(service) (1 - frr_slo_objective) > 6)
+          and ((1 - sli:flow_success:ratio_rate30m) / on(service) (1 - frr_slo_objective) > 6)
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }} hata bütçesini yavaş tüketiyor (6 sa ve 30 dk pencerelerinde 6x)"
+      - alert: CriticalServiceFlowDown
+        expr: frr_flow_ok{expect="allow", service!=""} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }}: {{ $labels.source }} → {{ $labels.target }}:{{ $labels.port }} erişilemiyor"
+
+      # Güvenlik: kapalı olması gereken bir akışın açılması (segmentasyon ihlali) erişim kaybı kadar kritiktir
+      - alert: FirewallPolicyViolation
+        expr: frr_flow_open{expect="deny"} == 1
+        for: 30s
+        labels: {severity: critical, kind: security}
+        annotations:
+          summary: "Segmentasyon ihlali: {{ $labels.source }} → {{ $labels.target }}:{{ $labels.port }} açık (beyan: kapalı)"
+      - alert: FirewallDropSpike
+        expr: rate(frr_fw_drop_packets_total[2m]) > 5
+        for: 1m
+        labels: {severity: warning, kind: security}
+        annotations:
+          summary: "{{ $labels.device }} firewall'unda drop artışı ({{ $value | humanize }} paket/sn)"
