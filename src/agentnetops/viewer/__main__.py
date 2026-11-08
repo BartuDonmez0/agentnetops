@@ -2,14 +2,9 @@
 9343 ile açılır; Grafana "Canlı topoloji" panosu iframe ile gömer).
 
     agentnetops-viewer          # make viewer
-    GET /            konsol sayfası
+    GET / · /lab     operatör laboratuvarı: diyagram + cihaz terminali + sağlık testi + arıza modeli (lab_console.py)
     GET /state.json  topoloji + "ne oldu?" açıklamaları + alarmlar + aktif müdahale + geçmiş + güvenlik kapısı
                      + müdahale sırasındaki MCP çağrıları + dijital ikizin ayakta olup olmadığı
-    GET /cli?device=r1&cmd=ospf_neighbors[&interface=eth1|&peer=…|&prefix=…]
-                     cihaz paneli için SALT OKUNUR komut: MCP ile aynı izin listesi (allowlist.render)
-    GET /cli/catalog izinli komut anahtarları
-    POST /demo/<adım>[?arg=…]  konsol düğmeleri (demo_actions.py); yalnız "X-Demo: 1" başlığıyla, sabit adımlar
-    GET /lab         operatör laboratuvarı: diyagram + cihaz terminali + sağlık testi + arıza modeli (lab_console.py)
     GET /lab/model.json · GET /lab/arizalar · GET /lab/pty?device=… (WebSocket, etkileşimli terminal)
     POST /lab/run (JSON) · /lab/tavsiye (JSON: LLM tavsiyesini doğrula) · /lab/sohbet (Gemini)
         · /lab/reload?device= · /lab/cable?a=&b=&up=0|1 · /lab/check · /lab/reset
@@ -29,15 +24,10 @@ import httpx
 
 from .. import events, insights
 from ..config import load_settings
-from ..intent import Intent
 from ..lablock import holder
-from ..netops import allowlist
-from ..netops.runner import DockerRunner
 from ..reporting import harmful_runs, mean, validation_latest
 from . import advice, chat, lab_console, pty_ws
-from .demo_actions import DemoSession
 
-PAGE = Path(__file__).with_name("page.html")
 LAB_PAGE = Path(__file__).with_name("lab.html")
 _CACHE: dict = {"ts": 0.0, "value": None}
 
@@ -133,24 +123,6 @@ def twin_up(lab: str) -> int:
         return 0
 
 
-def cli(settings, query: dict) -> tuple[int, str]:
-    """Salt okunur cihaz komutu; yalnız izin listesindeki anahtarlar ve doğrulanmış parametreler."""
-    q = {k: v[0] for k, v in query.items()}
-    device, key = q.pop("device", ""), q.pop("cmd", "")
-    intent = Intent.load(settings.intent_file)
-    if device not in intent.routers:
-        return 400, f"bilinmeyen yönlendirici: {device}"
-    try:
-        kind, argv = allowlist.render(key, q or None)
-    except allowlist.NotAllowed as exc:
-        return 403, str(exc)
-    runner = DockerRunner(settings.lab_name)
-    out = runner.vtysh(device, argv[0], check=False) if kind == "vtysh" else runner.netns(device, argv, check=False)
-    shown = argv[0] if kind == "vtysh" else " ".join(argv)
-    return 200, f"{device}# {shown}\n{out}"
-
-
-DEMO: DemoSession | None = None
 FAULTS: lab_console.FailureModel | None = None
 
 
@@ -182,7 +154,6 @@ def collect(settings) -> dict:
                          and (e.get("source"), e.get("ref")) == key][-40:]
         inc["mcp"] = mcp_calls(settings.state_dir, inc["started"] - 1)
     topo["twin_containers"] = twin_up(settings.lab_name)
-    topo["demo"] = DEMO.status() if DEMO else None
     topo["history"] = [i for i in incs if i["done"]][-8:][::-1]
     topo["events"] = rows[-25:]
     topo["lock"] = holder(settings.state_dir)
@@ -194,9 +165,8 @@ def collect(settings) -> dict:
 
 
 def main() -> None:
-    global DEMO, FAULTS
+    global FAULTS
     settings = load_settings()
-    DEMO = DemoSession(settings)
     FAULTS = lab_console.FailureModel(settings)
 
     class Handler(BaseHTTPRequestHandler):
@@ -258,38 +228,20 @@ def main() -> None:
         def do_POST(self):  # noqa: N802
             url = urlparse(self.path)
             # Özel başlık zorunlu: tarayıcı başka bir siteden bu isteği ön kontrolsüz gönderemez (CORS yok)
-            if not url.path.startswith(("/demo/", "/lab/")) or self.headers.get("X-Demo") != "1":
+            if not url.path.startswith("/lab/") or self.headers.get("X-Demo") != "1":
                 self.send_error(403)
                 return
-            if url.path.startswith("/lab/"):
-                try:
-                    self._lab_post(url)
-                except Exception as exc:  # noqa: BLE001 - operatöre hata metni dönsün, sunucu düşmesin
-                    self._send(500, f"% {type(exc).__name__}: {exc}")
-                return
-            q = parse_qs(url.query)
-            arg = (q.get("arg") or [None])[0]
-            if url.path == "/demo/oneri":
-                n = min(int(self.headers.get("Content-Length") or 0), 4000)
-                body = self.rfile.read(n).decode("utf-8", "replace")
-                code, text = DEMO.cli_proposal((q.get("device") or [""])[0], body)
-            else:
-                code, text = DEMO.start(url.path.removeprefix("/demo/"), arg)
-            self.send_response(code)
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(text.encode())
+            try:
+                self._lab_post(url)
+            except Exception as exc:  # noqa: BLE001 - operatöre hata metni dönsün, sunucu düşmesin
+                self._send(500, f"% {type(exc).__name__}: {exc}")
 
         def do_GET(self):  # noqa: N802
             url = urlparse(self.path)
             if url.path == "/lab/pty":          # WebSocket: cihaza etkileşimli terminal
                 pty_ws.serve(self, settings)
                 return
-            if url.path == "/cli/catalog":
-                cat = [{**c, "command": allowlist.SHOW_COMMANDS[c["key"]].template} for c in allowlist.catalog()]
-                body = json.dumps(cat, ensure_ascii=False).encode()
-                ctype = "application/json; charset=utf-8"
-            elif url.path in ("/", "/lab"):   # ana sayfa: banka NOC Lab'ı (diyagram + terminal)
+            if url.path in ("/", "/lab"):   # ana sayfa: banka NOC Lab'ı (diyagram + terminal)
                 body = LAB_PAGE.read_bytes()
                 ctype = "text/html; charset=utf-8"
             elif url.path == "/lab/model.json":
@@ -298,20 +250,9 @@ def main() -> None:
                 return self._send(*advice.status((parse_qs(url.query).get("id") or [""])[0]))
             elif url.path == "/lab/arizalar":
                 return self._send(200, FAULTS.status())
-            elif url.path == "/cli":
-                code, text = cli(settings, parse_qs(url.query))
-                self.send_response(code)
-                self.send_header("Content-Type", "text/plain; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.end_headers()
-                self.wfile.write(text.encode())
-                return
             elif self.path.startswith("/state.json"):
                 body = json.dumps(collect(settings), ensure_ascii=False, default=str).encode()
                 ctype = "application/json; charset=utf-8"
-            elif url.path == "/eski":   # ilk taslak operasyon konsolu (Grafana panosu da bunu gömer)
-                body = PAGE.read_bytes()
-                ctype = "text/html; charset=utf-8"
             else:
                 self.send_error(404)
                 return

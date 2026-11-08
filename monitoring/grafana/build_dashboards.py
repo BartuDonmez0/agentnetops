@@ -76,7 +76,7 @@ def topology() -> dict:
     ev = '{job="runs"} | json | kind="event"'
     ps = [
         panel(lay, "text", "Canlı topoloji", [], 24, 16, None, options={"mode": "html", "content": (
-            '<iframe src="http://localhost:9343/eski" style="width:100%;height:100%;border:0" '
+            '<iframe src="http://localhost:9343/" style="width:100%;height:100%;border:0" '
             'title="AgentNetOps canlı topoloji"></iframe>')},
             description="127.0.0.1:9343 (tmux ano-view). Görmek için SSH'ta LocalForward 9343 gerekir."),
         panel(lay, "stat", "Ağ durumu", [{"expr": "frr_network_healthy"}], 6, 5, PROM,

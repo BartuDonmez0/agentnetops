@@ -20,9 +20,11 @@ port 3100 /ready    "Loki"
 pgrep -f "agentnetops listen" >/dev/null && ok "webhook dinleyici" || no "webhook dinleyici çalışmıyor"
 
 echo "Test ağı"
-n=$(docker ps --format '{{.Names}}' | grep '^clab-agentnetops-' | grep -vc '^clab-agentnetops-twin-' || true)
-t=$(docker ps --format '{{.Names}}' | grep -c '^clab-agentnetops-twin-' || true)
-[ "$n" -ge 9 ] && ok "$n container (6 yönlendirici + 3 uç)" || no "yalnız $n container: scripts/after-reboot.sh"
+n=$(docker ps --format '{{.Names}}' | grep '^clab-banka-' | grep -vc '^clab-banka-twin-' || true)
+t=$(docker ps --format '{{.Names}}' | grep -c '^clab-banka-twin-' || true)
+want=$(grep -c '^    [a-z0-9-]*:$' "$ROOT/lab/banka/topology.clab.yml" 2>/dev/null)
+want=$((want - 1))   # "linux:" (kinds) düğüm değil
+[ "$n" -ge "$want" ] && ok "$n container (banka topolojisi)" || no "yalnız $n/$want container: scripts/lab.sh reset"
 [ "$t" -gt 0 ] && printf '  \033[33m!\033[0m dijital ikiz ayakta (%s container): bir öneri doğrulanıyor\n' "$t"
 age=$(python3 -c "import json,time;print(round(time.time()-json.load(open('$STATE/topology.json'))['ts']))" 2>/dev/null)
 s=$(python3 -c "import json;d=json.load(open('$STATE/topology.json'))['summary'];print(f\"link {d['links_up']}/{d['links_total']}, yol {d['paths_ok']}/{d['paths_total']}, erişim {d['probes_ok']}/{d['probes_total']}\", 'SAĞLIKLI' if d['healthy'] else 'ARIZALI')" 2>/dev/null)

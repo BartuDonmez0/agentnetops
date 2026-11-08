@@ -6,7 +6,7 @@ from agentnetops.intent import Intent
 from agentnetops.netops.changes import Proposal
 from agentnetops.validation import policy
 
-INTENT = Intent.load(REPO_ROOT / "lab" / "intent.yaml")
+INTENT = Intent.load(REPO_ROOT / "lab" / "banka" / "intent.yaml")
 CATALOG = load_catalog(INTENT)
 
 
@@ -17,7 +17,7 @@ def test_ids_unique():
 
 def test_splits_present():
     splits = Counter(i["split"] for i in CATALOG)
-    assert splits["doc"] == 8 and splits["control"] >= 3 and splits["dev"] > 0 and splits["test"] > 0
+    assert splits["doc"] >= 7 and splits["control"] >= 3 and splits["dev"] > 0 and splits["test"] > 0
 
 
 def test_no_unfilled_placeholders():

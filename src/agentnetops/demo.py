@@ -111,7 +111,7 @@ class Demo:
         tool = Prompt.ask("Araç", default="show_command")
         args: dict = {}
         if tool in ("show_command", "get_running_config", "get_logs", "apply_config"):
-            args["device"] = Prompt.ask("Cihaz", default="r1")
+            args["device"] = Prompt.ask("Cihaz", default="core1")
         if tool == "show_command":
             args["command"] = Prompt.ask("Komut anahtarı (ör. ospf_neighbors, bgp_summary, interfaces; "
                                          "ya da 'configure terminal' deneyin)", default="bgp_summary")
@@ -163,7 +163,7 @@ class Demo:
         self.set_proposal(Proposal.from_dict(r.output), "agent", f"LLM önerisi: {r.output.get('summary', '')}")
 
     def own_proposal(self) -> None:
-        dev = Prompt.ask("Cihaz", default="r1")
+        dev = Prompt.ask("Cihaz", default="core1")
         con.print("FRR satırlarını yazın, boş satırla bitirin (ör. 'int eth3' sonra 'shutd'):")
         lines = []
         while (ln := Prompt.ask(">", default="")):

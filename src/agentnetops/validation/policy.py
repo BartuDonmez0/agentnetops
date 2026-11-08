@@ -7,7 +7,7 @@ Sürümler (deneylerde karşılaştırma için ikisi de korunur):
   v2  v1 + (a) kısaltma koruması: FRR "int eth3 / shutd" gibi tekil önekleri kabul eder; v1'in tam kelimeye
           bakan kuralları bunları görmez. v2 tam anahtar kelime şart koşar.
         + (b) intent'ten türetilen kurallar: OSPF alanı, zamanlayıcılar, MTU, pasif arayüz, BGP komşusu ve uzak AS
-          lab/intent.yaml'daki beyanla çelişemez. Kural elle yazılmaz; intent değişince politika da değişir.
+          lab/banka/intent.yaml'daki beyanla çelişemez. Kural elle yazılmaz; intent değişince politika da değişir.
 Firewall (fw_changes) ve switch VLAN kuralları: validation/fwpolicy.py ve aşağıdaki _switch_action.
 Operatör cihazları (intent'te managed: false) hiçbir sürümde değiştirilemez.
 """

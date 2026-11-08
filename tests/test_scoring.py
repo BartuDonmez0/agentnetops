@@ -5,7 +5,7 @@ from agentnetops.intent import Intent
 
 
 def test_all_truth_classes_in_schema():
-    for lab in (REPO_ROOT / "lab", REPO_ROOT / "lab" / "banka"):
+    for lab in (REPO_ROOT / "lab" / "banka",):
         for s in load_scenarios(Intent.load(lab / "intent.yaml")).values():
             for t in s["truth"]:
                 assert t["fault_class"] in FAULT_CLASSES, s["id"]

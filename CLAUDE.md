@@ -39,9 +39,11 @@ Hepsi yalnız 127.0.0.1'e bağlı — **dışarıya port açma** (Docker portlar
 ## 3. Depo haritası
 
 ```
-lab/topology.clab.yml     6 FRR (r1–r6) + client1/2 + web; tüm linkler MTU 1500
-lab/intent.yaml           TEK DOĞRULUK KAYNAĞI: cihazlar, linkler/IP, "sağlıklı ağ" tanımı (expected)
-lab/configs/              r1..r6/frr.conf (salt okunur bağlanır), daemons, vtysh.conf
+lab/banka/intent.yaml     TEK DOĞRULUK KAYNAĞI: Banka A kurumsal ağı (operatörler, MPLS VPN, HA çevre firewall,
+                          DMZ/WAF, veri merkezi, şubeler/ATM, FKM, OOB + AAA, IPv6 kenar, olay yönetimi politikası)
+lab/banka/topology.clab.yml  intent'ten üretilir (tools/gen_topo.py); configs/ cihaz yapılandırmaları (bir kısmı
+                          tools/gen_frr.py, gen_ipsec.py ile üretilir); runtime/ çalışma kopyaları ve gizli bilgi (git dışı)
+lab/banka/faults/         scenarios.yaml, templates.yaml, harmful_proposals.yaml; images/ cihaz imajları
 src/agentnetops/
   netops/                 ağa dokunan tek katman: runner (docker exec / netns), allowlist, audit, changes, state
   mcp/server.py           rol tabanlı MCP sunucusu (ROLES: diagnosis, remediation, single, orchestrator)
@@ -49,7 +51,7 @@ src/agentnetops/
   validation/             policy.py (v1 yasak listesi / v2 + kısaltma koruması + intent'ten kurallar),
                           checks.py (sağlık testleri + FRR JSON ayrıştırıcıları), twin.py (dijital ikiz)
   topology_state.py       anlık topoloji durumu (saf fonksiyon) → state/topology.json
-  viewer/                 canlı topoloji sayfası (127.0.0.1:9343, harici kütüphane yok)
+  viewer/                 NOC Lab: diyagram + cihaz terminali + sağlık testi + LLM tavsiyesi (127.0.0.1:9343)
   events.py               müdahale olay akışı → state/runs/events.jsonl → Loki/Grafana + topoloji sayfası
   lablock.py              ortak lab kilidi (lab.sh ile aynı dosya)
   sim.py                  etkileşimli simülasyon (enjekte → izle → düzelt → sıfırla)
@@ -79,13 +81,12 @@ make lab-up | lab-reset | lab-down                                         # ort
 .venv/bin/agentnetops-exp agent --split doc --reps 10 [--arch single] [--no-barriers]   # LLM gerekir
 .venv/bin/agentnetops-exp summary /home/tasarimproje/state/runs/<dosya>.jsonl
 python3 monitoring/grafana/build_dashboards.py                             # pano JSON'larını üret (3 pano)
-.venv/bin/agentnetops-sim run S3-ospf-area-mismatch --fix known [--twin]  # canlı demo, olay akışıyla
+.venv/bin/agentnetops-sim run B3-nat-ospf-hello --fix known [--twin]  # canlı demo, olay akışıyla
 .venv/bin/python docs/rapor/make_tubitak_report.py                         # TÜBİTAK yapısında proje raporu
 scripts/export-results.sh                                                  # state/runs → results/
-scripts/after-reboot.sh                                                    # sunucu yeniden başlayınca her şeyi geri getirir
 .venv/bin/python docs/rapor/make_report.py                                 # 1 sayfalık PDF rapor
 .venv/bin/python docs/rapor/make_detailed_report.py                        # detaylı deney raporu (results/raporlar/)
-docker exec -it clab-agentnetops-r1 vtysh                                  # cihaz konsolu
+docker exec -it clab-banka-core1 vtysh                                  # cihaz konsolu
 ```
 
 Uzun işleri tmux'ta çalıştır (`tmux new -d -s ano-xxx "..."`); SSH kopsa da sürer.
@@ -146,7 +147,7 @@ Henüz yapılmadı (öncelik sırasıyla):
 - Önceki senaryonun alarmı sönmeden yeni arıza enjekte edilirse alarm süresi 0 ölçülür → `wait_alerts_clear`.
 - Servisi yeniden başlatmak: `systemctl --user restart agentnetops-exporter` (tmux'ta elle açma: port çakışır).
 - Sunucu yeniden başlayınca container'lar kalkar ama containerlab veth linkleri ve exec komutları gelmez,
-  (26 testten yalnız ~6'sı geçer). `agentnetops-lab` birimi bunu açılışta yapar; elle: `scripts/after-reboot.sh`.
+  (26 testten yalnız ~6'sı geçer). `agentnetops-lab` birimi bunu açılışta yapar; elle: `scripts/lab.sh reset`.
 
 ## 8. Yeni bir göreve başlarken
 

@@ -38,7 +38,7 @@ cd /home/tasarimproje/agentnetops && scripts/durum.sh
 | Test ağı + izleme yığını (açılışta temiz kurulum) | — | `agentnetops-lab` (oneshot) |
 
 Bartu tarafında yönetim: `scripts/install-services.sh status | remove`, log: `journalctl --user -u agentnetops-viewer -f`.
-Sunucu yeniden başladıysa ve bir şey eksikse: `scripts/after-reboot.sh` (systemd birimlerini yeniden başlatır).
+Sunucu yeniden başladıysa ve bir şey eksikse: `systemctl --user start agentnetops-lab` (test ağını sıfırdan kurar: `scripts/lab.sh reset`).
 
 **Sunucu:** AMD Ryzen 5 2600 Six-Core Processor (12 iş parçacığı), 15,1 GB RAM, 115 GB disk, Ubuntu 26.04.1 LTS. Ölçülen bellek: test ağı ~177 MB (6 yönlendirici), izleme
 ~538 MB, Python servisleri ~267 MB, toplam kullanılan 2,9 GB.

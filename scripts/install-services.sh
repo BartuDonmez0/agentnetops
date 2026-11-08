@@ -2,7 +2,7 @@
 # Arka plan servislerini kalıcı yapar: systemd kullanıcı birimleri (sudo gerekmez, linger ile açılışta kalkar).
 #   scripts/install-services.sh            # kur ve başlat (tmux oturumları varsa kapatılır)
 #   scripts/install-services.sh status     # durum
-#   scripts/install-services.sh remove     # kaldır (tmux düzenine dönmek için scripts/after-reboot.sh)
+#   scripts/install-services.sh remove     # birimleri kaldır
 #
 # Birimler:
 #   agentnetops-lab.service       (oneshot) izleme yığını + test ağı temiz kurulum; açılışta bir kez
@@ -85,7 +85,7 @@ EOF
   done
   # Test ağı zaten ayaktaysa şimdi sıfırlama yapma (deney sürüyor olabilir); yalnız açılışta çalışsın
   systemctl --user enable agentnetops-lab.service
-  if docker ps --format '{{.Names}}' | grep -q '^clab-agentnetops-r1$'; then
+  if docker ps --format '{{.Names}}' | grep -q '^clab-banka-core1$'; then
     echo "   test ağı ayakta: agentnetops-lab bu sefer atlandı (açılışta çalışacak)"
   else
     systemctl --user start agentnetops-lab.service

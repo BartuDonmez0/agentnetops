@@ -1,4 +1,4 @@
-"""lab/intent.yaml okuyucu: cihazlar, linkler ve 'sağlıklı ağ' tanımı."""
+"""lab/banka/intent.yaml okuyucu: cihazlar, linkler ve 'sağlıklı ağ' tanımı."""
 
 from __future__ import annotations
 
