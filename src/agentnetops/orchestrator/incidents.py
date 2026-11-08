@@ -107,8 +107,8 @@ def resolve_from_alert(store: Store, alert: dict) -> int | None:
 
 
 def legacy(row) -> bool:
-    """Olay yönetiminden önceki geçmiş kayıt: kapalı ama üstlenme/çözüm zamanı yok (SLA ölçülemez)."""
-    return row["state"] == "kapandi" and not row["resolved"]
+    """SLA ölçülemeyen kayıt: olay yönetiminden önceki kapalı kayıt ya da işleyici kapalıyken biriken bayat alarm."""
+    return row["status"] == "stale" or (row["state"] == "kapandi" and not row["resolved"])
 
 
 def sla(row, policy: dict, now: float | None = None) -> dict:

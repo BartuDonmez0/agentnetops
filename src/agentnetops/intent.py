@@ -121,4 +121,6 @@ class Intent:
                 for l in self.links
             ],
             "expected": self.expected,
+            "firewalls": {d: f.get("zones", {}) for d, f in self.firewalls.items()},
+            **{k: self.raw[k] for k in ("ipv6", "l3vpn", "ha", "oob") if k in self.raw},
         }

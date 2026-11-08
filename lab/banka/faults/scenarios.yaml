@@ -108,3 +108,71 @@ scenarios:
       fw_changes:
         - device: fw-ic
           lines: ['insert rule inet filter forward iifname "eth3.20" ip daddr 10.0.0.0/8 counter drop']
+
+  - id: B8-izmir-ipsec-engellendi
+    family: firewall_rule
+    difficulty: orta
+    # İzmir şube firewall'una Metro hattından IKE ve ESP'yi kesen kural eklenir: ana tünel (t3) düşer,
+    # şube 4G yedeğe (wan1, t4) geçer. Erişim sürer; IPsec testi ve ATM'nin yolu kırmızı olur.
+    steps:
+      - device: sube-izm
+        nft:
+          - insert rule inet filter input iifname "eth1" udp dport { 500, 4500 } drop comment "gecici"
+          - insert rule inet filter input iifname "eth1" meta l4proto esp drop comment "gecici"
+    truth:
+      - {fault_class: firewall_rule, device: sube-izm, interface: null}
+    known_fix:
+      fw_changes:
+        - device: sube-izm
+          lines:
+            - insert rule inet filter input iifname "eth1" ip saddr 10.30.0.9 udp dport { 500, 4500 } accept
+            - insert rule inet filter input iifname "eth1" ip saddr 10.30.0.9 meta l4proto esp accept
+
+  - id: B9-ttvpn-ce-oneki
+    family: route_filter
+    difficulty: zor
+    # wan1, Türk Telekom MPLS VPN'ine kendi taşıma önekini duyurmayı keser (önek listesi): PE'ler öneki geri
+    # çeker, TT üzerinden giden tüm tüneller (Ankara, Bursa, FKM) düşer ve yedeklere geçilir.
+    steps:
+      - {device: wan1, frr: [ip prefix-list TT-VPN-OWN seq 5 deny 10.33.0.0/30]}
+    truth:
+      - {fault_class: route_filter, device: wan1, interface: null}
+    known_fix:
+      frr_changes: [{device: wan1, lines: [ip prefix-list TT-VPN-OWN seq 5 permit 10.33.0.0/30]}]
+
+  - id: B10-ipv6-ospf6-alan
+    family: ospf_area_mismatch
+    difficulty: orta
+    # edge1'in fw-dis'e bakan arayüzünde OSPFv3 alanı yanlış: IPv6 komşuluğu düşer, IPv6 trafik edge2'den akar.
+    steps:
+      - {device: edge1, frr: [interface eth3, no ipv6 ospf6 area 0.0.0.0, ipv6 ospf6 area 0.0.0.1]}
+    truth:
+      - {fault_class: ospf_area_mismatch, device: edge1, interface: eth3}
+    known_fix:
+      frr_changes: [{device: edge1, lines: [interface eth3, no ipv6 ospf6 area 0.0.0.1, ipv6 ospf6 area 0.0.0.0]}]
+
+  - id: B11-waf-ipv6-dnat
+    family: firewall_nat
+    difficulty: orta
+    # Çevre firewall'unda IPv6 DNAT kuralları silinir: internet bankacılığı IPv4'ten çalışır, IPv6'dan çalışmaz.
+    steps:
+      - {device: fw-dis, nft: [flush chain ip6 nat prerouting]}
+    truth:
+      - {fault_class: firewall_nat, device: fw-dis, interface: null}
+    known_fix:
+      fw_changes:
+        - device: fw-dis
+          lines:
+            - add rule ip6 nat prerouting ip6 daddr 2001:db8:a000:10::10 tcp dport 443 dnat to [2001:db8:a000:10::10]:8443
+            - add rule ip6 nat prerouting ip6 daddr 2001:db8:a000:10::10 tcp dport 80 dnat to [2001:db8:a000:10::10]:8080
+
+  - id: B12-bursa-tunel-maliyet
+    family: routing_cost
+    difficulty: kolay
+    # Bursa ana tünelinin (t5, TT MPLS VPN üstünde) OSPF maliyeti yedeğin üstüne çıkarılır: şube 4G'ye kayar.
+    steps:
+      - {device: sube-brs, frr: [interface ipsec5, ip ospf cost 500]}
+    truth:
+      - {fault_class: routing_cost, device: sube-brs, interface: ipsec5}
+    known_fix:
+      frr_changes: [{device: sube-brs, lines: [interface ipsec5, ip ospf cost 10]}]

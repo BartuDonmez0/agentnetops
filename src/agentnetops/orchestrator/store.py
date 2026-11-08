@@ -20,6 +20,11 @@ CREATE TABLE IF NOT EXISTS incidents (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS open_fp ON incidents(fingerprint)
     WHERE status IN ('new', 'running', 'awaiting_approval');
+CREATE TABLE IF NOT EXISTS changes (          -- değişiklik kayıtları (dört göz onayı: change_control.py)
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    incident_id INTEGER, created REAL NOT NULL, finished REAL, requested_by TEXT NOT NULL,
+    proposal TEXT NOT NULL, validation TEXT, state TEXT NOT NULL, approvals TEXT NOT NULL DEFAULT '[]'
+);
 CREATE TABLE IF NOT EXISTS incident_log (     -- olay zaman çizelgesi (kim, ne zaman, ne yaptı)
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     incident_id INTEGER NOT NULL REFERENCES incidents(id),
@@ -56,7 +61,13 @@ class Store:
         except sqlite3.IntegrityError:
             return None
 
-    def next_new(self) -> sqlite3.Row | None:
+    def next_new(self, max_age_s: float = 1800) -> sqlite3.Row | None:
+        """Sıradaki işlenecek olay. `max_age_s`'den eski alarmlar LLM'e gönderilmez: bayat olarak işaretlenir
+        (ağ o arada değişmiştir; ayrıca işleyici kapalıyken biriken kuyruk bakiye harcamasın)."""
+        cut = time.time() - max_age_s
+        for row in self.db.execute("SELECT id FROM incidents WHERE status='new' AND created < ?", (cut,)).fetchall():
+            self.db.execute("UPDATE incidents SET status='stale' WHERE id=?", (row["id"],))
+            self.log(row["id"], "otomasyon", "agentnetops", "bayat alarm: otomatik teşhise gönderilmedi")
         return self.db.execute("SELECT * FROM incidents WHERE status='new' ORDER BY id LIMIT 1").fetchone()
 
     def get(self, incident_id: int) -> sqlite3.Row | None:

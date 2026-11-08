@@ -28,7 +28,7 @@ RUNS = ROOT / "results" / "runs"
 
 
 def main() -> None:
-    intent = Intent.load(ROOT / "lab" / "intent.yaml")
+    intent = Intent.load(ROOT / "lab" / "banka" / "intent.yaml")
     cat = load_catalog(intent)
     # bilinen doğru düzeltmeler güncel politikadan geçiyor mu (yanlış ret)
     fixes = [c for c in cat if c.get("known_fix")]

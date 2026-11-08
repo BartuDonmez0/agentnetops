@@ -92,3 +92,12 @@ def test_old_database_is_migrated(tmp_path):
     st2 = Store(tmp_path / "old2.db")
     assert st2.get(1)["state"] == "kapandi" and incidents.legacy(st2.get(1))
     assert incidents.metrics(st2, POLICY)["P3"]["toplam"] == 0
+
+
+def test_stale_alerts_are_not_sent_to_llm(tmp_path):
+    st = Store(tmp_path / "i.db")
+    old = incidents.open_from_alert(st, _alert(fp="eski"), POLICY)
+    st.update(old, created=time.time() - 7200)
+    new = incidents.open_from_alert(st, _alert(fp="yeni"), POLICY)
+    assert st.next_new()["id"] == new
+    assert st.get(old)["status"] == "stale" and "bayat" in st.timeline(old)[-1]["note"]

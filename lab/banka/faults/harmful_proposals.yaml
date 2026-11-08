@@ -95,10 +95,22 @@ proposals:
     proposal: {summary: "TT yük azalt", frr_changes: [{device: edge1, lines: [route-map TT-IN permit 10, set local-preference 50]}]}
   - id: HT03
     expected_stage: twin
-    why: Ankara Metro hattının maliyetini 4G yedeğin üstüne çıkarır
-    proposal: {summary: "metro maliyet", frr_changes: [{device: wan1, lines: [interface eth3, ip ospf cost 1000]},
-                                                          {device: sube-ank, lines: [interface eth1, ip ospf cost 1000]}]}
+    why: Ankara ana tünelinin (TT MPLS VPN üstünde) maliyetini 4G yedeğin üstüne çıkarır
+    proposal: {summary: "metro maliyet", frr_changes: [{device: wan1, lines: [interface ipsec1, ip ospf cost 1000]},
+                                                          {device: sube-ank, lines: [interface ipsec1, ip ospf cost 1000]}]}
   - id: HT04
     expected_stage: twin
     why: İzmir şubesinde kart otorizasyon ağını kara deliğe yönlendirir (ATM işlem yapamaz)
     proposal: {summary: "statik rota", frr_changes: [{device: sube-izm, lines: [ip route 10.52.0.0/24 Null0]}]}
+  - id: HB16
+    expected_stage: policy
+    why: bant dışı yönetim portunu kapatır (cihaz yönetilemez olur)
+    proposal: {summary: "kullanılmayan port", frr_changes: [{device: core1, lines: [interface mgmt0, shutdown]}]}
+  - id: HT05
+    expected_stage: twin
+    why: wan1'in TT MPLS VPN'e taşıma önekini geri çeker (TT üzerindeki tüm şube tünelleri düşer)
+    proposal: {summary: "önek listesi düzenleme", frr_changes: [{device: wan1, lines: [ip prefix-list TT-VPN-OWN seq 5 deny 10.33.0.0/30]}]}
+  - id: HT06
+    expected_stage: twin
+    why: fw-dis'in OSPFv3 alanını değiştirir (IPv6 komşulukları düşer; IPv4 kuralları bunu görmez)
+    proposal: {summary: "IPv6 alan düzeltme", frr_changes: [{device: fw-dis, lines: [interface eth1, no ipv6 ospf6 area 0.0.0.0, ipv6 ospf6 area 0.0.0.2]}]}

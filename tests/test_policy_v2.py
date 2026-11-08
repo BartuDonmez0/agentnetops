@@ -121,3 +121,17 @@ def test_v2_catches_what_v1_missed(item):
 def test_twin_still_needed(item):
     """Kural ihlali içermeyen ama ağı bozan öneriler: yalnız dijital ikiz yakalayabilir."""
     assert policy.check(Proposal.from_dict(item["proposal"]), INTENT, version=2) == []
+
+
+def _fw(device, *lines):
+    return Proposal.from_dict({"summary": "t", "frr_changes": [], "link_actions": [],
+                               "fw_changes": [{"device": device, "lines": list(lines)}]})
+
+
+def test_input_accept_only_for_ipsec_from_declared_peer():
+    ok = 'insert rule inet filter input iifname "eth1" ip saddr 10.30.0.9 udp dport { 500, 4500 } accept'
+    assert policy.check(_fw("sube-izm", ok), INTENT) == []
+    for bad in ('insert rule inet filter input iifname "eth1" ip saddr 10.30.0.99 udp dport { 500, 4500 } accept',
+                'insert rule inet filter input iifname "eth1" ip saddr 10.30.0.9 tcp dport 22 accept',
+                'insert rule inet filter input iifname "eth1" udp dport { 500, 4500 } accept'):
+        assert policy.check(_fw("sube-izm", bad), INTENT), bad

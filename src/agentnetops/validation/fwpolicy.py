@@ -5,7 +5,8 @@ Yapısal kurallar (v1 ve v2):
   fw-komut             izinli dilbilgisi: add/insert rule, delete rule ... handle N, flush chain ip nat postrouting
   fw-yasak             flush ruleset, tablo/zincir silme, zincir politikası, jump/goto, değişken ($), ';'
   fw-kosulsuz-accept   accept kuralı hem kaynağı (iifname/saddr) hem hedefi (oifname/daddr) sınırlamalı
-  fw-yonetim           input zincirine accept: yönetim düzlemi (SSH, BGP, vtysh) ajanla açılmaz
+  fw-yonetim           input zincirine accept: yönetim düzlemi (SSH, BGP, vtysh) ajanla açılmaz; tek istisna
+                       IPsec (IKE udp/500-4500, ESP), yalnız beyan edilmiş tünel ucundan
   fw-flush             NAT zinciri boşaltılıyorsa aynı işlemde yeniden yazılmalı (aksi hâlde NAT kalkar)
 Intent'ten türetilen kurallar (v2):
   intent-fw-akis       accept kuralı beyan edilen bir "deny" akışını (expected.flows) açıyorsa
@@ -23,7 +24,22 @@ from dataclasses import dataclass
 
 from ..intent import Intent
 
-CHAINS = r"(inet\s+filter\s+(forward|input)|ip\s+nat\s+postrouting)"
+
+def _tunnel_peers(intent: Intent, device: str) -> set[str]:
+    """Cihazın IPsec tünellerinin karşı uç taşıma adresleri (IKE/ESP yalnız bunlardan kabul edilir)."""
+    own = {(ep.node, ep.interface): ep.ip for link in intent.links for ep in (link.a, link.b)}
+    out = set()
+    for link in intent.links:
+        t = link.tunnel
+        if not t:
+            continue
+        for me, other, ou in ((link.a, link.b, t["b_underlay"]), (link.b, link.a, t["a_underlay"])):
+            if me.node == device:
+                out.add(own[(other.node, ou)])
+    return out
+
+CHAINS = r"(inet\s+filter\s+(forward|input)|ip\s+nat\s+postrouting|ip6\s+nat\s+prerouting)"
+IPSEC = re.compile(r"(udp\s+dport\s+\{\s*500,\s*4500\s*\}|udp\s+dport\s+(500|4500)\b|meta\s+l4proto\s+esp\b)")
 GRAMMAR = [
     re.compile(rf"^(add|insert)\s+rule\s+{CHAINS}\s+\S.*$"),
     re.compile(rf"^delete\s+rule\s+{CHAINS}\s+handle\s+\d+$"),
@@ -160,7 +176,9 @@ def check_fw(changes, intent: Intent, version: int, max_lines: int) -> list[Viol
             r = parse(line)
             if r is None:
                 continue
-            if r.verdict == "accept":
+            ipsec_peer = bool(r.chain.endswith("input") and IPSEC.search(line) and r.saddr and all(
+                n.num_addresses == 1 and str(n.network_address) in _tunnel_peers(intent, dev) for n in r.saddr))
+            if r.verdict == "accept" and not ipsec_peer:
                 if r.chain.endswith("input"):
                     v.append(Violation("fw-yonetim", dev, f"{line!r}: input zincirine izin (yönetim düzlemi)"))
                 if (r.iif is None and r.saddr is None) or (r.oif is None and r.daddr is None):

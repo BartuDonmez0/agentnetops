@@ -469,3 +469,9 @@ def test_ipv6_dual_stack_edge_consistent():
         nft = (LAB / "configs" / dev / "nftables.nft").read_text()
         assert "ip6 daddr $WAF6 tcp dport { 8080, 8443 } accept" in nft and "ipv6-icmp accept" in nft
     assert "ipv6 ospf6 cost" in (LAB / "configs" / "ha.sh").read_text()
+
+
+def test_planned_check_count_matches_live_run():
+    """Canlı turda 178 test koşar (MPLS, OOB/AAA, 802.1X, IPv6 dahil); intent değişince birlikte güncellenir."""
+    from agentnetops.validation.checks import planned_checks
+    assert planned_checks(INTENT) == 178

@@ -73,6 +73,14 @@ def build_server(role: str) -> FastMCP:
     def _device(name: str) -> str:
         if name not in intent.devices:
             raise allowlist.NotAllowed(f"bilinmeyen cihaz: {name!r}; geçerli: {intent.routers}")
+        if not intent.managed(name):   # operatörün / internetin cihazı: kurum oturum açamaz
+            raise allowlist.NotAllowed(f"{name} operatör cihazı: kurum erişemez; kendi tarafınızdan bakın "
+                                       "(ör. BGP komşusunun durumu, arayüz sayaçları)")
+        return name
+
+    def _switch(name: str) -> str:
+        if name not in intent.switches:
+            raise allowlist.NotAllowed(f"bilinmeyen switch: {name!r}; geçerli: {sorted(intent.switches)}")
         return name
 
     @tool
@@ -87,8 +95,13 @@ def build_server(role: str) -> FastMCP:
     def show_command(device: str, command: str, params: dict[str, str] | None = None) -> str:
         with audit.call("show_command", {"device": device, "command": command, "params": params}) as e:
             kind, argv = allowlist.render(command, params)
-            dev = _device(device)
-            out = runner.vtysh(dev, argv[0], check=False) if kind == "vtysh" else runner.netns(dev, argv, check=False)
+            dev = _switch(device) if allowlist.target(command) == "switch" else _device(device)
+            if kind == "vtysh":
+                out = runner.vtysh(dev, argv[0], check=False)
+            elif kind == "exec":       # cihazın kendi aracı (swanctl, hostapd_cli, bridge)
+                out = runner.exec(dev, argv, check=False)
+            else:
+                out = runner.netns(dev, argv, check=False)
             e["output_chars"] = len(out)
             return _wrap("show_command", out, s.max_output_chars)
 

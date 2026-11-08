@@ -6,6 +6,8 @@
     GET /state.json  topoloji + "ne oldu?" açıklamaları + alarmlar + aktif müdahale + geçmiş + güvenlik kapısı
                      + müdahale sırasındaki MCP çağrıları + dijital ikizin ayakta olup olmadığı
     GET /lab/model.json · GET /lab/arizalar · GET /lab/pty?device=… (WebSocket, etkileşimli terminal)
+    GET /lab/operasyon (olaylar + dört göz onayı bekleyen değişiklikler)
+    POST /lab/degisiklik · /lab/olay (JSON: ad + kişisel anahtar ile karar / olay işlemi)
     POST /lab/run (JSON) · /lab/tavsiye (JSON: LLM tavsiyesini doğrula) · /lab/sohbet (Gemini)
         · /lab/reload?device= · /lab/cable?a=&b=&up=0|1 · /lab/check · /lab/reset
         · /lab/arizalar/start|stop|reveal  ("X-Demo: 1" ile)
@@ -26,7 +28,7 @@ from .. import events, insights
 from ..config import load_settings
 from ..lablock import holder
 from ..reporting import harmful_runs, mean, validation_latest
-from . import advice, chat, lab_console, pty_ws
+from . import advice, chat, lab_console, operations, pty_ws
 
 LAB_PAGE = Path(__file__).with_name("lab.html")
 _CACHE: dict = {"ts": 0.0, "value": None}
@@ -190,6 +192,14 @@ def main() -> None:
                 except json.JSONDecodeError:
                     return self._send(400, "geçersiz JSON")
                 return self._send(*lab_console.run(settings, body, own))
+            if url.path in ("/lab/degisiklik", "/lab/olay"):
+                n = min(int(self.headers.get("Content-Length") or 0), 4000)
+                try:
+                    body = json.loads(self.rfile.read(n) or b"{}")
+                except json.JSONDecodeError:
+                    return self._send(400, "geçersiz JSON")
+                fn = operations.decide_change if url.path == "/lab/degisiklik" else operations.incident_action
+                return self._send(*fn(settings, body))
             if url.path == "/lab/sohbet":
                 n = min(int(self.headers.get("Content-Length") or 0), 60000)
                 try:
@@ -244,6 +254,8 @@ def main() -> None:
             if url.path in ("/", "/lab"):   # ana sayfa: banka NOC Lab'ı (diyagram + terminal)
                 body = LAB_PAGE.read_bytes()
                 ctype = "text/html; charset=utf-8"
+            elif url.path == "/lab/operasyon":
+                return self._send(200, operations.overview(settings))
             elif url.path == "/lab/model.json":
                 return self._send(200, lab_console.model(settings))
             elif url.path == "/lab/tavsiye":

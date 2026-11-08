@@ -184,6 +184,7 @@
       <button data-tab="t-health">Sağlık testleri</button>
       <button data-tab="t-advice">LLM tavsiyesi</button>
       <button data-tab="t-chaos">Arıza modeli</button>
+      <button data-tab="t-ops">Olaylar</button>
     </div>
 
     <section class="pane on" id="t-term">
@@ -235,6 +236,13 @@
 #         Turner 2010 (CENIC), Potharaju 2013 (Microsoft)</span>
 </div>
       <div class="tout" id="notices" style="flex:0 0 32%;border-top:1px solid var(--line)"><span class="m"># değişiklik kayıtları ve operatör bildirimleri: yok</span></div>
+    </section>
+    <section class="pane" id="t-ops">
+      <div class="tbar"><b>olaylar ve değişiklikler</b><span class="m" id="opsInfo"></span><span class="sp"></span>
+        <input id="opUser" placeholder="ad" size="8" autocomplete="username">
+        <input id="opToken" type="password" placeholder="kişisel anahtar" size="14" autocomplete="off">
+        <button class="tbtn" id="opsRefresh">yenile</button></div>
+      <div class="tout" id="opsOut"><span class="m"># yükleniyor…</span></div>
     </section>
   </aside>
 </main>
@@ -654,6 +662,54 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
   document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === b.dataset.tab));
 }));
+
+// ---------- olaylar ve dört göz onayı ----------
+const PRIO_CLS = { P1: "bad", P2: "e", P3: "m", P4: "m" };
+const t2 = (ts) => ts ? new Date(ts * 1000).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : "-";
+async function opsLoad() {
+  let d;
+  try { d = await (await fetch("/lab/operasyon")).json(); } catch (e) { $("opsOut").innerHTML = `<span class="e">${esc(String(e))}</span>`; return; }
+  const r = d.rules;
+  $("opsInfo").textContent = ` · dört göz: ${r.quorum} farklı onaycı, en az biri ${r.required_role} · onaycılar: ${Object.keys(d.approvers).join(", ") || "tanımsız (state/onaycilar.yaml)"}`;
+  const L = ['<span class="h">Değişiklikler</span>'];
+  if (!d.changes.length) L.push('<span class="m">  kayıt yok: ikizden geçen öneriler burada onay bekler</span>');
+  for (const c of d.changes) {
+    const votes = c.approvals.map((v) => `${v.user} ${v.approve ? "✓" : "✗"}`).join(", ") || "henüz karar yok";
+    L.push(`<span class="${c.state === "onay_bekliyor" ? "e" : c.state === "uygulandi" ? "ok" : "m"}">#${c.id} ${esc(c.state_label)}</span> ${esc(c.summary)} <span class="m">· olay #${c.incident_id ?? "-"} · ${t2(c.created)} · ${esc(votes)}</span>`);
+    if (c.state === "onay_bekliyor")
+      L.push(`  <button class="tbtn g" data-chg="${c.id}" data-ok="1">onayla</button> <button class="tbtn r" data-chg="${c.id}" data-ok="0">reddet</button>\n<span class="m">${esc(c.diff)}</span>`);
+  }
+  L.push("", '<span class="h">Olaylar</span>');
+  const m = Object.entries(d.metrics).filter(([, x]) => x.toplam).map(([p, x]) => `${p}: ${x.acik} açık, MTTA ${x.mtta_dk ?? "-"} / MTTR ${x.mttr_dk ?? "-"} dk, SLA ihlali ${x.sla_ihlali}`);
+  if (m.length) L.push(`<span class="m">  ${esc(m.join(" · "))}</span>`);
+  for (const i of d.incidents) {
+    if (i.legacy) continue;
+    L.push(`<span class="${PRIO_CLS[i.priority] || "m"}">#${i.id} ${i.priority}</span> ${esc(i.state_label)} · ${esc(i.summary || "")} <span class="m">· ${esc(i.service || "altyapı")} · ${t2(i.created)} · sahibi ${esc(i.owner || "-")}${i.sla_breach ? " · SLA İHLALİ" : ""}${i.regulatory ? " · " + esc(i.regulatory) : ""}</span>`);
+    const acts = { yeni: ["ustlen", "coz"], ustlenildi: ["coz"], cozuldu: ["kapat", "yeniden-ac"] }[i.state] || [];
+    if (acts.length) L.push("  " + acts.map((a) => `<button class="tbtn" data-inc="${i.id}" data-act="${a}">${{ ustlen: "üstlen", coz: "çöz", kapat: "kapat", "yeniden-ac": "yeniden aç" }[a]}</button>`).join(" "));
+    for (const e of i.timeline.slice(-4)) L.push(`<span class="m">    ${t2(e.ts)} ${esc(e.kind)} ${esc(e.actor)}: ${esc(e.note)}</span>`);
+  }
+  $("opsOut").innerHTML = L.join("\n");
+}
+async function opsSend(url, body) {
+  const r = await POST(url, { ...body, user: $("opUser").value.trim(), token: $("opToken").value });
+  alert(await r.text());
+  opsLoad();
+}
+$("opsOut").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  if (b.dataset.chg) {
+    const note = prompt(b.dataset.ok === "1" ? "Onay notu (isteğe bağlı)" : "Ret gerekçesi") ?? null;
+    if (note !== null) opsSend("/lab/degisiklik", { id: +b.dataset.chg, approve: b.dataset.ok === "1", note });
+  } else if (b.dataset.inc) {
+    const note = prompt("Zaman çizelgesine not (isteğe bağlı)") ?? null;
+    if (note !== null) opsSend("/lab/olay", { id: +b.dataset.inc, action: b.dataset.act, note });
+  }
+});
+$("opsRefresh").onclick = opsLoad;
+document.querySelector('[data-tab="t-ops"]').addEventListener("click", opsLoad);
+setInterval(() => { if ($("t-ops").classList.contains("on")) opsLoad(); }, 10000);
 
 // ---------- sağlık / sıfırlama ----------
 function showChecks(res) {

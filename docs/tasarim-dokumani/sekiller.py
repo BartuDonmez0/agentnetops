@@ -110,40 +110,44 @@ def akis():
 
 
 def topoloji():
-    intent = Intent.load(ROOT / "lab" / "intent.yaml")
-    layout = yaml.safe_load((ROOT / "lab" / "layout.yaml").read_text())
-    pos = {k: (v[0], 420 - v[1]) for k, v in layout["nodes"].items()}
-    fig, ax = plt.subplots(figsize=(10, 4.9))
-    ax.set_xlim(0, 900)
-    ax.set_ylim(0, 420)
+    """Banka A topolojisi: yerleşimin model koordinatları (layout.yaml view) şekle ölçeklenir."""
+    lab = ROOT / "lab" / "banka"
+    intent = Intent.load(lab / "intent.yaml")
+    layout = yaml.safe_load((lab / "layout.yaml").read_text())
+    _, _, vw, vh = layout["view"]
+    pos = {k: (v[0], vh - v[1]) for k, v in layout["nodes"].items()}
+    fig, ax = plt.subplots(figsize=(16, 16 * vh / vw))
+    ax.set_xlim(0, vw)
+    ax.set_ylim(0, vh)
     ax.axis("off")
-    for i, g in enumerate(layout["groups"]):
-        ax.add_patch(FancyBboxPatch((g["x"], 420 - g["y"] - g["h"]), g["w"], g["h"],
-                                    boxstyle="round,pad=0,rounding_size=14", fc="#eef2ff" if i else "#f0f9ff",
-                                    ec=LINE))
-        ax.text(g["x"] + 12, 420 - g["y"] - 20, g["label"], fontsize=9, color=MUTED, fontweight="bold")
-    colors = {"ospf": INK, "ebgp": BLUE, "ibgp": BLUE, "access": MUTED}
+    for g in layout["groups"]:
+        ax.add_patch(FancyBboxPatch((g["x"], vh - g["y"] - g["h"]), g["w"], g["h"],
+                                    boxstyle="round,pad=0,rounding_size=18", fc="#f8fafc", ec=LINE))
+        ax.text(g["x"] + 14, vh - g["y"] - 26, g["label"], fontsize=6.5, color=MUTED, fontweight="bold")
+    style = {"ospf": (INK, 1.4, "-"), "ebgp": (BLUE, 2.2, "-"), "l3vpn": (VIOLET, 2.0, "-"),
+             "mpls": (VIOLET, 2.6, "-"), "transport": (AMBER, 1.4, ":"), "access": (MUTED, 0.9, "--"),
+             "ha": (RED, 1.6, "-")}
     for link in intent.links:
+        if link.tunnel or link.a.node not in pos or link.b.node not in pos:
+            continue                      # IPsec tüneli taşıma hattının üstünde; fiziksel çizgi değil
         (x1, y1), (x2, y2) = pos[link.a.node], pos[link.b.node]
-        ax.plot([x1, x2], [y1, y2], color=colors[link.protocol], lw=3 if "bgp" in link.protocol else 1.8,
-                ls="--" if link.protocol == "access" else "-", zorder=1)
-        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-        ax.text(mx, my + 7, link.subnet, fontsize=6.5, color=MUTED, ha="center",
-                bbox={"fc": "white", "ec": "none", "pad": 0.6, "alpha": 0.85})
+        color, lw, ls = style.get(link.protocol, (MUTED, 1, "-"))
+        ax.plot([x1, x2], [y1, y2], color=color, lw=lw, ls=ls, zorder=1)
+    for c in intent.cabling:
+        if c["mode"] == "oob":
+            continue
+        (x1, y1), (x2, y2) = pos[c["a"].split(":")[0]], pos[c["b"].split(":")[0]]
+        ax.plot([x1, x2], [y1, y2], color=MUTED, lw=0.8, ls="--", zorder=1)
     for name, (x, y) in pos.items():
         if name in intent.devices:
-            d = intent.devices[name]
-            edge = BLUE if d["role"] == "campus-edge" else ("#7c3aed" if d["asn"] == 65002 else INK)
-            ax.add_patch(plt.Circle((x, y), 24, fc="white", ec=edge, lw=2.2, zorder=3))
-            ax.text(x, y, name.upper(), ha="center", va="center", fontweight="bold", zorder=4)
-            ax.text(x, y - 36, d["loopback"], ha="center", fontsize=6.5, color=MUTED)
+            edge = VIOLET if not intent.managed(name) else RED if name in intent.firewalls else INK
+            ax.add_patch(plt.Circle((x, y), 34, fc="white", ec=edge, lw=1.8, zorder=3))
         else:
-            ax.add_patch(FancyBboxPatch((x - 30, y - 14), 60, 28, boxstyle="round,pad=0,rounding_size=6", fc="white",
-                                        ec=MUTED, lw=1.4, zorder=3))
-            ax.text(x, y, name, ha="center", va="center", fontsize=8, zorder=4)
-            ax.text(x, y - 26, intent.hosts[name]["address"], ha="center", fontsize=6.5, color=MUTED)
-    ax.text(450, 4, "Kalın mavi: eBGP/iBGP · siyah: OSPF alan 0 · kesikli: erişim. Tüm linkler MTU 1500; "
-                    "OSPF hello 1 / dead 4 sn, BGP 3 / 9 sn.", ha="center", fontsize=7.5, color=MUTED)
+            ax.add_patch(FancyBboxPatch((x - 34, y - 20), 68, 40, boxstyle="round,pad=0,rounding_size=8",
+                                        fc="white", ec=MUTED, lw=1.1, zorder=3))
+        ax.text(x, y - 56, name, ha="center", fontsize=5.5, zorder=4)
+    ax.text(vw / 2, 10, "Mor: operatör (MPLS çekirdek, PE–CE) · kırmızı: firewall · mavi: eBGP · noktalı: IPsec taşıma "
+            "hattı · kesikli: L2 / erişim. OOB yönetim kabloları çizilmez.", ha="center", fontsize=7, color=MUTED)
     fig.savefig(OUT / "sekil-3-3-topoloji.png", dpi=170, bbox_inches="tight")
     plt.close(fig)
 
