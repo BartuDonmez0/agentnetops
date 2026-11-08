@@ -15,6 +15,7 @@ import time
 import httpx
 from openai import OpenAI
 
+from .. import budget
 from ..intent import Intent
 from ..lablock import holder
 from . import advice
@@ -104,12 +105,19 @@ def ask(settings, body: dict) -> tuple[int, dict]:
     msgs = [{"role": "system", "content": mk.mask(sys_msg) if mask else sys_msg}]
     msgs += [{"role": m["role"], "content": mk.mask(m["content"]) if mask else m["content"]} for m in history]
     t0 = time.monotonic()
+    try:
+        budget.check(settings.state_dir)
+    except budget.BudgetExceeded as exc:
+        return 402, {"error": str(exc)}
     client = OpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url, timeout=90, max_retries=2)
     try:
         resp = client.chat.completions.create(model=settings.llm_model, messages=msgs, temperature=0.2,
                                               max_tokens=1800)
     except Exception as exc:  # noqa: BLE001 - operatöre sağlayıcı hatası olduğu gibi döner
         return 502, {"error": f"{type(exc).__name__}: {str(exc)[:400]}"}
+    if resp.usage:
+        budget.record(settings.state_dir, settings.llm_model, "sohbet", resp.usage.prompt_tokens,
+                      resp.usage.completion_tokens)
     raw = resp.choices[0].message.content or ""
     reply = mk.unmask(raw) if mask else raw
     out = {"reply": reply, "model": settings.llm_model, "seconds": round(time.monotonic() - t0, 1), "masked": mask,

@@ -138,7 +138,7 @@ scenarios:
     truth:
       - {fault_class: route_filter, device: wan1, interface: null}
     known_fix:
-      frr_changes: [{device: wan1, lines: [ip prefix-list TT-VPN-OWN seq 5 permit 10.33.0.0/30]}]
+      frr_changes: [{device: wan1, lines: [no ip prefix-list TT-VPN-OWN seq 5 deny 10.33.0.0/30, ip prefix-list TT-VPN-OWN seq 5 permit 10.33.0.0/30]}]
 
   - id: B10-ipv6-ospf6-alan
     family: ospf_area_mismatch

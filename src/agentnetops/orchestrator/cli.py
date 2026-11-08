@@ -8,6 +8,7 @@
     agentnetops degisiklik liste | goster N | onayla N | reddet N [--not ...]   # dört göz onayı
     agentnetops degisiklik anahtar      # web onayı için kişisel anahtar (yalnız bir kez gösterilir)
     agentnetops denetim dogrula         # hash zincirli denetim kayıtlarının bütünlüğü
+    agentnetops butce                   # LLM harcaması ve kalan bütçe
 """
 
 from __future__ import annotations
@@ -66,6 +67,7 @@ def main() -> None:
     deg.add_argument("islem", nargs="?", default="liste", choices=["liste", "goster", "onayla", "reddet", "anahtar"])
     deg.add_argument("id", nargs="?", type=int)
     deg.add_argument("--not", dest="note", default="")
+    sub.add_parser("butce", help="LLM harcaması ve kalan bütçe")
     den = sub.add_parser("denetim", help="denetim kayıtları")
     den.add_argument("islem", choices=["dogrula"])
     run = sub.add_parser("run")
@@ -94,6 +96,20 @@ def main() -> None:
         raise SystemExit(0 if all(r.ok for r in results) else 1)
     elif args.cmd == "degisiklik":
         _degisiklik(args, store, s.state_dir)
+    elif args.cmd == "butce":
+        import os
+
+        from .. import budget
+        t = budget.totals(s.state_dir)
+        lim = os.environ.get("LLM_BUDGET_USD") or "tanımsız"
+        price = "tanımlı" if budget.cost(1, 1) is not None else "tanımsız (LLM_PRICE_IN/OUT): yalnız token sayılıyor"
+        console.print(f"Model: {s.llm_model} · fiyat: {price}")
+        console.print(f"{t['calls']} çağrı · {t['prompt']:,} girdi + {t['completion']:,} çıktı token · "
+                      f"{t['usd']:.4f} USD / bütçe {lim}")
+        table = Table("kaynak", "çağrı", "token", "USD")
+        for k, b in sorted(t["by_source"].items()):
+            table.add_row(k, str(b["calls"]), f"{b['tokens']:,}", f"{b['usd']:.4f}")
+        console.print(table)
     elif args.cmd == "denetim":
         bad = False
         for f in sorted((s.state_dir / "audit").glob("*.jsonl")):
