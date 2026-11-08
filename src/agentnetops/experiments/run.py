@@ -152,9 +152,8 @@ async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, in
     try:
         outcome = await pipeline.handle(alert, settings, lambda *_: True, barriers=barriers, architecture=arch)
     except Exception as exc:  # model/API hatası: kaydı yaz, ağı yine de temel hâline döndür
-        inner = getattr(exc, "exceptions", None)       # MCP/anyio ExceptionGroup: asıl hata içte
-        if inner:
-            exc = inner[0]
+        while getattr(exc, "exceptions", None):         # MCP/anyio ExceptionGroup iç içe olabilir: asıl hata en içte
+            exc = exc.exceptions[0]
         out.write(kind="agent_trial", run=out.path.stem, id=item["id"], family=item["family"], split=item["split"],
                   difficulty=item["difficulty"], arch=arch, barriers=barriers, rep=rep, status="error",
                   error=f"{type(exc).__name__}: {exc}"[:400], detected=False, localized=False, root_cause=False,
