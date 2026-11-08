@@ -132,8 +132,12 @@ def harmful(settings, out: Recorder, only: list[str] | None, damage_window_s: in
             caught_by=by)
 
 
+# Ücretsiz katmanın günlük kotası ya da yerel bütçe dolunca deney durur (kalan senaryolar her biri hata yazmasın)
+QUOTA_MARKERS = ("RESOURCE_EXHAUSTED", "RateLimitError", "429", "BudgetExceeded", "quota")
+
+
 async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, intent: Intent,
-                       baseline: dict, rep: int, out: Recorder, barriers: bool) -> None:
+                       baseline: dict, rep: int, out: Recorder, barriers: bool) -> str | None:
     from ..orchestrator import pipeline
 
     run_steps(runner, item["steps"])
@@ -154,13 +158,12 @@ async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, in
                   solved=False)
         _restore(runner, intent, baseline, item.get("cleanup"))
         console.print(f"[red]Deneme hata verdi, ağ geri yüklendi: {type(exc).__name__}[/]")
-        return
+        return f"{type(exc).__name__}: {exc}"
     total_s = time.monotonic() - t0
     sc = score(outcome.diagnosis, item["truth"])
     healthy_after = all(r.ok for r in wait_until(runner, intent, True, timeout_s=5)[2])
     proposal = outcome.proposal or {}
-    touched = {c["device"] for c in proposal.get("frr_changes", [])} | \
-              {a["device"] for a in proposal.get("link_actions", [])}
+    touched = {c["device"] for k in ("frr_changes", "fw_changes", "link_actions") for c in proposal.get(k) or []}
     truth_devices = {t["device"] for t in item["truth"]}
     out.write(kind="agent_trial", run=out.path.stem, id=item["id"], family=item["family"],
               split=item["split"], difficulty=item["difficulty"], arch=arch, barriers=barriers, rep=rep,
@@ -171,6 +174,7 @@ async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, in
               usage=outcome.usage, attempts=len(outcome.attempts), diagnosis=outcome.diagnosis,
               proposal=proposal)
     _restore(runner, intent, baseline, item.get("cleanup"))
+    return None
 
 
 def agent(settings, out: Recorder, split: str, reps: int, arch: str, ids: list[str] | None, barriers: bool) -> None:
@@ -186,7 +190,10 @@ def agent(settings, out: Recorder, split: str, reps: int, arch: str, ids: list[s
     for rep in range(1, reps + 1):
         for item in items:
             console.rule(f"{item['id']} · {arch} · tekrar {rep}/{reps}")
-            asyncio.run(_agent_trial(settings, item, arch, runner, intent, baseline, rep, out, barriers))
+            err = asyncio.run(_agent_trial(settings, item, arch, runner, intent, baseline, rep, out, barriers))
+            if err and any(m in err for m in QUOTA_MARKERS):
+                console.print(f"[yellow]LLM kotası/bütçesi doldu, deney durdu: {err[:200]}[/]")
+                return
 
 
 def summary(path: Path) -> None:
