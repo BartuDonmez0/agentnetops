@@ -3,11 +3,17 @@
 Akış: canlı ağın anlık görüntüsü → ikiz topoloji (ayrı lab adı + ayrı yönetim alt ağı) →
 kernel durumunu (link/MTU/netem) yeniden oynat → yakınsamayı bekle → öneriyi uygula →
 intent testleri → ikizi yık. LLM kullanılmaz; sonuç yalnız test çıktılarına bağlıdır.
+
+Sıcak ikiz (AGENTNETOPS_TWIN_MODE=warm): ikiz bir kez kurulur ve ayakta kalır; her doğrulamada canlı ağın
+anlık görüntüsü (FRR, nft, link/MTU/netem, switch VLAN'ları) ikize paralel geri yüklenir. Kurma/yıkma süresi
+(54 düğümde ~80 sn) her doğrulamadan düşer; aynı anda tek doğrulama (dosya kilidi).
 """
 
 from __future__ import annotations
 
 import copy
+import fcntl
+import os
 import shutil
 import subprocess
 import tempfile
@@ -76,8 +82,40 @@ def _clab(*args: str) -> None:
     subprocess.run(["containerlab", *args], check=True, capture_output=True, text=True, timeout=300)
 
 
+def _warm(proposal: Proposal, intent: Intent, live_topology: Path, snapshot: dict[str, netstate.DeviceState],
+          converge_timeout_s: int) -> TwinReport:
+    from concurrent.futures import ThreadPoolExecutor
+    start = time.monotonic()
+    state_dir = Path(os.environ.get("AGENTNETOPS_STATE", "/home/tasarimproje/state"))
+    workdir = state_dir / "twin-warm"
+    workdir.mkdir(parents=True, exist_ok=True)
+    runner = DockerRunner(lab=intent.lab + TWIN_SUFFIX)
+    with (workdir / "lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)             # aynı anda tek doğrulama
+        up = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", runner.container(intent.routers[0])],
+                            capture_output=True, text=True).stdout.strip() == "true"
+        if not up:                                    # ilk kullanım ya da sunucu yeniden başladı: bir kez kur
+            topo_path = build_topology(live_topology, snapshot, workdir)
+            _clab("deploy", "-t", str(topo_path), "--reconfigure")
+        with ThreadPoolExecutor(max_workers=12) as pool:     # canlı anlık görüntü → ikiz
+            list(pool.map(lambda st: netstate.restore(runner, st), snapshot.values()))
+        netstate.restore_switches(runner, intent)
+        _, baseline = wait_healthy(runner, intent, timeout_s=min(30, converge_timeout_s))
+        try:
+            netstate.apply(runner, proposal)
+        except RunnerError as exc:
+            return TwinReport(False, baseline, [], time.monotonic() - start, f"uygulama hatası: {exc}")
+        ok, after = wait_stable_healthy(runner, intent, timeout_s=converge_timeout_s)
+        note = "sıcak ikiz" + ("" if up else " (ilk kurulum)")
+        if all(r.ok for r in baseline):
+            note += "; uyarı: ikiz değişiklikten önce de sağlıklıydı, arıza ikize taşınamamış olabilir"
+        return TwinReport(ok, baseline, after, time.monotonic() - start, note)
+
+
 def validate(proposal: Proposal, intent: Intent, live_topology: Path,
              snapshot: dict[str, netstate.DeviceState], converge_timeout_s: int = 60) -> TwinReport:
+    if os.environ.get("AGENTNETOPS_TWIN_MODE", "cold") == "warm":
+        return _warm(proposal, intent, live_topology, snapshot, converge_timeout_s)
     start = time.monotonic()
     workdir = Path(tempfile.mkdtemp(prefix="agentnetops-twin-"))
     topo_path = build_topology(live_topology, snapshot, workdir)
