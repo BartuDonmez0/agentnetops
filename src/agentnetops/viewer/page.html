@@ -307,6 +307,8 @@ function topology(d) {
     });
   }
   const svg = document.getElementById('topo'); svg.innerHTML = out.join('');
+  const view = d.layout?.view;   // lab yerleşiminin model koordinatları (banka: 3100×1840): panele sığdır
+  if (view) svg.setAttribute('viewBox', view.join(' '));
   svg.querySelectorAll('.node').forEach(g => g.addEventListener('click', () => detail(g.dataset.id)));
 }
 

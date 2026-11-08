@@ -289,7 +289,7 @@ def main() -> None:
                 cat = [{**c, "command": allowlist.SHOW_COMMANDS[c["key"]].template} for c in allowlist.catalog()]
                 body = json.dumps(cat, ensure_ascii=False).encode()
                 ctype = "application/json; charset=utf-8"
-            elif url.path == "/lab":
+            elif url.path in ("/", "/lab"):   # ana sayfa: banka NOC Lab'ı (diyagram + terminal)
                 body = LAB_PAGE.read_bytes()
                 ctype = "text/html; charset=utf-8"
             elif url.path == "/lab/model.json":
@@ -309,7 +309,7 @@ def main() -> None:
             elif self.path.startswith("/state.json"):
                 body = json.dumps(collect(settings), ensure_ascii=False, default=str).encode()
                 ctype = "application/json; charset=utf-8"
-            elif self.path == "/" or self.path.startswith("/?"):
+            elif url.path == "/eski":   # ilk taslak operasyon konsolu (Grafana panosu da bunu gömer)
                 body = PAGE.read_bytes()
                 ctype = "text/html; charset=utf-8"
             else:
