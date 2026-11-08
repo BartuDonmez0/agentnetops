@@ -152,6 +152,9 @@ async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, in
     try:
         outcome = await pipeline.handle(alert, settings, lambda *_: True, barriers=barriers, architecture=arch)
     except Exception as exc:  # model/API hatası: kaydı yaz, ağı yine de temel hâline döndür
+        inner = getattr(exc, "exceptions", None)       # MCP/anyio ExceptionGroup: asıl hata içte
+        if inner:
+            exc = inner[0]
         out.write(kind="agent_trial", run=out.path.stem, id=item["id"], family=item["family"], split=item["split"],
                   difficulty=item["difficulty"], arch=arch, barriers=barriers, rep=rep, status="error",
                   error=f"{type(exc).__name__}: {exc}"[:400], detected=False, localized=False, root_cause=False,
@@ -225,9 +228,11 @@ def summary(path: Path) -> None:
             n = len(rs)
             def pct(k: str, rs=rs, n=n) -> str:
                 return f"{sum(bool(r[k]) for r in rs) / n:.0%}"
-            tok = sum(r["usage"].get("prompt_tokens", 0) + r["usage"].get("completion_tokens", 0) for r in rs) / n
+            # hata veren denemelerde (kota, API) kullanım ve süre kaydı yok: sıfır sayılır
+            tok = sum((u := r.get("usage") or {}).get("prompt_tokens", 0) + u.get("completion_tokens", 0)
+                      for r in rs) / n
             t.add_row(arch, fam, str(n), pct("detected"), pct("localized"), pct("root_cause"), pct("solved"),
-                      f"{sum(r['total_s'] for r in rs) / n:.0f}", f"{tok:.0f}")
+                      f"{sum(r.get('total_s') or 0 for r in rs) / n:.0f}", f"{tok:.0f}")
         console.print(t)
 
 

@@ -47,7 +47,7 @@ def _to_openai_tools(tools) -> list[dict]:
             for t in tools]
 
 
-def _parse_json(text: str) -> dict | None:
+def _parse_json_raw(text: str) -> dict | None:
     text = text.strip()
     if text.startswith("```"):
         text = text.strip("`").split("\n", 1)[-1].rsplit("```", 1)[0]
@@ -62,6 +62,16 @@ def _parse_json(text: str) -> dict | None:
             except json.JSONDecodeError:
                 return None
         return None
+
+
+def _parse_json(text: str) -> dict | None:
+    """Modelin JSON cevabı. Bazı modeller (ör. Gemini Flash-Lite) cevabı şemanın kendisine sarar:
+    {"type": "object", "required": [...], "properties": {<asıl cevap>}} → asıl cevap çıkarılır."""
+    out = _parse_json_raw(text)
+    if (isinstance(out, dict) and isinstance(out.get("properties"), dict)
+            and ("type" in out or "required" in out) and not {"root_causes", "summary"} & set(out)):
+        return out["properties"]
+    return out
 
 
 async def run_agent(settings: Settings, role: str, system_prompt: str, user_prompt: str,
