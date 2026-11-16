@@ -220,9 +220,14 @@ def run_checks(runner: DockerRunner, intent: Intent, loss_threshold: float = 0.0
         for dev in sl["sources"]:    # busybox syslogd uzak mesaja cihaz adını eklemez: mesajın içine yazılır
             runner.exec(dev, ["logger", "-t", "agentnetops", f"{token} {dev}"], check=False)
         time.sleep(2)
-        got = subprocess.run(["docker", "logs", "--since", "30s", runner.container(sl["collector"])],
-                             capture_output=True, text=True, timeout=10)
-        seen = got.stdout + got.stderr
+        # --tail: SIEM günlerce açık kalınca json log büyür; yalnız --since tüm dosyayı tarar ve 10 sn'yi aşar
+        try:
+            got = subprocess.run(["docker", "logs", "--tail", "5000", "--since", "30s",
+                                  runner.container(sl["collector"])],
+                                 capture_output=True, text=True, timeout=20)
+            seen = got.stdout + got.stderr
+        except subprocess.TimeoutExpired:
+            seen = ""
         out = []
         for dev in sl["sources"]:
             ok = any(f"{token} {dev}" in ln for ln in seen.splitlines())
