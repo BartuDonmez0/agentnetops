@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentNetOps</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+<style>
+  :root {
+    --bg: #f6f8fa; --panel: #ffffff; --line: #d0d7de; --text: #1f2328; --muted: #57606a;
+    --ok: #1a7f37; --bad: #cf222e; --warn: #bc4c00; --acc: #0969da; --l2: #8250df; --term: #0d1117;
+    --wire: #6e7781;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0 10px 0 0; font-weight: 700; letter-spacing: -.01em; }
+  header .pill.live { color: var(--ok); border-color: #4ac26b; }
+  header .pill { padding: 2px 9px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  header .pill.ok { color: var(--ok); border-color: #4ac26b; background: #dafbe1; }
+  header .pill.bad { color: var(--bad); border-color: #ff8182; background: #ffebe9; }
+  header .sp { flex: 1; }
+  header .tools a { color: var(--muted); text-decoration: none; font-size: 12.5px; margin-left: 14px; }
+  header .tools a:hover { color: var(--acc); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(440px, 40vw, 780px); height: calc(100% - 45px); }
+  main.wide { grid-template-columns: minmax(0, 1fr) 0; }
+  main.wide aside { display: none; }
+  #cy { position: absolute; inset: 0; }
+  #diagram { position: relative; overflow: hidden; border-right: 1px solid var(--line); background: #fff; }
+  svg { width: 100%; height: 100%; display: block; }
+  .grp rect { fill: #f6f8fa; stroke: #d0d7de; }
+  .grp text { fill: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+  .cable { stroke: var(--wire); stroke-width: 1.8; fill: none; }
+  .cable.wan { stroke-width: 2.6; }
+  .cable.backup { stroke-dasharray: 7 4; }
+  .cable.l2 { stroke: var(--l2); }
+  .cable.down { stroke: var(--bad); stroke-width: 2.6; stroke-dasharray: 3 3; }
+  .cable.warn { stroke: var(--warn); stroke-width: 2.6; }
+  .cable.hit { stroke: transparent; stroke-width: 12; stroke-dasharray: none; cursor: help; }
+  .ifl { fill: #424a53; font: 9.5px ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none;
+    paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+  .carrier { font-size: 9.5px; fill: var(--muted); font-style: italic; pointer-events: none;
+    paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+  .node { cursor: pointer; }
+  .node .ring { fill: none; stroke: none; }
+  .node.sel .ring { stroke: var(--acc); stroke-width: 2; stroke-dasharray: 3 2; }
+  .node.down .ring { stroke: var(--bad); stroke-width: 2; }
+  .node:hover .ring { stroke: #8c959f; stroke-width: 1; }
+  .node text.nm { fill: var(--text); font-size: 12px; font-weight: 600; text-anchor: middle; }
+  .node text.sub { fill: var(--muted); font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; }
+  .op { font-size: 9.5px; font-weight: 600; text-anchor: middle; }
+  #tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--line); color: var(--text);
+    box-shadow: 0 4px 14px rgba(31,35,40,.12); padding: 7px 10px; border-radius: 6px; font-size: 12px; display: none;
+    max-width: 340px; white-space: pre-line; }
+  #zoom { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 4px; }
+  #zoom button { width: 32px; height: 32px; border: 1px solid var(--line); background: #fff; border-radius: 6px;
+    font-size: 16px; cursor: pointer; color: var(--text); box-shadow: 0 1px 3px rgba(31,35,40,.08); }
+  #zoom button:hover { border-color: var(--acc); }
+  #ctx { position: absolute; display: none; background: #fff; border: 1px solid var(--line); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(31,35,40,.18); padding: 4px; z-index: 5; min-width: 190px; }
+  #ctx .t { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); padding: 4px 8px 6px; border-bottom: 1px solid var(--line); }
+  #ctx button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 6px 8px; cursor: pointer;
+    font: 13px -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); border-radius: 5px; }
+  #ctx button:hover { background: #f6f8fa; }
+  #ctx button.dng { color: #cf222e; }
+  #legend { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 11px; background: rgba(255,255,255,.9);
+    padding: 3px 8px; border-radius: 4px; }
+  #legend i { display: inline-block; width: 20px; height: 0; border-top: 2px solid; vertical-align: middle; margin: 0 4px 0 10px; }
+  aside { --panel: #0d1117; --line: #30363d; --text: #e6edf3; --muted: #8b949e; --btn: #21262d;
+    --ok: #3fb950; --bad: #ff7b72; --acc: #58a6ff;
+    background: var(--panel); color: var(--text); display: flex; flex-direction: column; min-height: 0; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; background: none; border: 0; color: var(--muted); padding: 9px; cursor: pointer; font: inherit; }
+  .tabs button.on { color: var(--text); box-shadow: inset 0 -2px var(--acc); }
+  .pane { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .pane.on { display: flex; }
+  .devhead { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .devhead b { font-size: 14px; }
+  .devhead .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .modes { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .modes button, .btn { background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+  .modes button.on { border-color: var(--acc); color: var(--acc); }
+  .btn.pri { background: #1f883d; border-color: #1a7f37; color: #fff; }
+  .btn.dng { background: transparent; border-color: #f85149; color: #ff7b72; }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  #term { flex: 1; min-height: 0; overflow: auto; background: var(--term); color: #c9d1d9; padding: 12px 14px;
+    font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
+  #term .p { color: #3fb950; font-weight: 600; }
+  #term .c { color: #f0f6fc; }
+  #term .e { color: #ff7b72; }
+  #term .n { color: #7ee787; }
+  #term .m { color: #8b949e; }
+  #term .h { color: #f0f6fc; font-weight: 600; }
+  #term .ok { color: #3fb950; } #term .bad { color: #ff7b72; } #term .w { color: #d29922; }
+  .inrow { display: flex; align-items: center; background: var(--term); border-top: 1px solid var(--line);
+    font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 6px 12px; }
+  .inrow span { color: #3fb950; white-space: nowrap; margin-right: 6px; }
+  .inrow input { flex: 1; background: none; border: 0; outline: none; color: #e6edf3; font: inherit; }
+  .hints { padding: 6px 12px; border-top: 1px solid var(--line); display: flex; gap: 6px; flex-wrap: wrap; }
+  .hints button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 10px;
+    padding: 1px 8px; cursor: pointer; font: 11px ui-monospace, Menlo, monospace; }
+  .hints button:hover { color: var(--text); border-color: var(--acc); }
+  .scroll { flex: 1; overflow: auto; padding: 12px 14px; }
+  .tout { flex: 1; min-height: 0; overflow: auto; background: var(--term); padding: 12px 14px; color: #c9d1d9;
+    font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  .tout .p { color: #3fb950; font-weight: 600; } .tout .ai { color: #58a6ff; font-weight: 600; }
+  .tout .m { color: #8b949e; } .tout .ok { color: #3fb950; } .tout .bad { color: #ff7b72; } .tout .w { color: #d29922; }
+  .tout .h { color: #f0f6fc; font-weight: 600; }
+  .tout pre { margin: 6px 0; padding: 8px 10px; background: #161b22; border: 1px solid var(--line); border-radius: 6px;
+    white-space: pre; overflow-x: auto; color: #e6edf3; }
+  .tin { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); background: var(--term);
+    padding: 8px 12px; font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .tin span { color: #3fb950; white-space: nowrap; }
+  .tin textarea { flex: 1; background: none; border: 0; outline: none; color: #e6edf3; resize: none; font: inherit; height: 20px; max-height: 140px; }
+  .tin label { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+  .tbtn { background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px;
+    cursor: pointer; font: 12px -apple-system, BlinkMacSystemFont, sans-serif; }
+  .tbtn.g { border-color: #238636; color: #3fb950; } .tbtn.r { border-color: #da3633; color: #ff7b72; }
+  .tbar { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--line);
+    font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+  .tbar b { color: var(--text); font-weight: 600; }
+  .tbar .dot { width: 8px; height: 8px; border-radius: 50%; background: #6e7681; display: inline-block; }
+  .tbar .dot.on { background: #3fb950; }
+  .tbar .sp { flex: 1; }
+  .tbar button { background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 3px 9px; cursor: pointer; font: 12px -apple-system, BlinkMacSystemFont, sans-serif; }
+  #xterms { position: relative; flex: 1; min-height: 0; background: var(--term); }
+  #xterms .xt { position: absolute; inset: 0; padding: 8px 0 0 10px; display: none; }
+  #xterms .xt.on { display: block; }
+  #xterms .idle { color: #7ee787; font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 14px; white-space: pre; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td { padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.ok { color: var(--ok); } td.bad { color: var(--bad); }
+  .muted { color: var(--muted); }
+  label { color: var(--muted); }
+  input[type=number] { width: 70px; background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px; }
+  #atext { height: 34%; min-height: 140px; margin: 10px 14px 0; background: var(--term); color: #e6edf3;
+    border: 1px solid var(--line); border-radius: 6px; padding: 10px; resize: vertical;
+    font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #adev { background: var(--btn); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+  .verdict { padding: 8px 10px; border-radius: 6px; margin: 4px 0 10px; font-weight: 600; }
+  .verdict.ok { background: #12261e; color: #3fb950; border: 1px solid #238636; }
+  .verdict.bad { background: #2d1214; color: #ff7b72; border: 1px solid #da3633; }
+  .verdict.wait { background: #2b2111; color: #d29922; border: 1px solid #9e6a03; }
+  pre.diff { background: var(--term); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow: auto;
+    font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9d1d9; }
+  .evt { border-left: 2px solid var(--line); padding: 4px 8px; margin: 6px 0; }
+  .alerts { margin-top: 10px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-template-rows: 55% 45%; } #diagram { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>AgentNetOps</h1>
+  <span class="sp"></span>
+  <span id="age" hidden></span><span id="alerts" hidden></span><span id="health" hidden></span>
+  <span id="chaosPill" hidden></span><span id="lock" hidden></span>
+  <nav class="tools"><a id="lgraf" target="_blank" title="panolar: SLO, NOC logları, ağ, ajanlar">Grafana</a>
+    <a id="lprom" target="_blank" title="metrikler ve alarm kuralları">Prometheus</a>
+    <a id="lalert" target="_blank" title="aktif alarmlar">Alertmanager</a></nav>
+</header>
+<main>
+  <div id="diagram">
+    <div id="cy"></div>
+    <div id="tip"></div>
+    <div id="ctx"></div>
+    <div id="zoom"><button id="zin" title="yakınlaştır">+</button><button id="zout" title="uzaklaştır">−</button>
+      <button id="zfit" title="tümünü sığdır">⤢</button><button id="zpanel" title="paneli gizle / göster">⇥</button></div>
+    <div id="legend">
+      <i style="border-color:var(--wire);border-top-width:3px"></i>WAN / eBGP
+      <i style="border-color:var(--wire)"></i>OSPF / erişim
+      <i style="border-color:var(--wire);border-top-style:dashed"></i>yedek hat
+      <i style="border-color:var(--l2)"></i>L2 / VLAN
+      <i style="border-color:var(--bad);border-top-style:dotted"></i>düşük
+      <i style="border-color:var(--warn)"></i>kayıp / sorunlu
+    </div>
+  </div>
+  <aside>
+    <div class="tabs">
+      <button data-tab="t-term" class="on">Terminal</button>
+      <button data-tab="t-health">Sağlık testleri</button>
+      <button data-tab="t-advice">LLM tavsiyesi</button>
+      <button data-tab="t-chaos">Arıza modeli</button>
+      <button data-tab="t-ops">Olaylar</button>
+    </div>
+
+    <section class="pane on" id="t-term">
+      <div class="tbar"><span class="dot" id="tdot"></span><b id="tname">oturum yok</b><span id="tstate"></span>
+        <span class="sp"></span><span hidden><button id="btest"></button><button id="breload"></button><button id="brecon"></button>
+        <button id="bclear"></button></span></div>
+      <div id="xterms"><div class="idle" id="tidle"># Banka A NOC terminali
+# Diyagramda bir cihaza tıkla: o cihaza etkileşimli oturum açılır (SSH gibi).
+# Her gerçek komut çalışır: cd, ls, vi, ip, nft, tcpdump, ping …
+# Router ve firewall'larda 'vtysh' FRR CLI'ına geçirir ('?' yardım, Tab tamamlama), 'exit' kabuğa döndürür.
+# Ctrl+C çalışan komutu durdurur. Oturum geçmişi tarayıcıda saklanır.</div></div>
+    </section>
+
+    <section class="pane" id="t-health">
+      <div class="tbar"><b>sağlık testleri</b><span class="m" id="hcount"></span><span class="sp"></span>
+        <button class="tbtn g" id="runCheck">çalıştır</button><button class="tbtn r" id="reset">fabrika ayarına dön</button></div>
+      <div class="tout" id="checkOut"><span class="m"># OSPF, BGP, varsayılan rota, next-hop, erişim (ping), yol (traceroute) ve
+# firewall akış matrisi (curl, gerçek servis portları). Beklenen değerler intent.yaml'dan.
+# "çalıştır" ile başlat.</span></div>
+    </section>
+
+    <section class="pane" id="t-advice">
+      <div class="tbar"><b>llm sohbeti</b><span class="m" id="cmodel"></span><span class="sp"></span>
+        <button class="tbtn" id="cclear">temizle</button></div>
+      <div class="tout" id="chat"><span class="m"># Sorunu yaz, gerçek bir ChatGPT sohbeti gibi: LLM yalnız yazdığını ve topoloji dokümanını görür.
+# Gördüğün çıktıyı (show komutu, hata) yapıştırabilirsin. "canlı özet" açılırsa ağın durumu da eklenir.
+# Cevaptaki komutlar otomatik olarak politika kurallarından, istersen dijital ikizden geçer.
+# Hiçbir komut canlı ağa uygulanmaz; uygulamak senin kararın (terminalden).
+# "maskele" açıkken IP ve cihaz adları dışarı takma adla gider.</span>
+</div>
+      <div class="tin"><span>operatör&gt;</span><textarea id="cin" rows="1" spellcheck="false"
+        placeholder="örn. Ankara şubesinden core banking'e erişim yavaş, ne olabilir?"></textarea>
+        <label title="açıksa ağın canlı durumu (düşük hatlar, alarmlar) LLM'e eklenir; gerçekte ChatGPT ağı görmez">
+          <input type="checkbox" id="clive"> canlı özet</label>
+        <label><input type="checkbox" id="cmask" checked> maskele</label>
+        <label><input type="checkbox" id="ctwin"> ikizde dene</label></div>
+    </section>
+
+    <section class="pane" id="t-chaos">
+      <div class="tbar"><b>arıza modeli</b><span class="m" id="chaosState"></span><span class="sp"></span>
+        <label class="m">ort. sn</label><input type="number" id="mean" value="300" min="60">
+        <button class="tbtn g" id="chaosOn">başlat</button><button class="tbtn" id="chaosOff">durdur</button>
+        <button class="tbtn" id="reveal">cevaplar</button></div>
+      <div class="tout" id="chaosOut"><span class="m"># Ölçülmüş istatistiklere dayalı arıza üretimi; ne olduğu söylenmez.
+# Karışım: planlı bakım %20 · ortak fiber (SRLG) %12 · cihaz yeniden başlama %12 · tek hat %56
+#          (fiber kesintisi, flap, kalite bozulması). Bakım sonrası bazen kalıcı yapılandırma hatası kalır.
+# Zaman sıkıştırılmış: 1 gerçek saat onarım ≈ 10 sn.
+# Kaynak: Markopoulou 2008 (Sprint), Meza 2018 (Facebook), Govindan 2016 (Google),
+#         Turner 2010 (CENIC), Potharaju 2013 (Microsoft)</span>
+</div>
+      <div class="tout" id="notices" style="flex:0 0 32%;border-top:1px solid var(--line)"><span class="m"># değişiklik kayıtları ve operatör bildirimleri: yok</span></div>
+    </section>
+    <section class="pane" id="t-ops">
+      <div class="tbar"><b>olaylar ve değişiklikler</b><span class="m" id="opsInfo"></span><span class="sp"></span>
+        <input id="opUser" placeholder="ad" size="8" autocomplete="username">
+        <input id="opToken" type="password" placeholder="kişisel anahtar" size="14" autocomplete="off">
+        <button class="tbtn" id="opsRefresh">yenile</button></div>
+      <div class="tout" id="opsOut"><span class="m"># yükleniyor…</span></div>
+    </section>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-serialize@0.11.0/lib/xterm-addon-serialize.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const POST = (url, body) => fetch(url, { method: "POST", headers: { "X-Demo": "1", "Content-Type": "application/json" },
+  body: body ? JSON.stringify(body) : undefined });
+let M = null, sel = null;
+
+const KIND_TR = { router: "yönlendirici", isp: "operatör yönlendiricisi (bankanın değil)", firewall: "firewall",
+  switch: "erişim switch'i", ap: "Wi-Fi erişim noktası", host: "uç sistem" };
+// Düz (flat) simgeler: kurumsal ağ izleme araçlarındaki gibi tek renkli karo + beyaz glif
+const TILE = (fill, glyph) => `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="${fill}"/>${glyph}</svg>`;
+const ARROWS4 = `<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M32 12v14M26 18l6-6 6 6M32 52V38M26 46l6 6 6-6M12 32h14M18 26l-6 6 6 6M52 32H38M46 26l6 6-6 6"/></g>`;
+const ICONS = {
+  router: TILE("#1f4e8c", ARROWS4),
+  isp: TILE("#6e7781", ARROWS4),
+  switch: TILE("#1f6f5c", `<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 24h34M42 18l6 6-6 6M50 40H16M22 34l-6 6 6 6"/></g>`),
+  firewall: TILE("#b4361f", `<g fill="none" stroke="#fff" stroke-width="3">
+    <path d="M12 22h40M12 32h40M12 42h40M24 14v8M40 14v8M18 22v10M32 22v10M46 22v10M24 32v10M40 32v10M18 42v8M32 42v8M46 42v8"/>
+    <rect x="12" y="14" width="40" height="36" rx="2"/></g>`),
+  ap: TILE("#1f6f5c", `<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round">
+    <path d="M20 30a17 17 0 0 1 24 0M25 36a9 9 0 0 1 14 0"/></g><circle cx="32" cy="44" r="4" fill="#fff"/>`),
+  server: TILE("#424a53", `<g fill="none" stroke="#fff" stroke-width="3"><rect x="18" y="12" width="28" height="40" rx="3"/>
+    <path d="M18 24h28M18 36h28"/></g><circle cx="39" cy="44" r="2.5" fill="#7ee2a8"/>`),
+  pc: TILE("#424a53", `<g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"><rect x="13" y="15" width="38" height="25" rx="2"/>
+    <path d="M26 48h12M32 40v8"/></g>`),
+  laptop: TILE("#424a53", `<g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"><rect x="17" y="17" width="30" height="21" rx="2"/>
+    <path d="M11 45h42l-3-7H14z"/></g>`),
+  atm: TILE("#424a53", `<g fill="none" stroke="#fff" stroke-width="3"><rect x="18" y="12" width="28" height="40" rx="3"/>
+    <rect x="23" y="17" width="18" height="11"/><path d="M24 44h16"/></g>
+    <g fill="#fff"><circle cx="25" cy="35" r="1.8"/><circle cx="32" cy="35" r="1.8"/><circle cx="39" cy="35" r="1.8"/></g>`),
+  camera: TILE("#424a53", `<g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round">
+    <path d="M12 22h28l8-6v26l-8-6H12z"/><path d="M22 36v10M16 46h12"/></g><circle cx="20" cy="29" r="2.5" fill="#ff7b72"/>`),
+  cloud: `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64" viewBox="0 0 96 64">
+    <path d="M26 54a16 16 0 0 1-2-32 22 22 0 0 1 40-6 15 15 0 0 1 18 14 12 12 0 0 1-2 24z" fill="#f6f8fa" stroke="#6e7781" stroke-width="3"/></svg>`,
+};
+const URI = (svg) => "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+const iconOf = (n) => n.icon || (n.kind === "host" ? "pc" : n.kind);
+const byId = (id) => M.nodes.find((n) => n.id === id);
+let cy = null;
+
+function draw() {
+  const els = [];
+  for (const g of M.groups)
+    els.push({ group: "nodes", data: { id: "g:" + g.label, label: g.label.toUpperCase() }, classes: "grp",
+      position: { x: g.x + g.w / 2, y: g.y + g.h / 2 }, locked: true, grabbable: false, selectable: false,
+      style: { width: g.w, height: g.h } });
+  for (const n of M.nodes) {
+    const ic = iconOf(n), sub = n.operator ? `${n.operator} · AS${n.asn}` : (n.address || n.loopback || "");
+    els.push({ group: "nodes", data: { id: n.id, label: sub ? `${n.id}\n${sub}` : n.id, icon: URI(ICONS[ic]) },
+      classes: `dev ${n.kind} ${ic}`, position: { x: n.x, y: n.y }, grabbable: false });
+  }
+  M.cables.forEach((c, i) => {
+    const [an, ai] = c.a.split(":"), [bn, bi] = c.b.split(":");
+    const backup = (c.carrier && /4G/.test(c.carrier)) || (c.cost && c.cost >= 30);
+    const A = byId(an), B = byId(bn);   // yedek hat eğrisi hep aşağı bükülsün (sağa giden kenarda + aşağıdır)
+    els.push({ group: "edges", data: { id: "c" + i, source: an, target: bn, sl: ai, tl: bi, cpd: (B.x >= A.x ? 1 : -1) * 120,
+      label: c.carrier ? c.carrier.replace("Türk Telekom", "TT").replace(" yedek", "") : "", idx: i },
+      classes: [c.protocol === "l2" ? "l2" : "", c.protocol === "ebgp" ? "wan" : "", backup ? "backup" : ""].join(" ") });
+  });
+  cy = cytoscape({
+    container: $("cy"), elements: els, layout: { name: "preset" }, minZoom: 0.2, maxZoom: 3,
+    wheelSensitivity: 0.25, autoungrabify: true, boxSelectionEnabled: false,
+    style: [
+      { selector: "node.grp", style: { shape: "round-rectangle", "background-color": "#f6f8fa", "background-opacity": 1,
+        "border-width": 1, "border-color": "#d0d7de", label: "data(label)", "text-valign": "top", "text-halign": "center",
+        "text-margin-y": 26, color: "#57606a", "font-size": 13, "font-weight": 600, events: "no",
+        "z-index-compare": "manual", "z-index": 0 } },
+      { selector: "node.dev", style: { shape: "round-rectangle", width: 48, height: 48, "background-opacity": 0,
+        "background-image": "data(icon)", "background-fit": "contain", "border-width": 0, label: "data(label)",
+        "text-wrap": "wrap", "text-valign": "bottom", "text-margin-y": 8, "font-size": 14, "font-weight": 600,
+        color: "#1f2328", "line-height": 1.35, "text-background-color": "#fff", "text-background-opacity": 0.85,
+        "text-background-padding": 2, "min-zoomed-font-size": 6, "z-index-compare": "manual", "z-index": 20 } },
+      { selector: "node.cloud", style: { width: 84, height: 56 } },
+      { selector: "node.dev.sel", style: { "border-width": 3, "border-color": "#0969da", "border-opacity": 1,
+        "background-opacity": 0, "underlay-color": "#0969da", "underlay-opacity": 0.12, "underlay-padding": 8 } },
+      { selector: "node.dev.down", style: { "underlay-color": "#cf222e", "underlay-opacity": 0.2, "underlay-padding": 8 } },
+      { selector: "edge", style: { width: 2, "line-color": "#8c959f", "curve-style": "straight", "z-index-compare": "manual", "z-index": 10,
+        "source-label": "data(sl)", "target-label": "data(tl)", "source-text-offset": 38, "target-text-offset": 38,
+        "font-size": 11, "font-family": "ui-monospace, SFMono-Regular, Menlo, monospace", color: "#424a53",
+        "text-background-color": "#fff", "text-background-opacity": 1, "text-background-padding": 2,
+        label: "data(label)", "text-rotation": "autorotate", "text-margin-y": -10, "min-zoomed-font-size": 7 } },
+      { selector: "edge.wan", style: { width: 3.5, "line-color": "#57606a" } },
+      { selector: "edge.backup", style: { "line-style": "dashed", "line-dash-pattern": [8, 5], "curve-style": "unbundled-bezier",
+        "control-point-distances": "data(cpd)", "control-point-weights": 0.5 } },
+      { selector: "edge.l2", style: { "line-color": "#8250df" } },
+      { selector: "edge.warn", style: { "line-color": "#bc4c00", width: 4 } },
+      { selector: "edge.down", style: { "line-color": "#cf222e", width: 4, "line-style": "dotted" } },
+      { selector: "edge.hl", style: { "line-color": "#0969da", width: 4 } },
+    ],
+  });
+  fitAll();
+  window.addEventListener("resize", () => { cy.resize(); fitAll(); });
+  cy.on("tap", "node.dev", (e) => pick(e.target.id()));
+  cy.on("mouseover", "node.dev", (e) => { $("cy").style.cursor = "pointer"; showTip(e, nodeText(byId(e.target.id()))); });
+  cy.on("mouseover", "edge", (e) => { e.target.addClass("hl"); showTip(e, cableText(M.cables[e.target.data("idx")])); });
+  cy.on("mouseout", "node.dev, edge", (e) => { $("cy").style.cursor = ""; e.target.removeClass("hl"); $("tip").style.display = "none"; });
+  cy.on("pan zoom", () => { $("tip").style.display = "none"; $("ctx").style.display = "none"; });
+  cy.on("cxttap", "edge", (e) => {
+    const c = M.cables[e.target.data("idx")];
+    showCtx(e, `${c.a} ↔ ${c.b}`, [
+      { label: "Kabloyu çek (iki uç düşer)", dng: true, run: () => setCable(c, false) },
+      { label: "Kabloyu tak", run: () => setCable(c, true) },
+    ]);
+  });
+  cy.on("cxttap", "node.dev", (e) => {
+    const n = byId(e.target.id()), items = [{ label: "Terminal aç", run: () => pick(n.id) }];
+    if (n.frr) items.push({ label: "Reload (yeniden başlat)", dng: true, run: () => reloadDevice(n.id) });
+    showCtx(e, n.id, items);
+  });
+}
+
+function cableText(c) {
+  const lines = [`${c.a}  ↔  ${c.b}`];
+  if (c.protocol === "l2") lines.push(`L2 ${c.mode || ""}` + (c.vlans ? ` · VLAN ${c.vlans.join(",")}` : c.vlan ? ` · VLAN ${c.vlan}` : ""));
+  else {
+    lines.push(`${c.protocol.toUpperCase()} · ${c.subnet}` + (c.cost ? ` · OSPF cost ${c.cost}` : ""));
+    if (c.carrier) lines.push(`hat: ${c.carrier}`);
+    if (c.addrs) lines.push(c.addrs);
+  }
+  if (c.state) lines.push(`durum: ${c.state}${c.reason ? " · " + c.reason : ""}`);
+  return lines.join("\n");
+}
+function nodeText(n) {
+  const l = [`${n.id} · ${KIND_TR[n.kind]}`];
+  if (n.desc) l.push(n.desc);
+  if (n.role) l.push(`rol: ${n.role}`);
+  if (n.loopback) l.push(`loopback ${n.loopback}`);
+  if (n.address) l.push(`adres ${n.address}`);
+  if (n.asn) l.push(`AS ${n.asn}`);
+  if (M.zones[n.id]) l.push("bölgeler: " + Object.entries(M.zones[n.id].zones).map(([z, i]) => `${z}=${i.join(",")}`).join("  "));
+  if (n.notes && n.notes.length) l.push("⚠ " + n.notes.join("; "));
+  return l.join("\n");
+}
+function showTip(e, text) {
+  const t = $("tip"), r = $("diagram").getBoundingClientRect(), p = e.renderedPosition;
+  t.textContent = text;
+  t.style.display = "block";
+  t.style.left = Math.min(p.x + 16, r.width - 350) + "px";
+  t.style.top = Math.min(p.y + 16, r.height - 120) + "px";
+}
+// Yakınlaştırma sınırı "tümü" görünümüne göre: biraz uzaklaşma, en çok 3 kat yaklaşma
+function fitAll() {
+  cy.minZoom(1e-3); cy.maxZoom(10);
+  cy.fit(undefined, 30);
+  const z = cy.zoom();
+  cy.minZoom(z * 0.85); cy.maxZoom(z * 3);
+}
+const zoomBy = (f) => cy.zoom({ level: cy.zoom() * f, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+$("zin").onclick = () => zoomBy(1.3);
+$("zout").onclick = () => zoomBy(1 / 1.3);
+$("zfit").onclick = () => fitAll();
+function setWide(on) {
+  const m = document.querySelector("main");
+  if (m.classList.contains("wide") === on) return;
+  m.classList.toggle("wide", on);
+  requestAnimationFrame(() => { cy.resize(); fitAll(); });
+}
+$("zpanel").onclick = () => setWide(!document.querySelector("main").classList.contains("wide"));
+
+// ---------- terminal: xterm.js ⇄ WebSocket ⇄ PTY (docker exec -it) — gerçek etkileşimli oturum ----------
+const ROLE_TR = { "internet-ix": "internet değişim noktası (transit)", "isp-pe": "operatör PE yönlendiricisi",
+  "internet-edge": "internet kenar yönlendiricisi", "firewall-perimeter": "çevre firewall (internet/DMZ/iç)",
+  core: "çekirdek yönlendirici", "firewall-campus": "kampüs firewall'u (personel/misafir)",
+  "wan-aggregation": "WAN toplama yönlendiricisi", "firewall-datacenter": "veri merkezi firewall'u",
+  "branch-router": "şube yönlendiricisi", "dr-router": "felaket kurtarma merkezi yönlendiricisi",
+  "access-switch": "erişim switch'i", "wifi-ap": "Wi-Fi erişim noktası", "datacenter-switch": "veri merkezi switch'i",
+  "branch-switch": "şube switch'i", "atm-router": "şube dışı ATM yönlendiricisi (4G)" };
+const A = { g: "\x1b[32m", G: "\x1b[1;32m", w: "\x1b[1;37m", d: "\x1b[90m", y: "\x1b[33m", r: "\x1b[31m", c: "\x1b[36m", z: "\x1b[0m" };
+const T = {};                    // cihaz → { term, fit, ser, el, ws, live }
+const STORE = "noclab.xterm.v1", MAX_SAVE = 60000, MAX_DEV = 25;
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+function motd(n) {
+  const L = [], pad = (x, k) => String(x ?? "").padEnd(k), line = A.g + "─".repeat(66) + A.z;
+  L.push(`${A.d}$ ssh admin@${n.id}${n.loopback ? " (" + n.loopback + ")" : n.address ? " (" + n.address + ")" : ""}${A.z}`);
+  L.push(`${A.d}Son giriş: ${new Date().toLocaleString("tr-TR")} · kaynak 10.99.0.10 (jump)${A.z}`, line);
+  L.push(`${A.w} ${n.id} · ${ROLE_TR[n.role] || KIND_TR[n.kind]}${n.site ? " · " + n.site : ""}${A.z}`);
+  if (n.desc) L.push(` ${n.desc}`);
+  const meta = [n.loopback && `loopback ${n.loopback}/32`, n.asn && `AS ${n.asn}`, n.operator, n.address && `adres ${n.address}`].filter(Boolean);
+  if (meta.length) L.push(` ${meta.join(" · ")}`);
+  if (n.kind === "isp") L.push(`${A.y} ! operatör cihazı: gerçekte banka bu cihaza erişemez (lab için açık)${A.z}`);
+  if (M.zones[n.id]) L.push(` bölgeler: ${Object.entries(M.zones[n.id].zones).map(([z, i]) => `${z}=${i.join(",")}`).join("  ")}`);
+  const ifs = M.ifaces[n.id] || [];
+  if (ifs.length) {
+    L.push(line, `${A.w} ${pad("ARAYÜZ", 9)}${pad("ADRES", 18)}${pad("KOMŞU", 13)}AÇIKLAMA${A.z}`);
+    for (const f of ifs) L.push(` ${pad(f.if, 9)}${pad(f.ip, 18)}${pad(f.peer, 13)}${A.d}${f.note}${A.z}`);
+  }
+  L.push(line);
+  if (n.frr) L.push(`${A.g} vtysh${A.z} FRR CLI'ı ('?' yardım, Tab tamamlama)   ${A.g}show ip ospf neighbor${A.z}   ${A.g}conf t${A.z}`);
+  L.push(`${A.g} ip -br a${A.z}  ${A.g}ip route${A.z}  ${M.zones[n.id] ? A.g + "nft list ruleset" + A.z + "  " : ""}${A.g}tcpdump -ni eth1${A.z}  ${A.g}ping${A.z}  ${A.d}· Ctrl+C durdurur${A.z}`);
+  return L.join("\r\n") + "\r\n";
+}
+function saveTerms() {
+  try {
+    const keep = Object.entries(T).filter(([, v]) => v.ser).sort((a, b) => b[1].t - a[1].t).slice(0, MAX_DEV);
+    localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(keep.map(([k, v]) =>
+      [k, { data: v.ser.serialize({ scrollback: 600 }).slice(-MAX_SAVE), t: v.t }]))));
+  } catch (e) { /* gizli pencere / dolu depo: geçmiş yalnız bu sekmede */ }
+}
+let saveTimer = null;
+const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveTerms, 1500); };
+function savedOf(id) { try { return (JSON.parse(localStorage.getItem(STORE) || "{}")[id] || {}).data || ""; } catch (e) { return ""; } }
+
+function setBar(id) {
+  const t = T[id];
+  $("tname").textContent = id ? `${id} · ${ROLE_TR[byId(id).role] || KIND_TR[byId(id).kind]}` : "oturum yok";
+  $("tdot").classList.toggle("on", !!(t && t.live));
+  $("tstate").textContent = t ? (t.live ? "bağlı" : "bağlantı yok") : "";
+  for (const b of ["btest", "brecon", "bclear"]) $(b).disabled = !id;
+  $("breload").disabled = !(id && byId(id).frr);
+}
+function connect(id) {
+  const t = T[id];
+  if (t.ws && t.ws.readyState <= 1) return;
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/lab/pty?device=${encodeURIComponent(id)}`);
+  ws.binaryType = "arraybuffer";
+  t.ws = ws;
+  ws.onopen = () => { t.live = true; setBar(sel); ws.send(JSON.stringify({ type: "resize", cols: t.term.cols, rows: t.term.rows })); };
+  ws.onmessage = (e) => { t.term.write(new Uint8Array(e.data)); t.t = Date.now(); saveSoon(); };
+  ws.onclose = () => {
+    t.live = false; setBar(sel);
+    t.term.write(`\r\n${A.d}[oturum kapandı · bir tuşa bas ya da "Yeniden bağlan"]${A.z}\r\n`);
+  };
+}
+function openTerm(id) {
+  const n = byId(id), el = document.createElement("div");
+  el.className = "xt";
+  $("xterms").appendChild(el);
+  const term = new Terminal({ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: 13,
+    lineHeight: 1.15, cursorBlink: true, scrollback: 3000, allowProposedApi: true,
+    theme: { background: "#0d1117", foreground: "#c9d1d9", cursor: "#3fb950", selectionBackground: "#264f78",
+      green: "#3fb950", brightGreen: "#56d364", blue: "#58a6ff", yellow: "#d29922", red: "#ff7b72", brightBlack: "#6e7681" } });
+  const fit = new FitAddon.FitAddon(), ser = new SerializeAddon.SerializeAddon();
+  term.loadAddon(fit); term.loadAddon(ser);
+  term.open(el);
+  T[id] = { term, fit, ser, el, ws: null, live: false, t: Date.now() };
+  const old = savedOf(id);
+  if (old) term.write(old + `\r\n${A.d}── yeniden bağlanıldı ${new Date().toLocaleString("tr-TR")} ──${A.z}\r\n`);
+  term.write(motd(n));
+  term.onData((d) => {
+    const t = T[id];
+    if (t.ws && t.ws.readyState === 1) t.ws.send(new TextEncoder().encode(d));
+    else connect(id);
+  });
+  term.onResize(({ cols, rows }) => { const ws = T[id].ws; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "resize", cols, rows })); });
+  connect(id);
+}
+function pick(id) {
+  cy.nodes(".sel").removeClass("sel");
+  sel = id;
+  cy.getElementById(id).addClass("sel");
+  setWide(false);
+  document.querySelector('[data-tab="t-term"]').click();
+  $("tidle").style.display = "none";
+  if (!T[id]) openTerm(id);
+  for (const [k, v] of Object.entries(T)) v.el.classList.toggle("on", k === id);
+  requestAnimationFrame(() => { T[id].fit.fit(); T[id].term.focus(); });
+  setBar(id);
+}
+window.addEventListener("resize", () => { if (sel && T[sel]) T[sel].fit.fit(); });
+new ResizeObserver(() => { if (sel && T[sel]) T[sel].fit.fit(); }).observe($("xterms"));
+$("brecon").onclick = () => { if (!sel) return; const t = T[sel]; if (t.ws) t.ws.close(); setTimeout(() => connect(sel), 200); t.term.focus(); };
+$("bclear").onclick = () => { if (!sel) return; T[sel].term.clear(); T[sel].term.reset(); T[sel].term.write(motd(byId(sel))); saveSoon();
+  if (T[sel].ws && T[sel].ws.readyState === 1) T[sel].ws.send(new TextEncoder().encode("\r")); };
+$("btest").onclick = () => sel && runTests(sel);
+$("breload").onclick = () => sel && reloadDevice(sel);
+
+// Fiziksel işlemler: cihazı reload etmek, kablo çekip takmak (gerçek NOC'ta sahadaki teknisyenin yaptığı)
+async function reloadDevice(id) {
+  if (!confirm(`${id} yeniden başlatılsın mı? Kaydedilmemiş (write memory yapılmamış) değişiklikler kaybolur.`)) return;
+  const t = T[id];
+  if (t) t.term.write(`\r\n${A.y}*** ${id} yeniden başlatılıyor: portlar düşüyor, startup-config yükleniyor ***${A.z}\r\n`);
+  const r = await POST(`/lab/reload?device=${encodeURIComponent(id)}`);
+  const msg = await r.text();
+  if (t) { t.term.write(`${r.ok ? A.g : A.r}${msg}${A.z}\r\n`); if (t.ws && t.ws.readyState === 1) t.ws.send(new TextEncoder().encode("\r")); }
+  else alert(msg);
+}
+async function setCable(c, up) {
+  const r = await POST(`/lab/cable?a=${encodeURIComponent(c.a)}&b=${encodeURIComponent(c.b)}&up=${up ? 1 : 0}`);
+  const msg = await r.text();
+  if (sel && T[sel]) T[sel].term.write(`\r\n${up ? A.g : A.y}[saha] ${msg}${A.z}\r\n`);
+}
+function showCtx(e, title, items) {
+  const m = $("ctx"), r = $("diagram").getBoundingClientRect(), p = e.renderedPosition;
+  m.innerHTML = `<div class="t">${esc(title)}</div>` + items.map((it, i) => `<button data-i="${i}" class="${it.dng ? "dng" : ""}">${esc(it.label)}</button>`).join("");
+  m.querySelectorAll("button").forEach((b) => (b.onclick = () => { m.style.display = "none"; items[+b.dataset.i].run(); }));
+  m.style.left = Math.min(p.x, r.width - 210) + "px";
+  m.style.top = Math.min(p.y, r.height - 140) + "px";
+  m.style.display = "block";
+}
+document.addEventListener("click", (e) => { if (!$("ctx").contains(e.target)) $("ctx").style.display = "none"; });
+
+// Tanı testi: cihaz türüne göre komutlar; uç sistemde intent'teki akışlar gerçekten açık/kapalı mı
+async function run(id, mode, cmd) {
+  const r = await POST("/lab/run", { device: id, mode, cmd, ctx: [], config: false });
+  return { text: await r.text(), bad: r.status !== 200 };
+}
+function testPlan(n) {
+  const P = [];
+  if (n.frr) {
+    if ((M.ifaces[n.id] || []).some((f) => f.proto === "ospf")) P.push(["vtysh", "show ip ospf neighbor"]);
+    if (n.asn) P.push(["vtysh", "show ip bgp summary"]);
+    P.push(["vtysh", "show ip route 0.0.0.0/0"], ["sh", "ip -br addr"]);
+    if (M.zones[n.id]) {       // firewall ve kural uygulayan şube router'ları
+      P.push(["sh", "nft list chain inet filter forward"], ["sh", "conntrack -C"]);
+      if (M.zones[n.id] && M.zones[n.id].nat) P.push(["sh", "nft list table ip nat"]);
+    }
+  } else if (n.kind === "host") P.push(["sh", "ip -br addr"], ["sh", "ip route"]);
+  else P.push(["sh", "bridge vlan show"], ["sh", "ip -br link"]);
+  return P;
+}
+async function runTests(id) {
+  const n = byId(id), term = T[id].term, W = (x) => term.write(x.replace(/\n/g, "\r\n"));
+  W(`\n${A.G}# ${id} tanı testi${A.z}\n`);
+  $("btest").disabled = true;
+  try {
+    for (const [mode, cmd] of testPlan(n)) {
+      W(`${A.G}${mode === "vtysh" ? id + "#" : id + ":~#"}${A.z} ${A.w}${mode === "vtysh" ? cmd : cmd}${A.z}\n`);
+      const r = await run(id, mode, cmd);
+      W((r.bad ? A.r : "") + r.text.replace(/\s+$/, "") + A.z + "\n");
+    }
+    const flows = M.flows.filter((f) => f.source === id), reach = M.reach.filter((f) => f.source === id);
+    if (flows.length || reach.length) W(`${A.G}# beklenen akışlar (intent.yaml) ve gerçek sonuç${A.z}\n`);
+    for (const f of reach) {
+      const r = await run(id, "sh", `ping -c 2 -W 1 -q ${f.target}`), ok = / 0% packet loss/.test(r.text);
+      W(`${ok ? A.g + "✓" : A.r + "✗"} ping ${f.target.padEnd(15)} ${ok ? "erişiliyor" : "ERİŞİLEMİYOR"}${A.z}\n`);
+    }
+    for (const f of flows) {
+      const r = await run(id, "sh", `curl -s -o /dev/null -m 2 -w '%{http_code}' http://${f.target}:${f.port}/`);
+      const open = /^[23]\d\d/.test(r.text.trim()), want = f.expect === "allow", ok = open === want;
+      W(`${ok ? A.g + "✓" : A.r + "✗"} tcp ${(f.target + ":" + f.port).padEnd(20)} ${open ? "açık  " : "kapalı"}  beklenen ${want ? "açık" : "kapalı"}${ok ? "" : "  ← İHLAL"}${A.z}\n`);
+    }
+  } finally {
+    $("btest").disabled = false;
+    const ws = T[id].ws;
+    if (ws && ws.readyState === 1) ws.send(new TextEncoder().encode("\r"));   // kabuk istemini yeniden çiz
+    saveSoon();
+  }
+}
+
+// ---------- LLM sohbeti: Gemini tavsiyesi → politika → (ikiz) ----------
+const CHAT_KEY = "noclab.chat.v1";
+let CHAT = [];
+try { CHAT = JSON.parse(localStorage.getItem(CHAT_KEY) || "[]").slice(-30); } catch (e) { CHAT = []; }
+function md(text) {   // yalnız kod blokları ve satır içi kod; geri kalanı düz metin
+  return esc(text).replace(/```[\w-]*\n([\s\S]*?)```/g, (_, c) => `<pre>${c.replace(/\n$/, "")}</pre>`)
+    .replace(/`([^`\n]+)`/g, '<span class="h">$1</span>').replace(/\*\*([^*\n]+)\*\*/g, '<span class="h">$1</span>');
+}
+function verdictHTML(j) {
+  if (!j) return "";
+  const ok = /^uygulanabilir|^politikadan geçti/.test(j.verdict || ""), L = [];
+  L.push(`<span class="m">── tavsiye denetimi ──</span>`);
+  if (j.diff) L.push(`<span class="m">değişiklik:</span>\n<pre>${esc(j.diff)}</pre>`);
+  for (const u of j.unsupported) L.push(`<span class="bad">✗ desteklenmeyen: ${esc(u)}</span>`);
+  for (const v of j.policy) L.push(`<span class="bad">✗ politika/${esc(v.rule)} ${esc(v.device)}: ${esc(v.detail)}</span>`);
+  if (j.diff && !j.policy.length && !j.unsupported.length) L.push(`<span class="ok">✓ politika: ihlal yok</span>`);
+  if (j.twin) {
+    L.push(`<span class="${j.twin.ok ? "ok" : "bad"}">${j.twin.ok ? "✓" : "✗"} dijital ikiz: ${j.twin.checks_ok}/${j.twin.checks_total} test · ${j.twin.seconds} sn</span>`);
+    for (const f of j.twin.failures.slice(0, 12)) L.push(`<span class="bad">   ${esc(f)}</span>`);
+  } else if (j.stage === "ikiz") L.push(`<span class="w">… dijital ikizde sınanıyor (ikiz kurulur, öneri uygulanır, tüm testler koşar)</span>`);
+  L.push(`<span class="${ok ? "ok" : j.verdict ? "bad" : "w"}">→ ${esc(j.verdict || "bekleniyor")}</span>`);
+  return L.join("\n");
+}
+function renderChat() {
+  const H = [$("chat").firstElementChild.outerHTML];
+  for (const m of CHAT) {
+    if (m.role === "user") H.push(`\n<span class="p">operatör&gt;</span> ${esc(m.content)}`);
+    else if (m.role === "assistant") {
+      H.push(`\n<span class="ai">${esc(m.model || "llm")}&gt;</span> <span class="m">${m.seconds ? m.seconds + " sn" : ""}${m.masked ? " · maskeli" : ""}</span>\n${md(m.content)}`);
+      if (m.advice) H.push(verdictHTML(m.advice));
+    } else if (m.role === "error") H.push(`\n<span class="bad">! ${esc(m.content)}</span>`);
+  }
+  $("chat").innerHTML = H.join("\n");
+  $("chat").scrollTop = $("chat").scrollHeight;
+  try { localStorage.setItem(CHAT_KEY, JSON.stringify(CHAT.slice(-30))); } catch (e) { /* depo yok */ }
+}
+async function sendChat() {
+  const q = $("cin").value.trim();
+  if (!q) return;
+  $("cin").value = "";
+  CHAT.push({ role: "user", content: q });
+  CHAT.push({ role: "error", content: "… LLM düşünüyor" });
+  renderChat();
+  try {
+    const msgs = CHAT.filter((m) => m.role === "user" || m.role === "assistant").map((m) => ({ role: m.role, content: m.content }));
+    const r = await POST("/lab/sohbet", { messages: msgs, mask: $("cmask").checked, twin: $("ctwin").checked, live: $("clive").checked });
+    const j = await r.json();
+    CHAT.pop();
+    if (!r.ok) { CHAT.push({ role: "error", content: j.error || "LLM hatası" }); return renderChat(); }
+    const m = { role: "assistant", content: j.reply, model: j.model, seconds: j.seconds, masked: j.masked, advice: j.advice };
+    CHAT.push(m);
+    $("cmodel").textContent = ` · ${j.model}`;
+    renderChat();
+    while (m.advice && m.advice.stage !== "bitti") {
+      await new Promise((ok) => setTimeout(ok, 3000));
+      m.advice = await (await fetch(`/lab/tavsiye?id=${m.advice.id}`)).json();
+      renderChat();
+    }
+  } catch (e) { CHAT.pop(); CHAT.push({ role: "error", content: String(e) }); renderChat(); }
+}
+$("cin").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+$("cin").addEventListener("input", (e) => { e.target.style.height = "20px"; e.target.style.height = Math.min(140, e.target.scrollHeight) + "px"; });
+$("cclear").onclick = () => { CHAT = []; renderChat(); };
+
+// ---------- sekmeler ----------
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === b.dataset.tab));
+}));
+
+// ---------- olaylar ve dört göz onayı ----------
+const PRIO_CLS = { P1: "bad", P2: "e", P3: "m", P4: "m" };
+const t2 = (ts) => ts ? new Date(ts * 1000).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : "-";
+async function opsLoad() {
+  let d;
+  try { d = await (await fetch("/lab/operasyon")).json(); } catch (e) { $("opsOut").innerHTML = `<span class="e">${esc(String(e))}</span>`; return; }
+  const r = d.rules;
+  $("opsInfo").textContent = ` · dört göz: ${r.quorum} farklı onaycı, en az biri ${r.required_role} · onaycılar: ${Object.keys(d.approvers).join(", ") || "tanımsız (state/onaycilar.yaml)"}`;
+  const L = ['<span class="h">Değişiklikler</span>'];
+  if (!d.changes.length) L.push('<span class="m">  kayıt yok: ikizden geçen öneriler burada onay bekler</span>');
+  for (const c of d.changes) {
+    const votes = c.approvals.map((v) => `${v.user} ${v.approve ? "✓" : "✗"}`).join(", ") || "henüz karar yok";
+    L.push(`<span class="${c.state === "onay_bekliyor" ? "e" : c.state === "uygulandi" ? "ok" : "m"}">#${c.id} ${esc(c.state_label)}</span> ${esc(c.summary)} <span class="m">· olay #${c.incident_id ?? "-"} · ${t2(c.created)} · ${esc(votes)}</span>`);
+    if (c.state === "onay_bekliyor")
+      L.push(`  <button class="tbtn g" data-chg="${c.id}" data-ok="1">onayla</button> <button class="tbtn r" data-chg="${c.id}" data-ok="0">reddet</button>\n<span class="m">${esc(c.diff)}</span>`);
+  }
+  L.push("", '<span class="h">Olaylar</span>');
+  const m = Object.entries(d.metrics).filter(([, x]) => x.toplam).map(([p, x]) => `${p}: ${x.acik} açık, MTTA ${x.mtta_dk ?? "-"} / MTTR ${x.mttr_dk ?? "-"} dk, SLA ihlali ${x.sla_ihlali}`);
+  if (m.length) L.push(`<span class="m">  ${esc(m.join(" · "))}</span>`);
+  for (const i of d.incidents) {
+    if (i.legacy) continue;
+    L.push(`<span class="${PRIO_CLS[i.priority] || "m"}">#${i.id} ${i.priority}</span> ${esc(i.state_label)} · ${esc(i.summary || "")} <span class="m">· ${esc(i.service || "altyapı")} · ${t2(i.created)} · sahibi ${esc(i.owner || "-")}${i.sla_breach ? " · SLA İHLALİ" : ""}${i.regulatory ? " · " + esc(i.regulatory) : ""}</span>`);
+    const acts = { yeni: ["ustlen", "coz"], ustlenildi: ["coz"], cozuldu: ["kapat", "yeniden-ac"] }[i.state] || [];
+    if (acts.length) L.push("  " + acts.map((a) => `<button class="tbtn" data-inc="${i.id}" data-act="${a}">${{ ustlen: "üstlen", coz: "çöz", kapat: "kapat", "yeniden-ac": "yeniden aç" }[a]}</button>`).join(" "));
+    for (const e of i.timeline.slice(-4)) L.push(`<span class="m">    ${t2(e.ts)} ${esc(e.kind)} ${esc(e.actor)}: ${esc(e.note)}</span>`);
+  }
+  $("opsOut").innerHTML = L.join("\n");
+}
+async function opsSend(url, body) {
+  const r = await POST(url, { ...body, user: $("opUser").value.trim(), token: $("opToken").value });
+  alert(await r.text());
+  opsLoad();
+}
+$("opsOut").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  if (b.dataset.chg) {
+    const note = prompt(b.dataset.ok === "1" ? "Onay notu (isteğe bağlı)" : "Ret gerekçesi") ?? null;
+    if (note !== null) opsSend("/lab/degisiklik", { id: +b.dataset.chg, approve: b.dataset.ok === "1", note });
+  } else if (b.dataset.inc) {
+    const note = prompt("Zaman çizelgesine not (isteğe bağlı)") ?? null;
+    if (note !== null) opsSend("/lab/olay", { id: +b.dataset.inc, action: b.dataset.act, note });
+  }
+});
+$("opsRefresh").onclick = opsLoad;
+document.querySelector('[data-tab="t-ops"]').addEventListener("click", opsLoad);
+setInterval(() => { if ($("t-ops").classList.contains("on")) opsLoad(); }, 10000);
+
+// ---------- sağlık / sıfırlama ----------
+function showChecks(res) {
+  const fail = res.results.filter((r) => !r.ok);
+  const L = [`<span class="h">${res.ok}/${res.total} geçti · ${res.seconds} sn</span>`];
+  for (const r of [...fail, ...res.results.filter((r) => r.ok)])
+    L.push(`<span class="${r.ok ? "ok" : "bad"}">${r.ok ? "✓" : "✗"} ${esc(r.name).padEnd(40)}</span><span class="m">${esc(r.detail || "")}</span>`);
+  $("checkOut").innerHTML = L.join("\n");
+  $("hcount").textContent = ` · son: ${res.ok}/${res.total}`;
+  const p = $("health");
+  p.textContent = `test ${res.ok}/${res.total}`;
+  p.className = "pill " + (res.ok === res.total ? "ok" : "bad");
+}
+$("runCheck").onclick = async () => {
+  $("runCheck").disabled = true;
+  $("checkOut").innerHTML = '<span class="m"># çalışıyor… (OSPF/BGP okunur, ping, traceroute ve curl testleri sırayla koşar)</span>';
+  try {
+    const r = await POST("/lab/check");
+    if (r.status !== 200) throw new Error(await r.text());
+    showChecks(await r.json());
+  } catch (e) { $("checkOut").innerHTML = `<span class="e">${esc(String(e))}</span>`; }
+  $("runCheck").disabled = false;
+};
+$("reset").onclick = async () => {
+  if (!confirm("Tüm cihazlar depodaki yapılandırmaya döner (running + startup-config, nft, link, VLAN). Devam?")) return;
+  $("reset").disabled = true;
+  $("checkOut").innerHTML = '<span class="m"># fabrika ayarına dönülüyor (FRR, nft, startup-config, link, VLAN)…</span>';
+  const r = await POST("/lab/reset");
+  $("checkOut").innerHTML = `<span class="${r.ok ? "ok" : "bad"}">${esc(await r.text())}</span>\n<span class="m"># yakınsama için ~10 sn bekleyip "çalıştır"</span>`;
+  $("reset").disabled = false;
+};
+
+// ---------- arıza modeli ----------
+const KIND_TXT = { "fiber-kesintisi": "fiber kesintisi", flap: "hat flap'i", kalite: "hat kalitesi bozuldu",
+  "ortak-fiber": "ortak fiber (SRLG) kesintisi", "cihaz-yeniden-basladi": "cihaz yeniden başladı",
+  "planli-bakim": "planlı bakım", "yapilandirma-hatasi": "yapılandırma hatası (değişiklik sonrası)", hata: "üretici hatası" };
+async function chaosStatus() {
+  const s = await (await fetch("/lab/arizalar")).json();
+  const p = $("chaosPill");
+  p.textContent = `arıza modeli açık · ${s.count} olay${s.active ? ` · ${s.active} sürüyor` : ""}`;
+  p.style.display = s.on ? "" : "none";
+  p.className = "pill bad";
+  $("chaosState").textContent = s.on ? ` · açık · sıradaki olay ~${Math.max(0, s.next_in)} sn` : " · kapalı";
+  $("notices").innerHTML = s.notices.length ? s.notices.map((n) => `<span class="m">${new Date(n.ts * 1000)
+    .toLocaleTimeString("tr-TR")}</span> <span class="${n.kind === "change" ? "w" : "h"}">${n.kind === "change" ? "CHG" : "OPR"}</span> ${esc(n.text)}`).join("\n")
+    : '<span class="m"># değişiklik kayıtları ve operatör bildirimleri: yok</span>';
+}
+$("chaosOn").onclick = async () => {
+  const r = await POST(`/lab/arizalar/start?mean=${$("mean").value}`);
+  $("chaosOut").insertAdjacentHTML("beforeend", `\n<span class="${r.ok ? "ok" : "bad"}">$ başlat → ${esc(await r.text())}</span>\n<span class="m"># NOC akışı: alarm → etkilenen servis → son değişiklikler → CLI ile kök neden → düzelt → sağlık testi</span>`);
+  chaosStatus();
+};
+$("chaosOff").onclick = async () => {
+  const r = await POST("/lab/arizalar/stop");
+  $("chaosOut").insertAdjacentHTML("beforeend", `\n<span class="w">$ durdur → ${esc(await r.text())}</span>`);
+  chaosStatus();
+};
+$("reveal").onclick = async () => {
+  const evs = await (await POST("/lab/arizalar/reveal")).json();
+  const L = ["\n<span class=\"h\">$ cevaplar</span>"];
+  for (const e of evs) {
+    const where = e.scenario || (e.devices ? e.devices.map((d) => d.join(" ")).join(", ") : [e.device, e.interface].filter(Boolean).join(" "));
+    L.push(`<span class="m">${new Date(e.ts * 1000).toLocaleTimeString("tr-TR")} ${esc(e.id || "")}</span> <span class="${e.ended ? "ok" : "bad"}">${esc(KIND_TXT[e.kind] || e.kind)}</span> ${esc(where || "")}${e.carrier ? " · " + esc(e.carrier) : ""}${e.detail ? " · " + esc(e.detail) : ""}${e.seconds ? " · " + e.seconds + " sn" : ""} <span class="m">${e.ended ? "bitti" : "sürüyor"}${e.source ? " · " + esc(e.source) : ""}</span>`);
+  }
+  if (!evs.length) L.push('<span class="m">henüz olay yok</span>');
+  $("chaosOut").insertAdjacentHTML("beforeend", L.join("\n"));
+  $("chaosOut").scrollTop = $("chaosOut").scrollHeight;
+};
+
+// ---------- canlı durum ----------
+async function poll() {
+  try {
+    const s = await (await fetch("/state.json")).json();
+    const live = {};
+    for (const l of s.links || []) live[[l.a, l.a_if].join(":") + "|" + [l.b, l.b_if].join(":")] = l;
+    M.cables.forEach((c, i) => {
+      const l = live[c.a + "|" + c.b] || live[c.b + "|" + c.a];
+      const p = cy.getElementById("c" + i);
+      c.state = l ? l.state : null; c.reason = l ? l.reason : null;
+      p.toggleClass("down", !!l && l.state === "down");
+      p.toggleClass("warn", !!l && l.state !== "down" && l.state !== "up");
+    });
+    for (const n of s.nodes || []) {
+      const g = cy.getElementById(n.id);
+      if (!g.length) continue;
+      g.toggleClass("down", n.state === "down");
+      const m = byId(n.id); if (m) m.notes = n.notes || [];
+    }
+    const al = (s.alerts || []).filter((a) => a.state === "firing");
+    const ap = $("alerts");
+    ap.textContent = s.alerts === null ? "alarm ?" : al.length ? `alarm ${al.length}` : "alarm yok";
+    ap.className = "pill " + (al.length ? "bad" : "ok");
+    ap.title = al.map((a) => `${a.name}: ${a.summary}`).join("\n");
+    const lk = (s.lock_busy || "").split(" ").slice(2).join(" ") || s.lock_busy;
+    $("lock").textContent = "kilitli · " + (lk || "").slice(0, 40);
+    $("lock").style.display = s.lock_busy ? "" : "none";
+    $("lock").className = "pill bad";
+    const fresh = s.age_s != null && s.age_s < 30;
+    $("age").textContent = s.age_s == null ? "○ veri yok" : fresh ? `● canlı · ${Math.round(s.age_s)} sn` : `○ eski veri · ${Math.round(s.age_s)} sn`;
+    $("age").className = "pill " + (fresh ? "live" : "bad");
+  } catch (e) { $("age").textContent = "○ bağlantı yok"; $("age").className = "pill bad"; }
+}
+
+(async () => {
+  // SSH tüneli portları (Mac): 13000 Grafana, 19090 Prometheus, 19093 Alertmanager
+  const host = location.hostname;
+  $("lgraf").href = `http://${host}:13000/dashboards`;
+  $("lprom").href = `http://${host}:19090/alerts`;
+  $("lalert").href = `http://${host}:19093/#/alerts`;
+  M = await (await fetch("/lab/model.json")).json();
+  draw();
+  renderChat();
+  poll(); chaosStatus();
+  setInterval(poll, 3000);
+  setInterval(chaosStatus, 5000);
+})();
+</script>
+</body>
+</html>

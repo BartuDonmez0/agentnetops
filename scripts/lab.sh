@@ -6,8 +6,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TOPO="$ROOT/lab/topology.clab.yml"
-LAB=agentnetops
+LAB_DIR="${AGENTNETOPS_LAB_DIR:-$ROOT/lab/banka}"
+TOPO="$LAB_DIR/topology.clab.yml"
+LAB="${AGENTNETOPS_LAB:-banka}"
 LOCK="${AGENTNETOPS_STATE:-/home/tasarimproje/state}/lab.lock"
 
 with_lock() {
@@ -20,28 +21,36 @@ with_lock() {
   "$@"
 }
 
+# Cihazların startup-config'i depodaki configs/'ın çalışma kopyasıdır (runtime/, git dışı):
+# write memory kalıcı olur; reset bu kopyaları depodaki temiz hâle döndürür (fabrika ayarı).
+fresh_runtime() {
+  rm -rf "$LAB_DIR/runtime/configs" "$LAB_DIR/runtime/secrets"; mkdir -p "$LAB_DIR/runtime"
+  cp -a "$LAB_DIR/configs" "$LAB_DIR/runtime/configs"
+  "$ROOT/.venv/bin/python" "$LAB_DIR/tools/gen_ipsec.py" "$LAB_DIR" --secrets   # IPsec PSK: rastgele, git dışı
+  "$ROOT/.venv/bin/python" "$LAB_DIR/tools/gen_pki.py" "$LAB_DIR"                # iç CA + sunucu sertifikaları
+  "$ROOT/.venv/bin/python" "$LAB_DIR/tools/gen_aaa.py" "$LAB_DIR"                # RADIUS anahtarı, parolalar
+}
+ensure_runtime() {
+  [ -d "$LAB_DIR/runtime/configs" ] && [ -f "$LAB_DIR/runtime/secrets/radius.secret" ] && [ -d "$LAB_DIR/runtime/pki" ] || fresh_runtime
+}
+
+# Operatör MPLS omurgası mpls_router/mpls_iptunnel ve vrf modüllerini ister. Modüller ayrıcalıklı bir container'dan
+# çekirdeğin kendi otomatik yükleme yoluyla yüklenir (FRR zebra açılışta MPLS desteğine bakar); host'ta sysctl yok.
+kernel_modules() {
+  docker run --rm --privileged --network none agentnetops/frr-sec:10.2.1 sh -c \
+    "ip route add 10.255.255.255/32 encap mpls 100 dev lo; ip link add m type vrf table 1" >/dev/null 2>&1 || true
+}
+
 wait_converged() {
-  # BGP iki eBGP oturumu ve OSPF tam komşulukları kurulana kadar bekle (en fazla 90 sn)
-  for _ in $(seq 1 45); do
-    up=0
-    for r in r1 r2; do
-      docker exec "clab-$LAB-$r" vtysh -c "show bgp summary json" 2>/dev/null \
-        | jq -e '.ipv4Unicast.peers | to_entries | all(.value.state == "Established")' >/dev/null && up=$((up+1))
-    done
-    if [[ $up -eq 2 ]]; then
-      # BGP kuruldu; OSPF, erişim ve yol testleri de geçene kadar bekle
-      "$ROOT/.venv/bin/agentnetops" check --wait 90 && { echo "Ağ yakınsadı, tüm testler geçti"; return 0; }
-      return 1
-    fi
-    sleep 2
-  done
-  echo "Uyarı: 90 sn içinde yakınsamadı"; return 1
+  # Tüm sağlık testleri (OSPF, BGP, varsayılan rota, erişim, yol, firewall akışı) geçene kadar bekle
+  "$ROOT/.venv/bin/agentnetops" check --wait 180 && { echo "Ağ yakınsadı, tüm testler geçti"; return 0; }
+  echo "Uyarı: 180 sn içinde yakınsamadı"; return 1
 }
 
 case "${1:-}" in
-  up)     with_lock containerlab deploy -t "$TOPO" --reconfigure && wait_converged ;;
+  up)     ensure_runtime; kernel_modules; with_lock containerlab deploy -t "$TOPO" --reconfigure && wait_converged ;;
   down)   with_lock containerlab destroy -t "$TOPO" --cleanup ;;
-  reset)  with_lock bash -c "containerlab destroy -t '$TOPO' --cleanup; containerlab deploy -t '$TOPO'" && wait_converged ;;
+  reset)  kernel_modules; with_lock bash -c "containerlab destroy -t '$TOPO' --cleanup; $(declare -f fresh_runtime); LAB_DIR='$LAB_DIR' ROOT='$ROOT' fresh_runtime; containerlab deploy -t '$TOPO'" && wait_converged ;;
   status) containerlab inspect -t "$TOPO" ;;
   shell)  docker exec -it "clab-$LAB-${2:?node adı}" vtysh ;;
   *) echo "kullanım: $0 up|down|reset|status|shell <node>"; exit 2 ;;

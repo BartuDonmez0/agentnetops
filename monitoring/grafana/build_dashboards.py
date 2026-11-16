@@ -217,8 +217,85 @@ def agents() -> dict:
                      time_from="now-24h")
 
 
+def logs() -> dict:
+    """NOC log ekranı: yönlendirme olayları, firewall drop'ları, operatör ve LLM denetim kaydı (Loki)."""
+    lay = Layout()
+    lab = '{lab="banka", device=~"$device"}'
+    drops = f'{lab} |= " DROP "'
+    routing = f'{lab} |~ "(?i)adj|neighbor|nbr|bgp.*(up|down)|ADJCHG|state change"'
+    oper = '{job="audit"} | json | mode=~"pty|reload|kablo|tavsiye|llm-sohbet|sh|vtysh|netshoot"'
+    ps = [
+        text(lay, "NOC logları", "Cihaz logları containerlab container çıktısından (FRR: OSPF komşuluk ve BGP oturum "
+             "değişiklikleri; firewall: nftables drop → NFLOG → ulogd). Operatör ve LLM işlemleri "
+             "`state/audit/operator.jsonl`. Üstten cihaz seçilebilir."),
+        panel(lay, "timeseries", "Firewall drop / dk (cihaz bazında)",
+              [{"expr": f'sum by (device) (count_over_time({drops} [1m]))', "legendFormat": "{{device}}"}],
+              12, 8, LOKI),
+        panel(lay, "timeseries", "Yönlendirme olayları / dk",
+              [{"expr": f'sum by (device) (count_over_time({routing} [1m]))', "legendFormat": "{{device}}"}],
+              12, 8, LOKI),
+        panel(lay, "logs", "Yönlendirme olayları (OSPF komşuluk, BGP oturum)",
+              [{"expr": routing}], 24, 10, LOKI, options={"showTime": True, "wrapLogMessage": True}),
+        panel(lay, "logs", "Firewall drop'ları (kaynak, hedef, arayüz, protokol)",
+              [{"expr": f'{drops} | regexp `(?P<kural>\\S+ DROP) +IN=(?P<giris>\\S*) OUT=(?P<cikis>\\S*).*SRC=(?P<kaynak>\\S+) '
+                        f'DST=(?P<hedef>\\S+).*PROTO=(?P<proto>\\S+)(?:.*DPT=(?P<port>\\d+))?` '
+                        f'| line_format "{{{{.kural}}}} {{{{.kaynak}}}} → {{{{.hedef}}}}:{{{{.port}}}} {{{{.proto}}}} '
+                        f'giriş={{{{.giris}}}} çıkış={{{{.cikis}}}}"'}],
+              24, 10, LOKI, options={"showTime": True}),
+        panel(lay, "logs", "Operatör ve LLM işlemleri (terminal, reload, kablo, tavsiye, sohbet)",
+              [{"expr": f'{oper} | line_format "{{{{.mode}}}} {{{{.device}}}} {{{{.cmd}}}} {{{{.verdict}}}}"'}],
+              24, 9, LOKI, options={"showTime": True, "wrapLogMessage": True}),
+        panel(lay, "logs", "Tüm cihaz logları", [{"expr": lab}], 24, 10, LOKI, options={"showTime": True}),
+    ]
+    d = dashboard("agentnetops-logs", "AgentNetOps · NOC logları", ps, refresh="10s", time_from="now-1h")
+    d["templating"] = {"list": [{"name": "device", "label": "cihaz", "type": "query", "datasource": LOKI,
+                                 "query": {"label": "device", "stream": '{lab="banka"}', "type": 1},
+                                 "includeAll": True, "multi": True, "allValue": ".*", "refresh": 2,
+                                 "current": {"text": "All", "value": "$__all"}}]}
+    return d
+
+
+def slo() -> dict:
+    """SRE ekranı: iş servislerinin SLI/SLO'su, hata bütçesi, burn rate, akış matrisi, güvenlik ve aktif alarmlar."""
+    lay = Layout()
+    pct = {"defaults": {"unit": "percentunit", "decimals": 3, "min": 0, "max": 1}}
+    ps = [
+        text(lay, "SLO ve hata bütçesi", "SLI: servisin izinli akışlarından başarılı olanların oranı (sentetik L4 prob, "
+             "30 sn'de bir; `intent.yaml` → `slo`). Hata bütçesi = 1 − hedef. Burn rate > 1: bütçe hedeften hızlı "
+             "tükeniyor; alarmlar Google SRE Workbook'taki çok pencereli yönteme göre (14.4x hızlı, 6x yavaş)."),
+        panel(lay, "stat", "SLI (son 1 saat)", [{"expr": "sli:flow_success:ratio_rate1h", "legendFormat": "{{service}}",
+                                               "instant": True}], 12, 5, PROM,
+              fieldConfig={**pct, "defaults": {**pct["defaults"], **thresholds((None, "red"), (0.995, "orange"),
+                                                                                (0.999, "green"))["defaults"]}},
+              options={"colorMode": "background", "graphMode": "none", "textMode": "value_and_name"}),
+        panel(lay, "stat", "Kalan hata bütçesi (30 gün)",
+              [{"expr": "clamp_min(slo:error_budget_remaining:ratio_30d, 0)", "legendFormat": "{{service}}",
+                "instant": True}], 12, 5, PROM,
+              fieldConfig={**pct, "defaults": {**pct["defaults"], **thresholds((None, "red"), (0.25, "orange"),
+                                                                                (0.5, "green"))["defaults"]}},
+              options={"colorMode": "background", "graphMode": "none", "textMode": "value_and_name"}),
+        panel(lay, "timeseries", "SLI (5 dk ortalama)", [{"expr": "sli:flow_success:ratio_rate5m",
+                                                        "legendFormat": "{{service}}"}], 12, 8, PROM, fieldConfig=pct),
+        panel(lay, "timeseries", "Burn rate (1 sa pencere; 14.4 = hızlı yanma eşiği)",
+              [{"expr": "(1 - sli:flow_success:ratio_rate1h) / on(service) (1 - frr_slo_objective)",
+                "legendFormat": "{{service}}"}], 12, 8, PROM),
+        panel(lay, "table", "Firewall akış matrisi (beklenenden sapanlar üstte)",
+              [{"expr": "sort(frr_flow_ok)", "instant": True, "format": "table"}], 24, 9, PROM,
+              transformations=[{"id": "organize", "options": {"excludeByName": {"Time": True, "__name__": True,
+                                                                               "instance": True, "job": True},
+                                                            "renameByName": {"Value": "beklenen gibi"}}}]),
+        panel(lay, "timeseries", "Firewall drop (paket/sn)",
+              [{"expr": "rate(frr_fw_drop_packets_total[2m])", "legendFormat": "{{device}}"}], 12, 8, PROM),
+        panel(lay, "table", "Aktif alarmlar",
+              [{"expr": 'ALERTS{alertstate="firing"}', "instant": True, "format": "table"}], 12, 8, PROM,
+              transformations=[{"id": "organize", "options": {"excludeByName": {"Time": True, "__name__": True,
+                                                                               "Value": True, "alertstate": True}}}]),
+    ]
+    return dashboard("agentnetops-slo", "AgentNetOps · SLO ve hata bütçesi", ps, refresh="15s", time_from="now-6h")
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for d in (topology(), network(), agents()):
+    for d in (topology(), network(), agents(), logs(), slo()):
         (OUT / f"{d['uid']}.json").write_text(json.dumps(d, ensure_ascii=False, indent=2))
         print("yazıldı:", d["uid"])

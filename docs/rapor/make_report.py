@@ -109,10 +109,9 @@ def harmful_runs():
 
 
 def check_count() -> int:
-    import yaml
-    exp = yaml.safe_load((Path(__file__).resolve().parents[2] / "lab" / "intent.yaml").read_text())["expected"]
-    return (len(exp["ospf_full_neighbors"]) + len(exp["bgp_established"]) + len(exp["default_route_on"])
-            + len(exp.get("default_nexthops", {})) + len(exp["reachability"]) + len(exp.get("paths", [])))
+    from agentnetops.intent import Intent
+    from agentnetops.validation.checks import planned_checks
+    return planned_checks(Intent.load(Path(__file__).resolve().parents[2] / "lab" / "banka" / "intent.yaml"))
 
 
 def frac(t):
@@ -160,7 +159,7 @@ def build(out: Path) -> None:
         ["localhost:3000 · Grafana → Ajanlar ve deneyler", "Yakalama oranı, yakalayan katman, senaryo doğrulama, araç çağrıları"],
         ["localhost:50080 · Containerlab graph", "Topoloji çizimi (canlı sağlık değil)"],
         ["localhost:9090/alerts · Prometheus", "Hangi alarm kuralı ateşlendi"],
-        ["Sunucu: " + code("agentnetops check"), f"{nchk} testi anında koşar · " + code("docker exec -it clab-agentnetops-r1 vtysh")],
+        ["Sunucu: " + code("agentnetops check"), f"{nchk} testi anında koşar · " + code("docker exec -it clab-banka-core1 vtysh")],
     ], [6.3 * cm, W - 6.3 * cm]))
 
     s.append(P("3 · Sonuç A: senaryo doğrulama (ajan denenmeden önce senaryonun kendisi)", h2))

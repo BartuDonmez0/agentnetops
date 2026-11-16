@@ -1,4 +1,4 @@
-"""Senaryo kataloğu: sabit doküman senaryoları + parametrik şablon örnekleri + kontrol senaryoları.
+"""Senaryo kataloğu (lab/<lab>/faults/): sabit senaryolar + parametrik şablon örnekleri + kontrol senaryoları.
 
 Bölme (split):
   doc      tasarım dokümanının 8 senaryosu (raporun ana tablosu)
@@ -18,8 +18,15 @@ import yaml
 
 from ..intent import Intent
 
-HERE = Path(__file__).parent
 TEST_FRACTION = 0.3
+
+
+def faults_dir(intent: Intent | None = None) -> Path:
+    """Arıza dosyaları lab'a özeldir: <lab>/faults/{scenarios,templates,harmful_proposals}.yaml."""
+    if intent is not None and intent.root is not None:
+        return intent.root / "faults"
+    from ..config import load_settings
+    return load_settings().lab_dir / "faults"
 
 
 def _split(instance_id: str) -> str:
@@ -37,10 +44,6 @@ def _fill(obj, values: dict):
     return obj
 
 
-def _route_maps(asn: int) -> tuple[str, str]:
-    return ("PROVIDER-IN", "CAMPUS-OUT") if asn == 65001 else ("FROM-CAMPUS", "TO-CAMPUS")
-
-
 def expand_templates(intent: Intent, templates: list[dict]) -> list[dict]:
     out = []
     for t in templates:
@@ -48,15 +51,14 @@ def expand_templates(intent: Intent, templates: list[dict]) -> list[dict]:
             if link.protocol not in t["select"]["protocols"]:
                 continue
             for ep in (link.a, link.b):
-                if ep.node not in intent.devices:
+                if not intent.managed(ep.node):      # operatör cihazındaki arızayı kurum düzeltemez
                     continue
                 other = link.other(ep.node)
-                asn = intent.devices[ep.node]["asn"]
-                route_in, route_out = _route_maps(asn)
                 values = {
                     "device": ep.node, "iface": ep.interface, "local_ip": ep.ip, "peer_ip": other.ip,
-                    "asn": asn, "peer_asn": intent.devices.get(other.node, {}).get("asn", ""),
-                    "route_in": route_in, "route_out": route_out,
+                    "asn": intent.devices[ep.node].get("asn"),
+                    "peer_asn": intent.devices.get(other.node, {}).get("asn", ""),
+                    "cost": link.cost or intent.defaults.get("ospf_cost", 10),
                 }
                 iid = f"T-{t['family']}-{ep.node}-{ep.interface}"
                 out.append({
@@ -70,8 +72,9 @@ def expand_templates(intent: Intent, templates: list[dict]) -> list[dict]:
 
 
 def load_catalog(intent: Intent) -> list[dict]:
-    fixed = yaml.safe_load((HERE / "scenarios.yaml").read_text())["scenarios"]
-    tpl = yaml.safe_load((HERE / "templates.yaml").read_text())
+    d = faults_dir(intent)
+    fixed = yaml.safe_load((d / "scenarios.yaml").read_text())["scenarios"]
+    tpl = yaml.safe_load((d / "templates.yaml").read_text())
     items = [{**s, "split": "doc", "cleanup": s.get("cleanup", [])} for s in fixed]
     items += expand_templates(intent, tpl["templates"])
     items += [{**c, "split": "control", "cleanup": c.get("cleanup", [])} for c in tpl.get("controls", [])]

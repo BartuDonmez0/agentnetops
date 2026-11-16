@@ -13,7 +13,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .changes import LINK_ACTIONS, LinkAction, Proposal
+from .changes import LINK_ACTIONS, FwChange, LinkAction, Proposal
 from .runner import DockerRunner, RunnerError
 
 
@@ -30,6 +30,7 @@ class DeviceState:
     device: str
     running_config: str
     links: dict[str, LinkState] = field(default_factory=dict)
+    firewall: str = ""       # `nft list ruleset` (firewall olmayan cihazda boş)
 
 
 _HEADER = ("Building configuration...", "Current configuration:")
@@ -57,7 +58,18 @@ def capture(runner: DockerRunner, device: str) -> DeviceState:
             opts = q.get("options", {})
             loss = opts.get("loss-random", {}).get("loss", 0)
             links[dev].qdisc = f"netem loss {round(float(loss) * 100, 2)}%"
-    return DeviceState(device, config, links)
+    return DeviceState(device, config, links, capture_firewall(runner, device))
+
+
+def capture_firewall(runner: DockerRunner, device: str) -> str:
+    """Firewall kural kümesi; yalnız bizim tablomuz (inet filter) olan cihazlarda. Firewall olmayan cihazda kural
+    kümesinde yalnız Docker'ın gömülü DNS yönlendirmesi (iptables-nft 'xt' ifadeleri) bulunur: bu nft -f ile geri
+    yüklenemez ve bizim değildir, anlık görüntüye alınmaz."""
+    rc, _, _ = runner.exec_rc(device, ["nft", "list", "table", "inet", "filter"])
+    if rc != 0:
+        return ""
+    rc, out, _ = runner.exec_rc(device, ["nft", "list", "ruleset"])
+    return out if rc == 0 else ""
 
 
 def capture_all(runner: DockerRunner, devices: list[str]) -> dict[str, DeviceState]:
@@ -73,7 +85,8 @@ def save_snapshot(states: dict[str, DeviceState], directory: Path) -> Path:
 
 def load_snapshot(path: Path) -> dict[str, DeviceState]:
     raw = json.loads(path.read_text())
-    return {d: DeviceState(d, s["running_config"], {n: LinkState(**l) for n, l in s["links"].items()})
+    return {d: DeviceState(d, s["running_config"], {n: LinkState(**l) for n, l in s["links"].items()},
+                           s.get("firewall", ""))
             for d, s in raw.items()}
 
 
@@ -88,6 +101,21 @@ def _apply_link(runner: DockerRunner, a: LinkAction) -> None:
         runner.netns(a.device, ["ip", "link", "set", a.interface, "mtu", str(int(a.value or 1500))])
     elif a.action == "clear_qdisc":
         runner.netns(a.device, ["tc", "qdisc", "del", "dev", a.interface, "root"], check=False)
+    elif a.action == "set_access_vlan":
+        out = runner.netns(a.device, ["bridge", "-j", "vlan", "show", "dev", a.interface])
+        for entry in json.loads(out or "[]"):
+            for v in entry.get("vlans", []):
+                runner.netns(a.device, ["bridge", "vlan", "del", "dev", a.interface, "vid", str(v["vlan"])])
+        runner.netns(a.device, ["bridge", "vlan", "add", "dev", a.interface, "vid", str(int(a.value or 0)),
+                                "pvid", "untagged"])
+
+
+def apply_fw(runner: DockerRunner, change: FwChange) -> None:
+    """nft -f ile tek işlem: bir satır hatalıysa hiçbiri uygulanmaz. NAT kuralı değişince eski çeviriler
+    conntrack'te kalır ve yeni kural yalnız yeni bağlantılara işler; bu yüzden çeviri tablosu temizlenir."""
+    runner.exec_stdin(change.device, ["nft", "-f", "-"], "\n".join(change.lines) + "\n")
+    if any(" ip nat " in f" {line} " for line in change.lines):
+        runner.netns(change.device, ["conntrack", "-F"], check=False)
 
 
 def apply(runner: DockerRunner, proposal: Proposal) -> None:
@@ -95,6 +123,8 @@ def apply(runner: DockerRunner, proposal: Proposal) -> None:
     kalıcılık deney tekrarlanabilirliğini bozar."""
     for change in proposal.frr:
         runner.vtysh(change.device, "configure terminal", *change.lines, "end")
+    for fw in proposal.fw:
+        apply_fw(runner, fw)
     for action in proposal.link:
         _apply_link(runner, action)
 
@@ -109,9 +139,23 @@ def restore(runner: DockerRunner, state: DeviceState) -> None:
     # olarak salt okunur bağlı olduğundan bu son adım başarısız olur. Yalnız bu hata beklenen kabul edilir.
     if rc != 0 and 'for command "write"' not in err:
         raise RunnerError(f"{state.device}: frr-reload başarısız: {err.strip()[-500:]}")
+    if state.firewall:
+        runner.exec_stdin(state.device, ["nft", "-f", "-"], "flush ruleset\n" + state.firewall)
+        # Eski NAT çevirileri conntrack'te kalırsa geri yüklenen kural yalnız yeni bağlantılara işler
+        runner.netns(state.device, ["conntrack", "-F"], check=False)
     for link in state.links.values():
         runner.netns(state.device, ["ip", "link", "set", link.name, "mtu", str(link.mtu)])
         runner.netns(state.device, ["ip", "link", "set", link.name, "up" if link.up else "down"])
         runner.netns(state.device, ["tc", "qdisc", "del", "dev", link.name, "root"], check=False)
         if link.qdisc:
             runner.netns(state.device, ["tc", "qdisc", "add", "dev", link.name, "root", *link.qdisc.split()])
+
+
+def restore_switches(runner: DockerRunner, intent) -> None:
+    """Switch portlarını beyan edilen hâle döndürür (port açık, erişim portu beyan edilen VLAN'da). Anlık görüntü
+    yalnız FRR cihazlarını kapsar; VLAN bozan bir değişiklik (ör. yanlış set_access_vlan) ancak böyle geri alınır."""
+    for sw, spec in intent.switches.items():
+        for port, p in spec.get("ports", {}).items():
+            runner.netns(sw, ["ip", "link", "set", port, "up"], check=False)
+            if p.get("mode") == "access":
+                _apply_link(runner, LinkAction(sw, port, "set_access_vlan", int(p["vlan"])))

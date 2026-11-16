@@ -1,0 +1,9 @@
+#!/bin/sh
+# Kablolu 802.1X istemcisi (EAP-TLS). Kimlik doğrulayıcı henüz hazır değilse (ör. switch yeni açıldı) istemci
+# işletim sistemlerinin yaptığı gibi yeniden dener; doğrulanmış oturuma dokunmaz.
+ifc=${1:-eth1}
+wpa_supplicant -B -D wired -i "$ifc" -c /etc/wpa_supplicant/wpa_supplicant.conf
+while :; do
+    sleep 10
+    wpa_cli -i "$ifc" status | grep -q '^EAP state=SUCCESS' || wpa_cli -i "$ifc" reassociate >/dev/null
+done

@@ -106,7 +106,7 @@ def versions_table(runs) -> str:
 
 def tokens() -> dict:
     today = dt.date.today()
-    intent = Intent.load(ROOT / "lab" / "intent.yaml")
+    intent = Intent.load(ROOT / "lab" / "banka" / "intent.yaml")
     cat = load_catalog(intent)
     split = [c["split"] for c in cat]
     runs = harmful_runs(RUNS)

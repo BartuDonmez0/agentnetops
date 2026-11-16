@@ -1,0 +1,21 @@
+# Banka A ağ cihazları: yönetim SSH'si. Genel müdürlük/veri merkezi cihazlarında yalnız OOB (mgmt VRF), şube
+# cihazlarında yalnız loopback (bant içi). ListenAddress cihaz açılışında verilir. Parola AAA'da (PAM → RADIUS).
+Port 22
+AddressFamily inet
+PermitRootLogin no
+UsePAM yes
+KbdInteractiveAuthentication yes
+PasswordAuthentication no
+PubkeyAuthentication no
+PermitEmptyPasswords no
+AllowGroups frrvty
+MaxAuthTries 3
+LoginGraceTime 20
+ClientAliveInterval 300
+ClientAliveCountMax 2
+AllowTcpForwarding no
+X11Forwarding no
+PrintMotd no
+Banner /etc/ssh/banner
+SyslogFacility AUTH
+LogLevel VERBOSE

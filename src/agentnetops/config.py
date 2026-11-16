@@ -49,8 +49,8 @@ def load_settings() -> Settings:
     _load_env_file(REPO_ROOT / ".env")  # yerel geliştirme için; git'e girmez
     return Settings(
         state_dir=state_dir,
-        lab_dir=Path(os.environ.get("AGENTNETOPS_LAB_DIR", REPO_ROOT / "lab")),
-        lab_name=os.environ.get("AGENTNETOPS_LAB", "agentnetops"),
+        lab_dir=Path(os.environ.get("AGENTNETOPS_LAB_DIR", REPO_ROOT / "lab" / "banka")),
+        lab_name=os.environ.get("AGENTNETOPS_LAB", "banka"),
         llm_base_url=os.environ.get("LLM_BASE_URL", "https://api.deepseek.com"),
         llm_model=os.environ.get("LLM_MODEL", ""),
         llm_api_key=os.environ.get("LLM_API_KEY") or os.environ.get("DEEPSEEK_API_KEY", ""),

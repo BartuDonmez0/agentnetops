@@ -1,0 +1,28 @@
+#!/usr/sbin/nft -f
+flush ruleset
+
+define OMURGA   = { eth1, eth2 }
+define PERSONEL = eth3.10
+define MISAFIR  = eth3.20
+define IC_AG    = 10.0.0.0/8
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        iifname $MISAFIR tcp dport { 22, 179, 2601, 2604, 2605 } drop
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        ct state established,related accept
+        ct state invalid drop
+
+        iifname $MISAFIR ip daddr $IC_AG drop comment "misafir wifi -> ic ag yasak"
+        iifname $MISAFIR oifname $OMURGA accept comment "misafir -> internet"
+        ip protocol icmp accept
+
+        iifname $PERSONEL oifname $OMURGA accept comment "personel -> internet, subeler, veri merkezi (dc firewall denetler)"
+
+        counter log prefix "FW-IC DROP " group 1 drop
+    }
+}

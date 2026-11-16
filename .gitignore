@@ -11,6 +11,9 @@ dist/
 build/
 # containerlab çalışma dizinleri
 lab/clab-*/
+# containerlab çalışma dizini (lab CA anahtarı, envanter): her kurulumda yeniden üretilir
+lab/*/clab-*/
+lab/*/runtime/
 .clab*
 *.bak
 /runs/

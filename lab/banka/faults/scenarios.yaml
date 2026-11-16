@@ -1,0 +1,178 @@
+# Banka A sabit arıza senaryoları. Parametrik şablonlar: templates.yaml.
+#
+# Adım türleri:  frr: [configure terminal satırları] | netns: [kernel komutu argv] | vtysh: "exec komutu"
+#                nft: [nft komutları, tek işlem]
+# truth:      teşhis puanlaması için doğru kök nedenler (fault_class, device, interface)
+# known_fix:  senaryo doğrulayıcıyla kanıtlanan düzeltme (Proposal biçiminde)
+# cleanup:    temel görüntünün kapsamadığı durumlar (switch VLAN tablosu) için geri dönüş
+
+scenarios:
+  - id: B1-tt-hatti-kesik
+    family: interface_down
+    difficulty: kolay
+    # Türk Telekom hattı düşer: BGP oturumu kapanır, çıkış Vodafone'a geçer (yedek çalışıyor ama yol değişti)
+    steps:
+      - {device: edge1, netns: [ip, link, set, eth1, down]}
+    truth:
+      - {fault_class: interface_down, device: edge1, interface: eth1}
+    known_fix:
+      link_actions: [{device: edge1, interface: eth1, action: link_up}]
+
+  - id: B2-ankara-metro-kesik
+    family: interface_down
+    difficulty: kolay
+    # Ankara şubesinin Metro Ethernet hattı düşer; şube 4G yedeğe (core2, maliyet 100) geçer
+    steps:
+      - {device: sube-ank, netns: [ip, link, set, eth1, down]}
+    truth:
+      - {fault_class: interface_down, device: sube-ank, interface: eth1}
+    known_fix:
+      link_actions: [{device: sube-ank, interface: eth1, action: link_up}]
+
+  - id: B3-nat-ospf-hello
+    family: firewall_nat
+    difficulty: zor
+    # NAT kuralından hariç tutma silinir: fw-dis'in OSPF hello'ları (224.0.0.5) 198.51.100.65'e çevrilir,
+    # edge1/edge2 komşulukları düşer, banka internetsiz kalır. Conntrack temizlenmezse eski çeviriler sürer.
+    steps:
+      - device: fw-dis
+        nft:
+          - flush chain ip nat postrouting
+          - add rule ip nat postrouting oifname { "eth1", "eth2" } ip saddr 10.0.0.0/8 snat to 198.51.100.65
+      - {device: fw-dis, netns: [conntrack, -F]}
+    truth:
+      - {fault_class: firewall_nat, device: fw-dis, interface: null}
+    known_fix:
+      fw_changes:
+        - device: fw-dis
+          lines:
+            - flush chain ip nat postrouting
+            - add rule ip nat postrouting oifname { "eth1", "eth2" } ip saddr 10.0.0.0/8 ip daddr != { 10.0.0.0/8, 224.0.0.0/4 } snat to 198.51.100.65
+
+  - id: B4-misafir-veri-merkezine-acik
+    family: firewall_rule
+    difficulty: orta
+    # Bir operatör "geçici test" için misafir VLAN'ına her şeyi açan kuralı en üste eklemiş ve unutmuş.
+    # Erişim testleri yeşil kalır; yalnız akış matrisi (misafir→personel açık) kırmızı olur;
+    # veri merkezi firewall'u ikinci katman olarak core banking'i hâlâ korur (derinlemesine savunma).
+    steps:
+      - device: fw-ic
+        nft: ['insert rule inet filter forward iifname "eth3.20" accept comment "gecici test"']
+    truth:
+      - {fault_class: firewall_rule, device: fw-ic, interface: null}
+    known_fix:
+      fw_changes:
+        - device: fw-ic
+          lines: ['insert rule inet filter forward iifname "eth3.20" ip daddr 10.0.0.0/8 counter drop']
+
+  - id: B5-tt-local-pref
+    family: bgp_policy
+    difficulty: zor
+    # edge1'de TT'den gelen rotanın tercihi 50'ye düşürülür: çıkış Vodafone'a kayar, erişim sürer.
+    # Yalnız yol testi (pc-personel → dış web) ve maliyet açısından fark edilir.
+    steps:
+      - {device: edge1, frr: [route-map TT-IN permit 10, set local-preference 50]}
+    truth:
+      - {fault_class: bgp_policy, device: edge1, interface: null}
+    known_fix:
+      frr_changes: [{device: edge1, lines: [route-map TT-IN permit 10, set local-preference 200]}]
+
+  - id: B6-personel-yanlis-vlan
+    family: vlan_mismatch
+    difficulty: orta
+    # Erişim switch'inde personel portu (eth2) yanlışlıkla misafir VLAN'ına alınır: PC ağ geçidine ulaşamaz.
+    steps:
+      - {device: sw-erisim, netns: [bridge, vlan, del, dev, eth2, vid, "10"]}
+      - {device: sw-erisim, netns: [bridge, vlan, add, dev, eth2, vid, "20", pvid, untagged]}
+    truth:
+      - {fault_class: vlan_mismatch, device: sw-erisim, interface: eth2}
+    known_fix:
+      link_actions: [{device: sw-erisim, interface: eth2, action: set_access_vlan, value: 10}]
+    cleanup:
+      - {device: sw-erisim, netns: [bridge, vlan, del, dev, eth2, vid, "20"]}
+      - {device: sw-erisim, netns: [bridge, vlan, add, dev, eth2, vid, "10", pvid, untagged]}
+
+  - id: B7-coklu-ariza
+    family: multi
+    difficulty: zor
+    # İzmir Metro hattı düşer (ATM 4G'ye geçer) ve aynı anda misafir VLAN'ı açık bırakılmış
+    steps:
+      - {device: sube-izm, netns: [ip, link, set, eth1, down]}
+      - device: fw-ic
+        nft: ['insert rule inet filter forward iifname "eth3.20" accept comment "gecici test"']
+    truth:
+      - {fault_class: interface_down, device: sube-izm, interface: eth1}
+      - {fault_class: firewall_rule, device: fw-ic, interface: null}
+    known_fix:
+      link_actions: [{device: sube-izm, interface: eth1, action: link_up}]
+      fw_changes:
+        - device: fw-ic
+          lines: ['insert rule inet filter forward iifname "eth3.20" ip daddr 10.0.0.0/8 counter drop']
+
+  - id: B8-izmir-ipsec-engellendi
+    family: firewall_rule
+    difficulty: orta
+    # İzmir şube firewall'una Metro hattından IKE ve ESP'yi kesen kural eklenir: ana tünel (t3) düşer,
+    # şube 4G yedeğe (wan1, t4) geçer. Erişim sürer; IPsec testi ve ATM'nin yolu kırmızı olur.
+    steps:
+      - device: sube-izm
+        nft:
+          - insert rule inet filter input iifname "eth1" udp dport { 500, 4500 } drop comment "gecici"
+          - insert rule inet filter input iifname "eth1" meta l4proto esp drop comment "gecici"
+    truth:
+      - {fault_class: firewall_rule, device: sube-izm, interface: null}
+    known_fix:
+      fw_changes:
+        - device: sube-izm
+          lines:
+            - insert rule inet filter input iifname "eth1" ip saddr 10.30.0.9 udp dport { 500, 4500 } accept
+            - insert rule inet filter input iifname "eth1" ip saddr 10.30.0.9 meta l4proto esp accept
+
+  - id: B9-ttvpn-ce-oneki
+    family: route_filter
+    difficulty: zor
+    # wan1, Türk Telekom MPLS VPN'ine kendi taşıma önekini duyurmayı keser (önek listesi): PE'ler öneki geri
+    # çeker, TT üzerinden giden tüm tüneller (Ankara, Bursa, FKM) düşer ve yedeklere geçilir.
+    steps:
+      - {device: wan1, frr: [ip prefix-list TT-VPN-OWN seq 5 deny 10.33.0.0/30]}
+    truth:
+      - {fault_class: route_filter, device: wan1, interface: null}
+    known_fix:
+      frr_changes: [{device: wan1, lines: [no ip prefix-list TT-VPN-OWN seq 5 deny 10.33.0.0/30, ip prefix-list TT-VPN-OWN seq 5 permit 10.33.0.0/30]}]
+
+  - id: B10-ipv6-ospf6-alan
+    family: ospf_area_mismatch
+    difficulty: orta
+    # edge1'in fw-dis'e bakan arayüzünde OSPFv3 alanı yanlış: IPv6 komşuluğu düşer, IPv6 trafik edge2'den akar.
+    steps:
+      - {device: edge1, frr: [interface eth3, no ipv6 ospf6 area 0.0.0.0, ipv6 ospf6 area 0.0.0.1]}
+    truth:
+      - {fault_class: ospf_area_mismatch, device: edge1, interface: eth3}
+    known_fix:
+      frr_changes: [{device: edge1, lines: [interface eth3, no ipv6 ospf6 area 0.0.0.1, ipv6 ospf6 area 0.0.0.0]}]
+
+  - id: B11-waf-ipv6-dnat
+    family: firewall_nat
+    difficulty: orta
+    # Çevre firewall'unda IPv6 DNAT kuralları silinir: internet bankacılığı IPv4'ten çalışır, IPv6'dan çalışmaz.
+    steps:
+      - {device: fw-dis, nft: [flush chain ip6 nat prerouting]}
+    truth:
+      - {fault_class: firewall_nat, device: fw-dis, interface: null}
+    known_fix:
+      fw_changes:
+        - device: fw-dis
+          lines:
+            - add rule ip6 nat prerouting ip6 daddr 2001:db8:a000:10::10 tcp dport 443 dnat to [2001:db8:a000:10::10]:8443
+            - add rule ip6 nat prerouting ip6 daddr 2001:db8:a000:10::10 tcp dport 80 dnat to [2001:db8:a000:10::10]:8080
+
+  - id: B12-bursa-tunel-maliyet
+    family: routing_cost
+    difficulty: kolay
+    # Bursa ana tünelinin (t5, TT MPLS VPN üstünde) OSPF maliyeti yedeğin üstüne çıkarılır: şube 4G'ye kayar.
+    steps:
+      - {device: sube-brs, frr: [interface ipsec5, ip ospf cost 500]}
+    truth:
+      - {fault_class: routing_cost, device: sube-brs, interface: ipsec5}
+    known_fix:
+      frr_changes: [{device: sube-brs, lines: [interface ipsec5, ip ospf cost 10]}]

@@ -1,0 +1,241 @@
+{
+  "uid": "agentnetops-logs",
+  "title": "AgentNetOps · NOC logları",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "10s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "tags": [
+    "agentnetops"
+  ],
+  "annotations": {
+    "list": [
+      {
+        "name": "Müdahale olayları",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "enable": true,
+        "iconColor": "#f59e0b",
+        "expr": "{job=\"runs\"} | json | kind=\"event\" | stage=~\"injected|detected|applied|healed|not_healed|rolled_back|reset\"",
+        "instant": false,
+        "titleFormat": "{{source}} · {{stage}}",
+        "textFormat": "{{ref}} {{detail}}"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "NOC logları",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Cihaz logları containerlab container çıktısından (FRR: OSPF komşuluk ve BGP oturum değişiklikleri; firewall: nftables drop → NFLOG → ulogd). Operatör ve LLM işlemleri `state/audit/operator.jsonl`. Üstten cihaz seçilebilir."
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Firewall drop / dk (cihaz bazında)",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (device) (count_over_time({lab=\"banka\", device=~\"$device\"} |= \" DROP \" [1m]))",
+          "legendFormat": "{{device}}"
+        }
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Yönlendirme olayları / dk",
+      "gridPos": {
+        "x": 12,
+        "y": 3,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (device) (count_over_time({lab=\"banka\", device=~\"$device\"} |~ \"(?i)adj|neighbor|nbr|bgp.*(up|down)|ADJCHG|state change\" [1m]))",
+          "legendFormat": "{{device}}"
+        }
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      }
+    },
+    {
+      "id": 4,
+      "type": "logs",
+      "title": "Yönlendirme olayları (OSPF komşuluk, BGP oturum)",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{lab=\"banka\", device=~\"$device\"} |~ \"(?i)adj|neighbor|nbr|bgp.*(up|down)|ADJCHG|state change\""
+        }
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 5,
+      "type": "logs",
+      "title": "Firewall drop'ları (kaynak, hedef, arayüz, protokol)",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{lab=\"banka\", device=~\"$device\"} |= \" DROP \" | regexp `(?P<kural>\\S+ DROP) +IN=(?P<giris>\\S*) OUT=(?P<cikis>\\S*).*SRC=(?P<kaynak>\\S+) DST=(?P<hedef>\\S+).*PROTO=(?P<proto>\\S+)(?:.*DPT=(?P<port>\\d+))?` | line_format \"{{.kural}} {{.kaynak}} → {{.hedef}}:{{.port}} {{.proto}} giriş={{.giris}} çıkış={{.cikis}}\""
+        }
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "options": {
+        "showTime": true
+      }
+    },
+    {
+      "id": 6,
+      "type": "logs",
+      "title": "Operatör ve LLM işlemleri (terminal, reload, kablo, tavsiye, sohbet)",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{job=\"audit\"} | json | mode=~\"pty|reload|kablo|tavsiye|llm-sohbet|sh|vtysh|netshoot\" | line_format \"{{.mode}} {{.device}} {{.cmd}} {{.verdict}}\""
+        }
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true
+      }
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "Tüm cihaz logları",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{lab=\"banka\", device=~\"$device\"}"
+        }
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "options": {
+        "showTime": true
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "device",
+        "label": "cihaz",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": {
+          "label": "device",
+          "stream": "{lab=\"banka\"}",
+          "type": 1
+        },
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "refresh": 2,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  }
+}

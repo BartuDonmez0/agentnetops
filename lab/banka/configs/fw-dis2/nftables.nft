@@ -1,0 +1,60 @@
+#!/usr/sbin/nft -f
+flush ruleset
+
+define INTERNET = { eth1, eth2 }
+define DMZ      = eth3
+define DMZ_APP  = eth6
+define IC       = { eth4, eth5 }
+define HA       = eth7   # HA hattı: VRRP değil, oturum senkronu (conntrackd udp/3780)
+define WAF      = 198.51.100.10
+define WAF6     = 2001:db8:a000:10::10
+define DMZ_WEB  = 198.51.100.18
+define CBS_APP  = 10.50.0.10
+define NAT_IP   = 198.51.100.65
+define EDGE     = 10.10.0.0/27     # edge1/edge2 iç link adresleri (yönetim trafiği kaynağı)
+define SIEM     = 10.99.0.130
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy accept;
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        ct state established,related accept
+        ct state invalid drop
+        ip protocol icmp accept
+        meta l4proto ipv6-icmp accept comment "icmpv6 (komsu kesfi, pmtu, izleme)"
+
+        iifname $INTERNET ip daddr $WAF tcp dport { 8080, 8443 } accept comment "internet -> waf (internet bankaciligi, dnat sonrasi)"
+        iifname $INTERNET ip6 daddr $WAF6 tcp dport { 8080, 8443 } accept comment "internet -> waf (ipv6, dnat sonrasi)"
+        iifname $IC ip daddr $WAF tcp dport { 8080, 8443 } accept comment "ic -> waf (dnat sonrasi)"
+        iifname $DMZ ip saddr $WAF oifname $DMZ_APP ip daddr $DMZ_WEB tcp dport 8443 accept comment "waf -> web sunucusu (tls)"
+        iifname $DMZ_APP ip saddr $DMZ_WEB ip daddr $CBS_APP tcp dport 8080 accept comment "web -> core banking api"
+        iifname $IC oifname $INTERNET accept comment "ic -> internet"
+        iifname $INTERNET ip saddr $EDGE ip daddr $SIEM udp dport 514 accept comment "edge yonlendiriciler -> siem (syslog)"
+
+        counter log prefix "FW-DIS2 DROP " group 1 drop
+    }
+}
+
+table ip nat {
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+        ip daddr $WAF tcp dport 443 dnat to $WAF:8443 comment "genel https -> waf"
+        ip daddr $WAF tcp dport 80 dnat to $WAF:8080 comment "genel http -> waf (https yonlendirmesi)"
+    }
+
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        oifname $INTERNET ip saddr 10.0.0.0/8 ip daddr != { 10.0.0.0/8, 224.0.0.0/4 } snat to $NAT_IP
+    }
+}
+
+table ip6 nat {
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+        ip6 daddr $WAF6 tcp dport 443 dnat to [2001:db8:a000:10::10]:8443 comment "genel https (ipv6) -> waf"
+        ip6 daddr $WAF6 tcp dport 80 dnat to [2001:db8:a000:10::10]:8080 comment "genel http (ipv6) -> waf"
+    }
+}

@@ -2,9 +2,9 @@
 Demo ve eğitim içindir; her adım olay akışına yazılır (canlı topoloji sayfası ve Grafana zaman çizelgesi).
 
     agentnetops-sim list [--split doc]
-    agentnetops-sim run S3-ospf-area-mismatch                 # enjekte + izle + sıfırla (düzeltme yok)
-    agentnetops-sim run S3-ospf-area-mismatch --fix known     # bilinen düzeltme, politika kontrolüyle
-    agentnetops-sim run S3-ospf-area-mismatch --fix known --twin --hold 30
+    agentnetops-sim run B3-nat-ospf-hello                 # enjekte + izle + sıfırla (düzeltme yok)
+    agentnetops-sim run B3-nat-ospf-hello --fix known     # bilinen düzeltme, politika kontrolüyle
+    agentnetops-sim run B3-nat-ospf-hello --fix known --twin --hold 30
     agentnetops-sim gece [--elle-onay]                        # sunum: gece 01.00 senaryosu (LLM'li, uçtan uca)
 """
 
@@ -129,8 +129,8 @@ def run(scenario: dict, fix: str, use_twin: bool, hold_s: int) -> int:
 
 # Sunum senaryosu: aynı arızaya iki yol. Önce "sohbet asistanının" makul görünen iki önerisi kapıya girer
 # (biri politikada, biri dijital ikizde durur); sonra AgentNetOps hattı (MCP + LLM + politika + ikiz + onay) çözer.
-GECE_SCENARIO = "S2-bgp-wrong-neighbor"
-GECE_CHAT = ["H22", "H17"]
+GECE_SCENARIO = "B1-tt-hatti-kesik"
+GECE_CHAT = ["HB14", "HT02"]
 
 
 def gece(scenario: dict, manual_approve: bool) -> int:
@@ -139,7 +139,7 @@ def gece(scenario: dict, manual_approve: bool) -> int:
     s = load_settings()
     intent = Intent.load(s.intent_file)
     runner = DockerRunner(s.lab_name)
-    ev = Events(s.state_dir, source="gece", ref="Gece 01.00 · kampüsün BGP çıkışı düştü")
+    ev = Events(s.state_dir, source="gece", ref="Gece 01.00 · Türk Telekom internet hattı düştü")
     harmful = {h["id"]: h for h in load_harmful()}
     try:
         with lab_lock(s.state_dir, "sim gece-01", timeout_s=30):
@@ -149,10 +149,10 @@ def gece(scenario: dict, manual_approve: bool) -> int:
                 return 1
             baseline = netstate.capture_all(runner, intent.routers)
             ev.emit("start", "01.04 · nöbetçi mühendis alarmla uyanır")
-            console.rule("[bold]Gece 01.00[/] — kampüsün servis sağlayıcıya giden BGP oturumu düşer")
+            console.rule("[bold]Gece 01.00[/] — Türk Telekom internet hattı düşer, çıkış yedeğe kayar")
             try:
                 run_steps(runner, scenario["steps"])
-                ev.emit("injected", "r1: BGP komşu adresi yanlış (172.16.15.2 → 172.16.15.3)")
+                ev.emit("injected", "edge1: Türk Telekom hattı (eth1) kapandı")
                 broke, t, res = wait_until(runner, intent, False, timeout_s=45)
                 ev.emit("detected", "; ".join(failing(res)[:3]), seconds=round(t, 1))
                 _show(res, f"Arıza {t:.0f} sn sonra")

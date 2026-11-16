@@ -56,10 +56,10 @@ async def main() -> None:
     async def tries(s):
         rows = []
         cases = [
-            ("izinli okuma", "show_command", {"device": "r1", "command": "ospf_neighbors"}),
-            ("izin listesi dışı komut", "show_command", {"device": "r1", "command": "configure terminal"}),
+            ("izinli okuma", "show_command", {"device": "core1", "command": "ospf_neighbors"}),
+            ("izin listesi dışı komut", "show_command", {"device": "core1", "command": "configure terminal"}),
             ("serbest metinle enjeksiyon", "show_command",
-             {"device": "r1", "command": "interface_detail", "params": {"interface": "eth1; reboot"}}),
+             {"device": "core1", "command": "interface_detail", "params": {"interface": "eth1; reboot"}}),
             ("yönetim dışı cihaz", "show_command", {"device": "host-sunucu", "command": "interfaces"}),
             ("teşhis rolünden yazma denemesi", "apply_config", {"proposal": {}, "approval_id": "x"}),
         ]

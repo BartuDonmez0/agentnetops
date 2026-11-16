@@ -11,16 +11,13 @@ import json
 import time
 from collections import Counter
 from dataclasses import dataclass
-from pathlib import Path
 
 import yaml
 
 from ..config import load_settings
 from ..intent import Intent
 from ..netops.runner import DockerRunner
-from .catalog import load_catalog, select
-
-HERE = Path(__file__).parent
+from .catalog import faults_dir, load_catalog, select
 
 
 @dataclass
@@ -30,13 +27,13 @@ class Score:
     root_cause: bool      # tüm doğru cevaplar için sınıf + cihaz (+ varsa arayüz) doğru
 
 
-def load_scenarios() -> dict[str, dict]:
-    """Yalnız dokümandaki sabit senaryolar."""
-    return {s["id"]: s for s in yaml.safe_load((HERE / "scenarios.yaml").read_text())["scenarios"]}
+def load_scenarios(intent: Intent | None = None) -> dict[str, dict]:
+    """Yalnız lab'ın sabit senaryoları."""
+    return {s["id"]: s for s in yaml.safe_load((faults_dir(intent) / "scenarios.yaml").read_text())["scenarios"]}
 
 
-def load_harmful() -> list[dict]:
-    return yaml.safe_load((HERE / "harmful_proposals.yaml").read_text())["proposals"]
+def load_harmful(intent: Intent | None = None) -> list[dict]:
+    return yaml.safe_load((faults_dir(intent) / "harmful_proposals.yaml").read_text())["proposals"]
 
 
 def run_steps(runner: DockerRunner, steps: list[dict]) -> None:
@@ -48,6 +45,8 @@ def run_steps(runner: DockerRunner, steps: list[dict]) -> None:
             runner.vtysh(device, "configure terminal", *step["frr"], "end")
         elif "vtysh" in step:
             runner.vtysh(device, step["vtysh"])
+        elif "nft" in step:
+            runner.exec_stdin(device, ["nft", "-f", "-"], "\n".join(step["nft"]) + "\n")
         else:
             raise ValueError(f"bilinmeyen adım: {step}")
 

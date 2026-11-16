@@ -1,0 +1,55 @@
+#!/usr/sbin/nft -f
+flush ruleset
+
+define OMURGA     = { eth1, eth2 }
+define UYGULAMA   = eth3.50
+define VERITABANI = eth3.51
+define KART       = eth3.52
+define SWIFT      = eth3.53
+define YONETIM    = eth3.99
+define LOG        = eth4
+define ALTYAPI    = eth3.98
+define CBS_APP    = 10.50.0.10
+define CBS_DB     = 10.51.0.10
+define KART_OTR   = 10.52.0.10
+define SWIFT_GW   = 10.53.0.10
+define JUMP       = 10.99.0.10
+define AAA        = 10.99.0.20
+define SUBE_YON   = { 10.32.0.0/16, 10.255.10.0/24 }   # sube/fkm tunel ve loopback adresleri
+define SIEM       = 10.99.0.130
+define INFRA      = 10.98.0.10
+define DR_DB      = 10.40.1.10
+define DMZ_WEB    = 198.51.100.18
+define PERSONEL   = 10.20.10.0/24
+define SUBE_GISE  = 10.30.0.0/22
+define ATM_AG     = 10.30.8.0/21
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy accept;
+        iifname { "mgmt", "mgmt0" } tcp dport 22 accept comment "oob yonetim (mgmt vrf)"
+        iifname != $YONETIM tcp dport { 22, 2601, 2604, 2605 } drop
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        ct state established,related accept
+        ct state invalid drop
+        ip protocol icmp accept
+
+        iifname $OMURGA ip saddr { $PERSONEL, $SUBE_GISE, $DMZ_WEB } ip daddr $CBS_APP tcp dport 8080 accept comment "kullanici, sube ve dmz -> core banking"
+        iifname $OMURGA ip saddr $ATM_AG ip daddr $KART_OTR tcp dport 8583 accept comment "atm -> kart otorizasyon"
+        iifname $UYGULAMA ip saddr $CBS_APP ip daddr $CBS_DB tcp dport 5432 accept comment "uygulama -> veritabani"
+        iifname $UYGULAMA ip saddr $CBS_APP ip daddr $KART_OTR tcp dport 8583 accept comment "uygulama -> kart"
+        iifname $UYGULAMA ip saddr $CBS_APP ip daddr $SWIFT_GW tcp dport 443 accept comment "back office -> swift"
+        iifname $YONETIM ip saddr $JUMP ip daddr $CBS_DB tcp dport 5432 accept comment "dba oturumu (pam)"
+        iifname $YONETIM ip saddr $JUMP ip daddr $SWIFT_GW tcp dport 443 accept comment "swift operatoru (pam)"
+        iifname $VERITABANI ip saddr $CBS_DB ip daddr $DR_DB tcp dport 5432 accept comment "replikasyon -> fkm"
+        oifname $LOG ip daddr $SIEM udp dport 514 accept comment "syslog -> siem"
+        iifname $OMURGA ip saddr $SUBE_YON ip daddr $AAA udp dport { 1812, 1813 } accept comment "sube cihazlari -> aaa (radius)"
+        iifname $YONETIM ip saddr $JUMP oifname $OMURGA ip daddr $SUBE_YON tcp dport 22 accept comment "jump -> sube cihazlari (ssh, bant ici)"
+        oifname $ALTYAPI ip daddr $INFRA meta l4proto { tcp, udp } th dport { 53, 123 } accept comment "ic dns ve ntp"
+
+        counter log prefix "FW-DC DROP " group 1 drop
+    }
+}

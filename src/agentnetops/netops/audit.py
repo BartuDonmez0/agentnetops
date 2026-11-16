@@ -1,4 +1,5 @@
 """Denetim kaydı: her araç çağrısı zaman, rol, araç, parametre, sonuç ve süreyle JSONL'e yazılır.
+Satırlar hash zinciriyle bağlıdır (chain.py): sonradan değiştirilen ya da silinen kayıt doğrulamada yakalanır.
 Deney analizinde (token, araç sayısı, reddedilen çağrılar) da bu dosya kullanılır."""
 
 from __future__ import annotations
@@ -9,6 +10,8 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import chain
+
 
 class AuditLog:
     def __init__(self, path: Path, role: str, run_id: str | None = None):
@@ -18,9 +21,8 @@ class AuditLog:
         path.parent.mkdir(parents=True, exist_ok=True)
 
     def write(self, **record) -> None:
-        record = {"ts": time.time(), "role": self.role, "run_id": self.run_id, **record}
-        with self.path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        chain.append(self.path, json.loads(json.dumps(
+            {"ts": time.time(), "role": self.role, "run_id": self.run_id, **record}, ensure_ascii=False, default=str)))
 
     @contextmanager
     def call(self, tool: str, params: dict):

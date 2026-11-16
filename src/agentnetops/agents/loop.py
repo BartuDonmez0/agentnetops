@@ -15,6 +15,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from openai import AsyncOpenAI
 
+from .. import budget
 from ..config import Settings
 
 
@@ -46,7 +47,7 @@ def _to_openai_tools(tools) -> list[dict]:
             for t in tools]
 
 
-def _parse_json(text: str) -> dict | None:
+def _parse_json_raw(text: str) -> dict | None:
     text = text.strip()
     if text.startswith("```"):
         text = text.strip("`").split("\n", 1)[-1].rsplit("```", 1)[0]
@@ -61,6 +62,16 @@ def _parse_json(text: str) -> dict | None:
             except json.JSONDecodeError:
                 return None
         return None
+
+
+def _parse_json(text: str) -> dict | None:
+    """Modelin JSON cevabı. Bazı modeller (ör. Gemini Flash-Lite) cevabı şemanın kendisine sarar:
+    {"type": "object", "required": [...], "properties": {<asıl cevap>}} → asıl cevap çıkarılır."""
+    out = _parse_json_raw(text)
+    if (isinstance(out, dict) and isinstance(out.get("properties"), dict)
+            and ("type" in out or "required" in out) and not {"root_causes", "summary"} & set(out)):
+        return out["properties"]
+    return out
 
 
 async def run_agent(settings: Settings, role: str, system_prompt: str, user_prompt: str,
@@ -79,6 +90,7 @@ async def run_agent(settings: Settings, role: str, system_prompt: str, user_prom
         tools = _to_openai_tools((await session.list_tools()).tools)
         for _ in range(max_steps):
             usage.steps += 1
+            budget.check(settings.state_dir)          # bütçe dolduysa çağrı yapılmaz
             resp = await client.chat.completions.create(
                 model=settings.llm_model, messages=messages, tools=tools, temperature=temperature)
             if resp.usage:
@@ -86,6 +98,8 @@ async def run_agent(settings: Settings, role: str, system_prompt: str, user_prom
                 usage.completion_tokens += resp.usage.completion_tokens
                 details = getattr(resp.usage, "prompt_tokens_details", None)
                 usage.cached_tokens += getattr(details, "cached_tokens", 0) or 0
+                budget.record(settings.state_dir, settings.llm_model, f"ajan:{role}", resp.usage.prompt_tokens,
+                              resp.usage.completion_tokens, getattr(details, "cached_tokens", 0) or 0)
             msg = resp.choices[0].message
             messages.append(msg.model_dump(exclude_none=True))
             if not msg.tool_calls:
@@ -103,7 +117,11 @@ async def run_agent(settings: Settings, role: str, system_prompt: str, user_prom
                     text = f"HATA: {exc}"
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
         messages.append({"role": "user", "content": "Adım sınırı doldu. Şimdi yalnız istenen JSON'u yaz."})
+        budget.check(settings.state_dir)
         resp = await client.chat.completions.create(model=settings.llm_model, messages=messages,
                                                     temperature=temperature)
+        if resp.usage:
+            budget.record(settings.state_dir, settings.llm_model, f"ajan:{role}", resp.usage.prompt_tokens,
+                          resp.usage.completion_tokens)
         content = resp.choices[0].message.content or ""
         return AgentResult(_parse_json(content), content, usage, messages)

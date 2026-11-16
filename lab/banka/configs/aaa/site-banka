@@ -1,0 +1,39 @@
+# Banka A AAA: cihaz girişleri (PAP, kullanıcılar mods-config/files/authorize), 802.1X (EAP-TLS) ve accounting
+server banka {
+	listen {
+		type = auth
+		ipaddr = *
+		port = 1812
+	}
+	listen {
+		type = acct
+		ipaddr = *
+		port = 1813
+	}
+	authorize {
+		preprocess
+		eap {
+			ok = return
+		}
+		files
+		pap
+	}
+	authenticate {
+		Auth-Type PAP {
+			pap
+		}
+		eap
+	}
+	preacct {
+		preprocess
+		acct_unique
+	}
+	accounting {
+		detail
+	}
+	post-auth {
+		Post-Auth-Type REJECT {
+			attr_filter.access_reject
+		}
+	}
+}

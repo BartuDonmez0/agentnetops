@@ -1,0 +1,19 @@
+#!/bin/sh
+# PAM → RADIUS (RFC 2865/2866), pam_exec çağırır. auth: Access-Request (PAP), acct: oturum Start/Stop.
+# Sunucu ve VRF /etc/raddb/client.conf'ta; paylaşılan anahtar /etc/raddb/secret (lab kurulurken üretilir).
+# Message-Authenticator her istekte (Blast-RADIUS, CVE-2024-3596: sunucu onsuz isteği reddeder).
+. /etc/raddb/client.conf
+run() { if [ -n "$RADIUS_VRF" ]; then ip vrf exec "$RADIUS_VRF" "$@"; else "$@"; fi; }
+nas=$(hostname)
+case "$1" in
+auth)
+    pass=$(tr -d '\000')
+    printf 'User-Name = "%s"\nUser-Password = "%s"\nNAS-Identifier = "%s"\nService-Type = Administrative-User\nCalling-Station-Id = "%s"\nMessage-Authenticator = 0x00\n' \
+        "$PAM_USER" "$pass" "$nas" "$PAM_RHOST" |
+        run radclient -q -t 2 -r 2 -S /etc/raddb/secret "$RADIUS_SERVER:1812" auth ;;
+acct)
+    [ "$PAM_TYPE" = open_session ] && st=Start || st=Stop
+    printf 'User-Name = "%s"\nAcct-Status-Type = %s\nAcct-Session-Id = "%s"\nNAS-Identifier = "%s"\nCalling-Station-Id = "%s"\n' \
+        "$PAM_USER" "$st" "$nas-$PPID" "$nas" "$PAM_RHOST" |
+        run radclient -q -t 2 -r 1 -S /etc/raddb/secret "$RADIUS_SERVER:1813" acct ;;
+esac

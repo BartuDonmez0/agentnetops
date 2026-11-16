@@ -2,7 +2,7 @@
 # Arka plan servislerini kalıcı yapar: systemd kullanıcı birimleri (sudo gerekmez, linger ile açılışta kalkar).
 #   scripts/install-services.sh            # kur ve başlat (tmux oturumları varsa kapatılır)
 #   scripts/install-services.sh status     # durum
-#   scripts/install-services.sh remove     # kaldır (tmux düzenine dönmek için scripts/after-reboot.sh)
+#   scripts/install-services.sh remove     # birimleri kaldır
 #
 # Birimler:
 #   agentnetops-lab.service       (oneshot) izleme yığını + test ağı temiz kurulum; açılışta bir kez
@@ -76,7 +76,7 @@ EOF
   unit exporter "exporter" "$ROOT/.venv/bin/agentnetops-exporter"
   unit listen "Alertmanager webhook" "$ROOT/.venv/bin/agentnetops listen"
   unit viewer "operasyon konsolu" "$ROOT/.venv/bin/agentnetops-viewer"
-  unit graph "containerlab graph" "/usr/bin/containerlab graph -t lab/topology.clab.yml --srv 127.0.0.1:50080"
+  unit graph "containerlab graph" "/usr/bin/containerlab graph -t lab/banka/topology.clab.yml --srv 127.0.0.1:50080"
   systemctl --user daemon-reload
 
   # tmux düzeninden geçiş: aynı portları tutan oturumları kapat
@@ -85,7 +85,7 @@ EOF
   done
   # Test ağı zaten ayaktaysa şimdi sıfırlama yapma (deney sürüyor olabilir); yalnız açılışta çalışsın
   systemctl --user enable agentnetops-lab.service
-  if docker ps --format '{{.Names}}' | grep -q '^clab-agentnetops-r1$'; then
+  if docker ps --format '{{.Names}}' | grep -q '^clab-banka-core1$'; then
     echo "   test ağı ayakta: agentnetops-lab bu sefer atlandı (açılışta çalışacak)"
   else
     systemctl --user start agentnetops-lab.service

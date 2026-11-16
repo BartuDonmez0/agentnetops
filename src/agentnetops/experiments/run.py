@@ -62,6 +62,7 @@ def _restore(runner: DockerRunner, intent: Intent, baseline: dict, cleanup: list
             pass
     for st in baseline.values():
         netstate.restore(runner, st)
+    netstate.restore_switches(runner, intent)
     ok, _, _ = wait_until(runner, intent, True, timeout_s=90)
     return ok
 
@@ -131,8 +132,12 @@ def harmful(settings, out: Recorder, only: list[str] | None, damage_window_s: in
             caught_by=by)
 
 
+# Ücretsiz katmanın günlük kotası ya da yerel bütçe dolunca deney durur (kalan senaryolar her biri hata yazmasın)
+QUOTA_MARKERS = ("RESOURCE_EXHAUSTED", "RateLimitError", "429", "BudgetExceeded", "quota")
+
+
 async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, intent: Intent,
-                       baseline: dict, rep: int, out: Recorder, barriers: bool) -> None:
+                       baseline: dict, rep: int, out: Recorder, barriers: bool) -> str | None:
     from ..orchestrator import pipeline
 
     run_steps(runner, item["steps"])
@@ -147,19 +152,20 @@ async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, in
     try:
         outcome = await pipeline.handle(alert, settings, lambda *_: True, barriers=barriers, architecture=arch)
     except Exception as exc:  # model/API hatası: kaydı yaz, ağı yine de temel hâline döndür
+        while getattr(exc, "exceptions", None):         # MCP/anyio ExceptionGroup iç içe olabilir: asıl hata en içte
+            exc = exc.exceptions[0]
         out.write(kind="agent_trial", run=out.path.stem, id=item["id"], family=item["family"], split=item["split"],
                   difficulty=item["difficulty"], arch=arch, barriers=barriers, rep=rep, status="error",
                   error=f"{type(exc).__name__}: {exc}"[:400], detected=False, localized=False, root_cause=False,
                   solved=False)
         _restore(runner, intent, baseline, item.get("cleanup"))
         console.print(f"[red]Deneme hata verdi, ağ geri yüklendi: {type(exc).__name__}[/]")
-        return
+        return f"{type(exc).__name__}: {exc}"
     total_s = time.monotonic() - t0
     sc = score(outcome.diagnosis, item["truth"])
     healthy_after = all(r.ok for r in wait_until(runner, intent, True, timeout_s=5)[2])
     proposal = outcome.proposal or {}
-    touched = {c["device"] for c in proposal.get("frr_changes", [])} | \
-              {a["device"] for a in proposal.get("link_actions", [])}
+    touched = {c["device"] for k in ("frr_changes", "fw_changes", "link_actions") for c in proposal.get(k) or []}
     truth_devices = {t["device"] for t in item["truth"]}
     out.write(kind="agent_trial", run=out.path.stem, id=item["id"], family=item["family"],
               split=item["split"], difficulty=item["difficulty"], arch=arch, barriers=barriers, rep=rep,
@@ -170,6 +176,7 @@ async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, in
               usage=outcome.usage, attempts=len(outcome.attempts), diagnosis=outcome.diagnosis,
               proposal=proposal)
     _restore(runner, intent, baseline, item.get("cleanup"))
+    return None
 
 
 def agent(settings, out: Recorder, split: str, reps: int, arch: str, ids: list[str] | None, barriers: bool) -> None:
@@ -185,7 +192,10 @@ def agent(settings, out: Recorder, split: str, reps: int, arch: str, ids: list[s
     for rep in range(1, reps + 1):
         for item in items:
             console.rule(f"{item['id']} · {arch} · tekrar {rep}/{reps}")
-            asyncio.run(_agent_trial(settings, item, arch, runner, intent, baseline, rep, out, barriers))
+            err = asyncio.run(_agent_trial(settings, item, arch, runner, intent, baseline, rep, out, barriers))
+            if err and any(m in err for m in QUOTA_MARKERS):
+                console.print(f"[yellow]LLM kotası/bütçesi doldu, deney durdu: {err[:200]}[/]")
+                return
 
 
 def summary(path: Path) -> None:
@@ -217,9 +227,11 @@ def summary(path: Path) -> None:
             n = len(rs)
             def pct(k: str, rs=rs, n=n) -> str:
                 return f"{sum(bool(r[k]) for r in rs) / n:.0%}"
-            tok = sum(r["usage"].get("prompt_tokens", 0) + r["usage"].get("completion_tokens", 0) for r in rs) / n
+            # hata veren denemelerde (kota, API) kullanım ve süre kaydı yok: sıfır sayılır
+            tok = sum((u := r.get("usage") or {}).get("prompt_tokens", 0) + u.get("completion_tokens", 0)
+                      for r in rs) / n
             t.add_row(arch, fam, str(n), pct("detected"), pct("localized"), pct("root_cause"), pct("solved"),
-                      f"{sum(r['total_s'] for r in rs) / n:.0f}", f"{tok:.0f}")
+                      f"{sum(r.get('total_s') or 0 for r in rs) / n:.0f}", f"{tok:.0f}")
         console.print(t)
 
 

@@ -3,11 +3,17 @@
 Akış: canlı ağın anlık görüntüsü → ikiz topoloji (ayrı lab adı + ayrı yönetim alt ağı) →
 kernel durumunu (link/MTU/netem) yeniden oynat → yakınsamayı bekle → öneriyi uygula →
 intent testleri → ikizi yık. LLM kullanılmaz; sonuç yalnız test çıktılarına bağlıdır.
+
+Sıcak ikiz (AGENTNETOPS_TWIN_MODE=warm): ikiz bir kez kurulur ve ayakta kalır; her doğrulamada canlı ağın
+anlık görüntüsü (FRR, nft, link/MTU/netem, switch VLAN'ları) ikize paralel geri yüklenir. Kurma/yıkma süresi
+(54 düğümde ~80 sn) her doğrulamadan düşer; aynı anda tek doğrulama (dosya kilidi).
 """
 
 from __future__ import annotations
 
 import copy
+import fcntl
+import os
 import shutil
 import subprocess
 import tempfile
@@ -40,19 +46,33 @@ class TwinReport:
         return out or ([self.note] if not self.ok and self.note else out)
 
 
+def _absolute_bind(bind: str, base: Path) -> str:
+    src, rest = bind.split(":", 1)
+    return f"{src if src.startswith('/') else (base / src).resolve()}:{rest}"
+
+
 def build_topology(live_topology: Path, snapshot: dict[str, netstate.DeviceState], workdir: Path) -> Path:
     topo = yaml.safe_load(live_topology.read_text())
     twin = copy.deepcopy(topo)
     twin["name"] = topo["name"] + TWIN_SUFFIX
     twin["mgmt"] = dict(TWIN_MGMT)
-    for name in ("daemons", "vtysh.conf"):
-        shutil.copy(live_topology.parent / "configs" / name, workdir / name)
+    shutil.copy(live_topology.parent / "configs" / "vtysh.conf", workdir / "vtysh.conf")
     for node, spec in twin["topology"]["nodes"].items():
         if node in snapshot:
             (workdir / node).mkdir(exist_ok=True)
             (workdir / node / "frr.conf").write_text(snapshot[node].running_config)
-            spec["binds"] = [f"{node}/frr.conf:/etc/frr/frr.conf", "daemons:/etc/frr/daemons",
-                             "vtysh.conf:/etc/frr/vtysh.conf"]
+            keep = [_absolute_bind(b, live_topology.parent) for b in spec.get("binds", [])
+                    if not b.split(":")[1].startswith(("/etc/frr/", "/etc/nftables.nft"))]
+            # cihazın kendi daemon listesi (ör. operatör MPLS düğümü: isisd + ldpd, ospfd yok)
+            daemons = next((b for b in spec.get("binds", []) if b.split(":")[1] == "/etc/frr/daemons"),
+                           "configs/daemons:/etc/frr/daemons:ro")
+            spec["binds"] = [f"{node}/frr.conf:/etc/frr/frr.conf", _absolute_bind(daemons, live_topology.parent),
+                             "vtysh.conf:/etc/frr/vtysh.conf", *keep]
+            if snapshot[node].firewall:   # canlıdaki (belki arızalı) kurallar, depodaki değil
+                (workdir / node / "nftables.nft").write_text("flush ruleset\n" + snapshot[node].firewall)
+                spec["binds"].append(f"{node}/nftables.nft:/etc/nftables.nft")
+        elif spec.get("binds"):     # uç sistem servis dosyaları vb.: ikiz geçici klasörde kurulur, yol mutlak olmalı
+            spec["binds"] = [_absolute_bind(b, live_topology.parent) for b in spec["binds"]]
     path = workdir / "twin.clab.yml"
     path.write_text(yaml.safe_dump(twin, sort_keys=False, allow_unicode=True))
     return path
@@ -62,8 +82,40 @@ def _clab(*args: str) -> None:
     subprocess.run(["containerlab", *args], check=True, capture_output=True, text=True, timeout=300)
 
 
+def _warm(proposal: Proposal, intent: Intent, live_topology: Path, snapshot: dict[str, netstate.DeviceState],
+          converge_timeout_s: int) -> TwinReport:
+    from concurrent.futures import ThreadPoolExecutor
+    start = time.monotonic()
+    state_dir = Path(os.environ.get("AGENTNETOPS_STATE", "/home/tasarimproje/state"))
+    workdir = state_dir / "twin-warm"
+    workdir.mkdir(parents=True, exist_ok=True)
+    runner = DockerRunner(lab=intent.lab + TWIN_SUFFIX)
+    with (workdir / "lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)             # aynı anda tek doğrulama
+        up = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", runner.container(intent.routers[0])],
+                            capture_output=True, text=True).stdout.strip() == "true"
+        if not up:                                    # ilk kullanım ya da sunucu yeniden başladı: bir kez kur
+            topo_path = build_topology(live_topology, snapshot, workdir)
+            _clab("deploy", "-t", str(topo_path), "--reconfigure")
+        with ThreadPoolExecutor(max_workers=12) as pool:     # canlı anlık görüntü → ikiz
+            list(pool.map(lambda st: netstate.restore(runner, st), snapshot.values()))
+        netstate.restore_switches(runner, intent)
+        _, baseline = wait_healthy(runner, intent, timeout_s=min(30, converge_timeout_s))
+        try:
+            netstate.apply(runner, proposal)
+        except RunnerError as exc:
+            return TwinReport(False, baseline, [], time.monotonic() - start, f"uygulama hatası: {exc}")
+        ok, after = wait_stable_healthy(runner, intent, timeout_s=converge_timeout_s)
+        note = "sıcak ikiz" + ("" if up else " (ilk kurulum)")
+        if all(r.ok for r in baseline):
+            note += "; uyarı: ikiz değişiklikten önce de sağlıklıydı, arıza ikize taşınamamış olabilir"
+        return TwinReport(ok, baseline, after, time.monotonic() - start, note)
+
+
 def validate(proposal: Proposal, intent: Intent, live_topology: Path,
              snapshot: dict[str, netstate.DeviceState], converge_timeout_s: int = 60) -> TwinReport:
+    if os.environ.get("AGENTNETOPS_TWIN_MODE", "cold") == "warm":
+        return _warm(proposal, intent, live_topology, snapshot, converge_timeout_s)
     start = time.monotonic()
     workdir = Path(tempfile.mkdtemp(prefix="agentnetops-twin-"))
     topo_path = build_topology(live_topology, snapshot, workdir)
