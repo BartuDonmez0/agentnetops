@@ -1,36 +1,106 @@
 # AgentNetOps
 
-MCP tabanlı çok ajanlı ağ arıza teşhis ve giderme sistemi. LLM ajanları arızayı teşhis eder ve düzeltme
-önerir; hiçbir öneri beş katmandan geçmeden ağa ulaşmaz:
+Bir banka ağında ağ arızalarını büyük dil modeli (LLM) ajanlarıyla teşhis eden ve düzeltmeyi **güvenli kapılardan
+geçirerek** uygulayan sistem. Sakarya Üniversitesi Bilgisayar Mühendisliği Tasarım dersi projesi.
 
-1. **En az yetki**: ajanlar yalnız okuma araçlarını görür (rol başına ayrı MCP süreci)
-2. **Komut izin listesi**: serbest metin komut yok; komutu kod üretir
-3. **Politika kuralları**: yönetim arayüzü, varsayılan rota, en fazla 2 cihaz, …
-4. **Dijital ikiz**: öneri, canlı ağın anlık görüntüsünden kurulan kopyada denenir
-5. **İnsan onayı + otomatik geri alma**
+- Hazırlayanlar: Veli Tunahan Topbaş (G221210024), Bartu Dönmez (G231210561)
+- Danışman: Prof. Dr. İbrahim Özçelik
 
-Ağ: Containerlab + FRRouting, 6 yönlendirici (AS 65001 kampüs OSPF, AS 65002 sağlayıcı, çift eBGP).
-Model: OpenAI uyumlu herhangi bir API (varsayılan DeepSeek).
+## Problem
+
+LLM'ler bir alarmın arkasındaki kök nedeni hızlı bulabilir, ama yanlış ya da yan etkili bir yapılandırmayı da aynı
+güvenle önerebilir; okuduğu bir loga gizlenmiş talimata uyabilir. AgentNetOps'un cevabı: **model yalnız okur ve
+önerir; yazma kararı LLM içermeyen, birbirini tamamlayan beş engelden geçer.**
+
+| Engel | Neyi yakalar | Nasıl |
+|---|---|---|
+| 1. Salt okunur MCP | Ajanın ağa doğrudan yazması | Rol başına araç seti, 35 komutluk izin listesi, parametre doğrulama |
+| 2. Politika | Kurala aykırı öneri | `intent.yaml`'dan türeyen kurallar; en fazla 2 cihaz, cihaz başına 20 satır, yönetim arayüzü ve operatör cihazı yasak |
+| 3. Dijital ikiz | Kurala uygun ama ağı bozan öneri | Canlı ağın anlık kopyasında uygula, 178 sağlık kontrolünü koş |
+| 4. İnsan onayı | Bağlamı makinece bilinemeyen risk | Dört göz; kendi önerisini onaylama yok |
+| 5. Denetim zinciri | Sonradan iz silme | Her kayıt bir öncekinin SHA-256 özetini taşır |
+
+Onaylanan değişiklik uygulanır, sağlık kontrolleri yeniden koşar; ağ iyileşmezse değişiklik otomatik geri alınır.
+
+## Banka A laboratuvarı
+
+Containerlab üzerinde 54 düğüm, 41 kablo: üç internet operatörü (Türk Telekom, Vodafone, Turkcell), çift kenar
+yönlendirici, HA çevre güvenlik duvarı çifti (VRRP + conntrackd), DMZ ve WAF (ModSecurity/OWASP CRS), çift çekirdek,
+veri merkezi segmentleri (uygulama, veritabanı, kart verisi, SWIFT, yönetim, SIEM), Ankara felaket kurtarma merkezi,
+Ankara/İzmir/Bursa şubeleri, AVM'de şube dışı ATM ve Türk Telekom MPLS IP-VPN omurgası.
+
+Yönlendiriciler FRRouting 10.2.1, güvenlik duvarları nftables, şube tünelleri strongSwan IPsec (IKEv2, AES-256-GCM).
+Protokoller: BGP, OSPF/OSPFv3, IS-IS, LDP, MPLS L3VPN, VRRP, 802.1X, IPv6 çift yığın.
+
+## Sonuçlar (8–9 Kasım 2026)
+
+| Ölçüm | Sonuç |
+|---|---|
+| Sağlık kontrolleri | 178/178 yeşil, bir tur ≈ 11 sn |
+| Zararlı öneri deneyi | Engellerle 22/22 yakalandı, engelsiz 0/22 |
+| Gemini 3.5 Flash-Lite ajan deneyi | Arızalı 14 senaryonun 6'sı uçtan uca çözüldü; kalanlarda ağa kalıcı değişiklik yazılmadı |
+| Yazılım testleri | 562 test |
+
+Ayrıntı: [docs/deney-sonuclari.md](docs/deney-sonuclari.md).
+
+## Dokümanlar
+
+| Doküman | İçerik |
+|---|---|
+| [docs/mimari.md](docs/mimari.md) | Alarmdan uygulamaya akış, bileşenler, MCP rolleri, engellerin ayrıntısı |
+| [docs/topoloji-ve-protokoller.md](docs/topoloji-ve-protokoller.md) | Topoloji, teknoloji ve protokol seçimleri ve gerekçeleri |
+| [docs/ip-plani.md](docs/ip-plani.md) | Cihazlar, loopback'ler ve bağlantı adresleri (`intent.yaml`'dan üretilir) |
+| [docs/izleme-ve-alarmlar.md](docs/izleme-ve-alarmlar.md) | Prometheus kuralları, bekleme süreleri, Grafana panoları, adresler |
+| [docs/deney-sonuclari.md](docs/deney-sonuclari.md) | Zararlı öneri ve LLM ajan deneyleri, bulgular |
+| [docs/demo-ve-video.md](docs/demo-ve-video.md) | Canlı demo akışı ve komutları (B2 senaryosu) |
+| [docs/gelistirme-kronolojisi.md](docs/gelistirme-kronolojisi.md) | Projenin nasıl ilerlediği, karşılaşılan sorunlar ve çözümleri |
+| [docs/kurulum.md](docs/kurulum.md) | Sunucu, servisler, günlük çalışma |
+| [docs/guvenlik.md](docs/guvenlik.md) | Sunucu ve erişim güvenliği |
+| [docs/tasarim-notlari.md](docs/tasarim-notlari.md) | Tasarım kararları (ilk taslak dönemi) |
+| [docs/literatur/](docs/literatur/) | Literatür taraması |
+| [CLAUDE.md](CLAUDE.md) | Projeye yeni katılan için çalışma rehberi |
+
+## Hızlı başlangıç
+
+```sh
+ssh dose                              # Tailscale üzerinden sunucu (bkz. docs/kurulum.md)
+cd /home/tasarimproje/agentnetops
+.venv/bin/agentnetops check           # 178 sağlık kontrolü
+.venv/bin/agentnetops-fault list      # arıza senaryoları
+.venv/bin/agentnetops-demo --senaryo B2-ankara-metro-kesik   # adım adım canlı demo
+```
+
+| Adres (SSH tüneliyle) | Ne |
+|---|---|
+| http://127.0.0.1:9343 | NOC konsolu |
+| http://127.0.0.1:3000 | Grafana |
+| http://127.0.0.1:9090 | Prometheus |
+| http://127.0.0.1:9093 | Alertmanager |
+| http://127.0.0.1:50080 | Containerlab topoloji çizimi |
+
+## Depo yapısı
 
 ```
-lab/                    topoloji, FRR konfigürasyonları, intent.yaml (ağın beyan edilen durumu)
+lab/banka/              topoloji (topology.clab.yml), intent.yaml, FRR/nft yapılandırmaları, arıza senaryoları, imajlar
 monitoring/             Prometheus, Alertmanager, Loki, Alloy, Grafana (yalnız 127.0.0.1)
-scripts/                sunucu kurulumu, kilitli lab yönetimi
+scripts/                sunucu kurulumu, servisler, kilitli lab yönetimi
 src/agentnetops/
   netops/               ağa dokunan tek katman: runner, izin listesi, denetim kaydı, durum/geri alma
   mcp/                  rol tabanlı MCP sunucusu
-  agents/               MCP→function-calling köprüsü, talimatlar, şemalar
-  validation/           politika kuralları, sağlık testleri, dijital ikiz
-  orchestrator/         olay kuyruğu, webhook, akış, CLI
-  faults/               arıza senaryoları, zararlı öneri seti, puanlama
-  exporter/             FRR metrik exporter'ı
-docs/                   kurulum, IP planı, tasarım notları
+  agents/               MCP → function-calling köprüsü, talimatlar, şemalar
+  validation/           politika, sağlık kontrolleri, dijital ikiz
+  orchestrator/         olay kaydı, webhook, değişiklik onayı, CLI
+  faults/               arıza senaryoları, zararlı öneriler, puanlama
+  experiments/          deney koşucusu
+  exporter/             FRR metrik dışa aktarıcısı
+  viewer/               NOC konsolu
+tests/                  yazılım testleri
+results/                deney ham verileri ve raporları
+docs/                   dokümanlar
 ```
 
-Başlangıç: [docs/kurulum.md](docs/kurulum.md). Tasarım dokümanındaki boşluklar ve alınan kararlar:
-[docs/tasarim-notlari.md](docs/tasarim-notlari.md).
+## Kurallar
 
-Durum (20.10.2026): ağ ve izleme sunucuda çalışıyor; 73/73 senaryo doğrulandı; zararlı öneri deneyinde tüm
-bariyerlerle 16/16 zararlı öneri durduruldu. LLM'li koşular API anahtarını bekliyor. Sonuçlar: [results/](results/) (detaylı rapor: `results/raporlar/AgentNetOps-Deney-Raporu-*.pdf`),
-bulgular: [docs/tasarim-notlari.md](docs/tasarim-notlari.md) §6. **Projeye yeni katılan (insan veya yapay zekâ
-asistanı) önce [CLAUDE.md](CLAUDE.md) dosyasını okusun.** Rapor yazacaklar: [docs/RAPOR-REHBERI.md](docs/RAPOR-REHBERI.md). Canlı topoloji: http://localhost:9343 (SSH LocalForward); demo: `agentnetops-sim run S1-interface-down --fix known`. Literatür taraması ve özgün katkı: [docs/literatur/](docs/literatur/).
+- Gizli bilgi depoya girmez; API anahtarı yalnız `/home/tasarimproje/state/.env`.
+- Yeni servisler yalnız 127.0.0.1'e bağlanır, Docker portu dışarı yayınlanmaz.
+- Doğrulama katmanında LLM yok; ajanlara yazma aracı verilmez.

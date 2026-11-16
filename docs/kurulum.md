@@ -19,6 +19,8 @@ Host dose
   LocalForward 9343 127.0.0.1:9343   # canlı topoloji (Grafana panosu da bunu gömer)
   LocalForward 50080 127.0.0.1:50080 # containerlab çizimi
   LocalForward 9090 127.0.0.1:9090   # Prometheus alarmları
+  LocalForward 9093 127.0.0.1:9093   # Alertmanager
+  LocalForward 9342 127.0.0.1:9342   # exporter metrikleri
 ```
 
 - **Kod:** VS Code → Remote-SSH → `dose` → klasör `/home/tasarimproje/agentnetops`.
@@ -50,26 +52,29 @@ Uzun deney partileri tmux'ta: `tmux new -d -s ano-exp /home/tasarimproje/state/b
 cd /home/tasarimproje/agentnetops
 make lab-up           # ortak kilitle (/home/tasarimproje/state/lab.lock); tüm sağlık testleri geçene kadar bekler
 make lab-reset        # temiz ağ
-agentnetops check     # 21 sağlık testi: OSPF, BGP, varsayılan rota, erişim, yol
-docker exec -it clab-agentnetops-r1 vtysh    # cihaza bağlan
+agentnetops check     # 178 sağlık kontrolü (paralel, ≈ 11 sn)
+docker exec -it clab-banka-sube-ank vtysh    # cihaza bağlan (konteyner adları clab-banka-<cihaz>)
 ```
 
 ## 4. Senaryolar ve deneyler
 
 ```sh
-agentnetops-fault list [--split doc|dev|test|control]      # 73 senaryo
-agentnetops-fault inject S3-ospf-area-mismatch               # elle arıza üret
+agentnetops-fault list [--split doc|dev|test|control]      # B1–B12, C0–C2 ve şablon (T-*) senaryoları
+agentnetops-fault inject B2-ankara-metro-kesik               # elle arıza üret
+agentnetops-demo --senaryo B2-ankara-metro-kesik             # adım adım demo (bkz. docs/demo-ve-video.md)
 agentnetops-validate --split doc,control                     # senaryoların kendisini doğrula (4 kontrol)
 agentnetops-exp harmful                                      # zararlı öneri deneyi (LLM gerekmez)
 agentnetops-exp agent --split doc --reps 10                  # LLM'li deney (API anahtarı gerekir)
 agentnetops-exp summary /home/tasarimproje/state/runs/<dosya>.jsonl
 ```
 
-LLM için `/home/tasarimproje/state/.env`:
+LLM için `/home/tasarimproje/state/.env` (OpenAI uyumlu herhangi bir uç nokta; şu an Gemini 3.5 Flash-Lite).
+Anahtar yalnız bu dosyada durur, depoya girmez:
 ```
-DEEPSEEK_API_KEY=...
-LLM_BASE_URL=https://api.deepseek.com
+LLM_API_KEY=...
+LLM_BASE_URL=...
 LLM_MODEL=...
+LLM_BUDGET_USD=...        # isteğe bağlı bütçe sınırı (agentnetops butce)
 ```
 
 ## 5. Nereden ne takip edilir
@@ -83,7 +88,8 @@ LLM_MODEL=...
 ## Sorun giderme
 
 - `permission denied` (docker/containerlab): grup üyeliği için SSH oturumunu kapatıp aç.
-- Lab kilidi: `cat /home/tasarimproje/state/lab.lock` kimin tuttuğunu gösterir.
+- Lab kilidi: `cat /home/tasarimproje/state/lab.lock` kimin tuttuğunu gösterir. `Ctrl+Z` ile duraklatılmış bir
+  demo kilidi tutmaya devam eder: o terminalde `fg` ve menüde `0`.
 - Dashboard boş: `make status` ile exporter'ı, `docker compose -f monitoring/compose.yaml ps` ile yığını kontrol et.
 
 ## Kurulumda bulunan ve düzeltilen sorunlar
@@ -106,7 +112,7 @@ LLM_MODEL=...
 - **Simülasyon:**
   ```sh
   .venv/bin/agentnetops-sim list
-  .venv/bin/agentnetops-sim run S1-interface-down --fix known --hold 30    # enjekte → izle → düzelt → sıfırla
-  .venv/bin/agentnetops-sim run S3-ospf-area-mismatch --fix known --twin   # düzeltmeyi önce ikizde dene
+  .venv/bin/agentnetops-sim run B2-ankara-metro-kesik --fix known --hold 30   # enjekte → izle → düzelt → sıfırla
+  .venv/bin/agentnetops-sim run B12-bursa-tunel-maliyet --fix known --twin  # düzeltmeyi önce ikizde dene
   ```
   Simülasyon, doğrulama ve deneyler ortak lab kilidini alır; kilit tutan kişi topoloji sayfasının başında görünür.
