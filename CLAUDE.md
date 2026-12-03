@@ -1,5 +1,8 @@
 # AgentNetOps · Claude çalışma rehberi
 
+> **Güncel rehber `AGENTS.md`** (Aralık 2026): erişim, açma/kapama, demo, güncel durum ve açık işler orada. Bu dosyanın
+> §6–§10 durum bölümleri Ekim 2026 tarihlidir; çelişkide `AGENTS.md` geçerlidir.
+
 Bu dosya, projeye yeni katılan bir geliştiricinin veya onun yapay zekâ asistanının **hiçbir önceki sohbete
 ihtiyaç duymadan** devam edebilmesi için yazıldı. Önce bunu, sonra `docs/tasarim-notlari.md` §6'yı oku. Rapor yazacaksan: `docs/RAPOR-REHBERI.md`;
 özgün katkı / literatür: `docs/literatur/ikiz-dogrulamali-mtd-literaturu.md`.
