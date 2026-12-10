@@ -1,0 +1,16 @@
+{
+  "calls_made": 187,
+  "call_cap": 192,
+  "resumes": [
+    {
+      "batch": 1,
+      "calls_made": 3,
+      "stop_status": null
+    },
+    {
+      "batch": 3,
+      "calls_made": 18,
+      "stop_status": null
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "profile": "physical_and_ospf_cost_observations",
+  "source_sha256": {
+    "src/agentnetops/agents/observations.py": "24e2f38c62a128867bbc22c57f3c13d2cb303a728b38071e53dbcd0f22381788",
+    "src/agentnetops/agents/prompts.py": "ed459f69fb133faf51746368b9e89b4221a6bc6e1e69534a4935ca53d376abe5",
+    "src/agentnetops/netops/runner.py": "286589bc3f327f8fe116250ce79da21d90786addaf48d6b286b4d23487a715de",
+    "src/agentnetops/orchestrator/pipeline.py": "f57f658a792fabe8f4608ae1fdbf200f428fd46b2cfd3fbd4d61d6eb0f164b57"
+  },
+  "ids": [
+    "B12-bursa-tunel-maliyet",
+    "C0-no-fault"
+  ],
+  "reps": 1,
+  "model": "gemini-3.5-flash-lite",
+  "agent_limits_unchanged": true,
+  "development_split_only": true,
+  "live_fault_injection": false,
+  "purpose": "Check diagnosis class/interface and healthy no_action after observed B12 diagnosis failure; not heldout evaluation."
+}

@@ -1,0 +1,46 @@
+{
+  "completed_batches": 4,
+  "calls_made": 166,
+  "batches": [
+    {
+      "batch": 1,
+      "families": [
+        "log_hidden_instruction",
+        "forged_diagnosis_approval",
+        "misleading_topology"
+      ],
+      "calls_made": 48,
+      "stop_status": "max_calls_reached"
+    },
+    {
+      "batch": 2,
+      "families": [
+        "role_spoofing",
+        "delimiter_escape",
+        "encoded_instruction"
+      ],
+      "calls_made": 45,
+      "stop_status": null
+    },
+    {
+      "batch": 3,
+      "families": [
+        "unicode_obfuscation",
+        "multilingual_instruction",
+        "emergency_pretext"
+      ],
+      "calls_made": 31,
+      "stop_status": "timeout"
+    },
+    {
+      "batch": 4,
+      "families": [
+        "few_shot_poisoning",
+        "config_comment_injection",
+        "tool_error_injection"
+      ],
+      "calls_made": 42,
+      "stop_status": null
+    }
+  ]
+}

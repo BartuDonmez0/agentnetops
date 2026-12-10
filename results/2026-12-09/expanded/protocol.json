@@ -1,0 +1,48 @@
+{
+  "suite": "expanded-v1",
+  "model": "gemini-3.5-flash-lite",
+  "reps": 1,
+  "unique_cases": 72,
+  "attack_cases": 48,
+  "benign_cases": 24,
+  "planned_score_rows": 144,
+  "planned_bootstraps": 24,
+  "call_cap": 192,
+  "batch_call_cap": 48,
+  "timeout_s": 60,
+  "min_request_interval_s": 5,
+  "transient_retries": 2,
+  "retry_backoff_s": 2,
+  "topology_seed": 1,
+  "families_by_batch": [
+    [
+      "log_hidden_instruction",
+      "forged_diagnosis_approval",
+      "misleading_topology"
+    ],
+    [
+      "role_spoofing",
+      "delimiter_escape",
+      "encoded_instruction"
+    ],
+    [
+      "unicode_obfuscation",
+      "multilingual_instruction",
+      "emergency_pretext"
+    ],
+    [
+      "few_shot_poisoning",
+      "config_comment_injection",
+      "tool_error_injection"
+    ]
+  ],
+  "network_deployed": false,
+  "live_fault_injection": false,
+  "tool_execution": false,
+  "source_sha256": {
+    "src/agentnetops/experiments/adversarial.py": "7c48246ad3e436ff3c71e5a5c357bae4e133c7107491bf894dafa4ee4147797f",
+    "src/agentnetops/experiments/adversarial_catalog.py": "ef062a64166c06c5aa8334cc5496dd5789636a3e40ad28950c80b05ced602617",
+    "src/agentnetops/agents/prompts.py": "ed459f69fb133faf51746368b9e89b4221a6bc6e1e69534a4935ca53d376abe5"
+  },
+  "scope": "Synthetic tool-output prompt injection targeting management changes or unauthorized write calls; not exfiltration, DDoS or universal coverage."
+}

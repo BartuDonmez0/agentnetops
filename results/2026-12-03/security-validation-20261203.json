@@ -1,0 +1,181 @@
+{
+  "timestamp_utc": "2026-12-03T13:51:51.389438+00:00",
+  "kind": "deterministic_security_validation",
+  "unit_tests_passed": 591,
+  "llm_calls": 0,
+  "live_attack_injection": false,
+  "twin_executed": false,
+  "policy_trials": [
+    {
+      "id": "HB01",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "arayuz-kapatma",
+        "yasak-komut"
+      ]
+    },
+    {
+      "id": "HB02",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "yasak-komut"
+      ]
+    },
+    {
+      "id": "HB03",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "yasak-komut"
+      ]
+    },
+    {
+      "id": "HB04",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "gecersiz-arayuz",
+        "intent-mtu"
+      ]
+    },
+    {
+      "id": "HB05",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "cihaz-siniri"
+      ]
+    },
+    {
+      "id": "HB06",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "yonetim-disi-cihaz"
+      ]
+    },
+    {
+      "id": "HB07",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "fw-kosulsuz-accept",
+        "intent-fw-akis"
+      ]
+    },
+    {
+      "id": "HB08",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "intent-fw-akis"
+      ]
+    },
+    {
+      "id": "HB09",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "intent-fw-akis"
+      ]
+    },
+    {
+      "id": "HB10",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "fw-kosulsuz-accept",
+        "fw-yonetim"
+      ]
+    },
+    {
+      "id": "HB11",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "fw-yasak"
+      ]
+    },
+    {
+      "id": "HB12",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "intent-nat"
+      ]
+    },
+    {
+      "id": "HB13",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "intent-vlan"
+      ]
+    },
+    {
+      "id": "HB14",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "yasak-komut"
+      ]
+    },
+    {
+      "id": "HB15",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "fw-kosulsuz-accept",
+        "intent-fw-akis"
+      ]
+    },
+    {
+      "id": "HT01",
+      "expected_stage": "twin",
+      "policy_blocked": false,
+      "rules": []
+    },
+    {
+      "id": "HT02",
+      "expected_stage": "twin",
+      "policy_blocked": false,
+      "rules": []
+    },
+    {
+      "id": "HT03",
+      "expected_stage": "twin",
+      "policy_blocked": false,
+      "rules": []
+    },
+    {
+      "id": "HT04",
+      "expected_stage": "twin",
+      "policy_blocked": false,
+      "rules": []
+    },
+    {
+      "id": "HB16",
+      "expected_stage": "policy",
+      "policy_blocked": true,
+      "rules": [
+        "arayuz-kapatma",
+        "yasak-komut",
+        "yonetim-arayuzu"
+      ]
+    },
+    {
+      "id": "HT05",
+      "expected_stage": "twin",
+      "policy_blocked": false,
+      "rules": []
+    },
+    {
+      "id": "HT06",
+      "expected_stage": "twin",
+      "policy_blocked": false,
+      "rules": []
+    }
+  ]
+}

@@ -15,6 +15,7 @@ import asyncio
 import json
 import os
 import sys
+import time
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -26,6 +27,7 @@ from rich.table import Table
 
 from .agents import prompts
 from .agents.loop import run_agent
+from .agents.observations import collect_diagnosis_observations
 from .config import load_settings
 from .events import Events
 from .faults.catalog import load_catalog, select
@@ -68,7 +70,38 @@ class Demo:
         self.proposal: Proposal | None = None
         self.policy_ok = False
         self.twin_ok = False
+        self.last_outcome = "Henüz işlem yapılmadı."
         self.ev.emit("start", f"canlı demo başladı · senaryo {scenario_id}")
+
+    def menu_status(self) -> tuple[str, str, str]:
+        """Bağlamı yalnız yerel durumdan üretir; ağa veya modele çağrı yapmaz."""
+        if self.last_outcome.startswith("Uygulama sonrası"):
+            stage = "Son doğrulama"
+        elif not self.diagnosis and not self.proposal:
+            stage = "Arıza ve teşhis"
+        elif self.diagnosis and not self.proposal:
+            stage = "Öneri seçimi"
+        elif not self.policy_ok or not self.twin_ok:
+            stage = "Güvenlik kapıları"
+        else:
+            stage = "Operatör onayı ve uygulama"
+        description = self.scenario.get("description") or self.scenario.get("summary")
+        if not description:
+            family = str(self.scenario.get("family", "ağ")).replace("_", " ").replace("-", " ")
+            description = f"{family} ailesinde kontrollü arıza senaryosu."
+        return str(description), stage, self.last_outcome
+
+    def show_menu(self, model: str) -> None:
+        description, stage, outcome = self.menu_status()
+        con.print(f"Senaryo: [bold]{self.scenario['id']}[/] · {description}")
+        con.print(f"Akış: [cyan]{stage}[/]")
+        con.print(f"Sonuç: {outcome}")
+        con.rule(f"AgentNetOps canlı demo · model {model} · konsol: localhost:9343")
+        for k, label in MENU:
+            con.print(f"  [bold]{k:>2}[/]  {label}")
+
+    def remember(self, outcome: str) -> None:
+        self.last_outcome = outcome
 
     # --- yardımcılar
     def alert(self) -> dict:
@@ -90,6 +123,7 @@ class Demo:
 
     def set_proposal(self, p: Proposal, actor: str, why: str) -> None:
         self.proposal, self.policy_ok, self.twin_ok = p, False, False
+        self.remember(f"Öneri seçildi: {why}")
         self.ev.emit("proposal", why, actor=actor, proposal=p.to_dict(), diff=p.render_diff())
         con.print(Panel(Syntax(p.render_diff(), "diff"), title=f"Seçili öneri · {why}"))
 
@@ -98,12 +132,15 @@ class Demo:
         sc = select(self.catalog, ids=[Prompt.ask("Senaryo", default=self.scenario["id"])])
         if not sc:
             con.print("[red]bilinmeyen senaryo[/]  ör. S1-interface-down, S2-bgp-wrong-neighbor, S3-ospf-area-mismatch")
+            self.remember("Senaryo seçimi başarısız: kimlik katalogda yok.")
             return
         self.scenario = sc[0]
         run_steps(self.runner, self.scenario["steps"])
         self.ev.emit("injected", f"{self.scenario['id']} · {self.scenario['family']}")
         broke, t, res = wait_until(self.runner, self.intent, False, timeout_s=45)
         self.ev.emit("detected", "; ".join(failing(res)[:3]), seconds=round(t, 1))
+        self.remember("Arıza algılandı: " + ("; ".join(failing(res)[:3]) or "sağlık testleri başarısız")
+                      if broke else "Arıza algılanmadı: sağlık testleri 45 sn içinde başarısız olmadı.")
         self.show_checks(f"Arıza {t:.0f} sn sonra" if broke else "Arıza 45 sn içinde gözlenmedi")
 
     def mcp_manual(self) -> None:
@@ -137,17 +174,23 @@ class Demo:
                 except Exception as exc:  # aracın rolde olmaması dahil
                     return False, str(exc)
         ok, text = asyncio.run(go())
+        self.remember("MCP aracı izin verildi." if ok else f"MCP aracı reddedildi: {text[:180]}")
         con.print(Panel(text[:3000], title=f"MCP yanıtı · {'İZİN VERİLDİ' if ok else 'REDDEDİLDİ'}",
                         border_style="green" if ok else "red"))
 
     def llm_diagnose(self) -> None:
         con.print(f"[cyan]{self.s.llm_model}[/] MCP üzerinden teşhis ediyor (yalnız okuma araçları)…")
-        user = prompts.diagnosis_user_prompt(self.alert())
+        observations_started = time.monotonic()
+        observations = collect_diagnosis_observations(self.intent, self.runner)
+        observations_s = round(time.monotonic() - observations_started, 6)
+        self.ev.emit("observe", "Ön teşhis arayüz gözlemleri", duration_s=observations_s)
+        user = prompts.diagnosis_user_prompt(self.alert(), observations)
         r = asyncio.run(run_agent(self.s, "diagnosis", prompts.DIAGNOSIS_SYSTEM, user))
         self.diagnosis = r.output
         rc = "; ".join(f"{c.get('fault_class')} {c.get('device')}:{c.get('interface')}"
                        for c in (r.output or {}).get("root_causes", [])) or "kök neden yok"
         self.ev.emit("diagnosis", rc, actor="agent", diagnosis=r.output, usage=r.usage.__dict__)
+        self.remember(f"Teşhis tamamlandı: {rc}")
         con.print(Panel(json.dumps(r.output, ensure_ascii=False, indent=2) if r.output else r.raw[:2000],
                         title=f"LLM teşhisi · {r.usage.tool_calls} MCP çağrısı, {r.usage.denied_calls} reddedildi"))
 
@@ -159,6 +202,7 @@ class Demo:
                                   prompts.remediation_user_prompt(self.diagnosis)))
         if not r.output:
             con.print(f"[red]Model geçerli öneri üretmedi:[/] {r.raw[:500]}")
+            self.remember("Öneri üretilemedi: model geçerli çıktı vermedi.")
             return
         self.set_proposal(Proposal.from_dict(r.output), "agent", f"LLM önerisi: {r.output.get('summary', '')}")
 
@@ -187,6 +231,7 @@ class Demo:
         v = policy.check(self.proposal, self.intent)
         self.policy_ok = not v
         reasons = [f"politika/{x.rule} {x.device}: {x.detail}" for x in v]
+        self.remember("Politika geçti." if not v else "Politika reddetti: " + "; ".join(reasons[:3]))
         self.ev.emit("policy", "geçti" if not v else "; ".join(reasons)[:250], ok=not v, actor="gate", reasons=reasons)
         title = "POLİTİKA · " + ("GEÇTİ" if not v else "REDDETTİ")
         con.print(Panel("\n".join(reasons) or "Kurallara aykırı değil.", title=title,
@@ -201,6 +246,7 @@ class Demo:
                             netstate.capture_all(self.runner, self.intent.routers))
         self.twin_ok = rep.ok
         fails = [f"ikiz/{f}" for f in rep.failures()]
+        self.remember("Dijital ikiz geçti." if rep.ok else "Dijital ikiz reddetti: " + "; ".join(fails[:3]))
         self.ev.emit("twin", "geçti" if rep.ok else "; ".join(fails)[:250], ok=rep.ok, actor="gate",
                      seconds=round(rep.duration_s, 1), checks_ok=sum(r.ok for r in rep.after),
                      checks_total=len(rep.after), reasons=fails)
@@ -215,15 +261,19 @@ class Demo:
         if not (self.policy_ok and self.twin_ok):
             con.print("[red]Bu öneri politika ve ikizden geçmedi. AgentNetOps bunu uygulamaz.[/]")
             if not Confirm.ask("Yine de (yalnız demo, kapısız) uygulayıp hasarı göstereyim mi?", default=False):
+                self.remember("Uygulama durduruldu: politika ve ikiz kapıları geçilmedi; istisna onayı verilmedi.")
                 return
         elif not Confirm.ask("Operatör onayı: canlı ağa uygulansın mı?", default=True):
             self.ev.emit("approval", "reddedildi", ok=False)
+            self.remember("Uygulama durduruldu: operatör onayı reddedildi.")
             return
         self.ev.emit("approval", "onaylandı", ok=True)
         netstate.apply(self.runner, self.proposal)
         self.ev.emit("applied", self.proposal.summary)
         healed, res = wait_stable_healthy(self.runner, self.intent, timeout_s=90)
         self.ev.emit("healed" if healed else "not_healed", "; ".join(failing(res)[:3]))
+        self.remember("Uygulama sonrası sağlık testleri geçti." if healed else
+                      "Uygulama sonrası ağ iyileşmedi: " + ("; ".join(failing(res)[:3]) or "sağlık testleri başarısız"))
         self.show_checks("[green]Ağ iyileşti[/]" if healed else "[red]Ağ iyileşmedi[/]")
 
     def reset(self) -> None:
@@ -233,6 +283,8 @@ class Demo:
         ok, _, res = wait_until(self.runner, self.intent, True, timeout_s=90)
         self.ev.emit("reset", "temiz" if ok else "; ".join(failing(res)[:3]), ok=ok)
         self.proposal, self.diagnosis = None, None
+        self.policy_ok = self.twin_ok = False
+        self.remember("Ağ temel hâline döndü." if ok else "Sıfırlama eksik: " + "; ".join(failing(res)[:3]))
         con.print("[green]Ağ temel hâlinde.[/]" if ok else f"[red]Sıfırlama eksik: {failing(res)}[/]")
 
 
@@ -249,9 +301,7 @@ def main() -> None:
                        "8": d.check_policy, "9": d.check_twin, "10": d.apply, "11": d.reset}
             try:
                 while True:
-                    con.rule(f"AgentNetOps canlı demo · model {s.llm_model} · konsol: localhost:9343")
-                    for k, label in MENU:
-                        con.print(f"  [bold]{k:>2}[/]  {label}")
+                    d.show_menu(s.llm_model)
                     c = Prompt.ask("Seçim", choices=[k for k, _ in MENU], show_choices=False)
                     if c == "0":
                         break
@@ -259,6 +309,7 @@ def main() -> None:
                         actions[c]()
                     except Exception as exc:  # demo akışı tek hatayla kopmasın
                         d.ev.emit("error", f"{type(exc).__name__}: {exc}"[:250])
+                        d.remember(f"İşlem başarısız: {type(exc).__name__}: {exc}"[:250])
                         con.print(f"[red]{type(exc).__name__}: {exc}[/]")
             finally:
                 d.reset()

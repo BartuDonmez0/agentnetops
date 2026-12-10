@@ -11,6 +11,7 @@ stdio oturumunda istemci kimliği güvenilir biçimde taşınmaz. Yazma araçlar
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import time
 from pathlib import Path
@@ -49,7 +50,10 @@ METRICS = {
 # Araç çıktısı modele VERİ olarak gider; log veya açıklama alanına gömülü talimatlar (OWASP LLM01)
 # bu çerçeveyle işaretlenir. Asıl koruma yine de yetki kısıtı ve deterministik doğrulamadır.
 def _wrap(tool: str, text: str, limit: int) -> str:
-    return f"<tool_output tool=\"{tool}\">\n{truncate(text, limit)}\n</tool_output>"
+    # Kaynaktaki etiketler çerçeveyi kapatamaz; içerik yine güvenilmeyen kanıttır.
+    name = html.escape(tool, quote=True)
+    data = html.escape(truncate(text, limit), quote=False)
+    return f'<tool_output tool="{name}">\n{data}\n</tool_output>'
 
 
 def build_server(role: str) -> FastMCP:

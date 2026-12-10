@@ -17,3 +17,10 @@ lab/*/runtime/
 .clab*
 *.bak
 /runs/
+
+# Yerel ajan/IDE belleği ve deney çalışma durumu
+.serena/
+/state/
+*.key
+*.p12
+*.pfx

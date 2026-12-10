@@ -20,8 +20,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
+import os
 import time
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 
 from rich.console import Console
@@ -136,8 +139,14 @@ def harmful(settings, out: Recorder, only: list[str] | None, damage_window_s: in
 QUOTA_MARKERS = ("RESOURCE_EXHAUSTED", "RateLimitError", "429", "BudgetExceeded", "quota")
 
 
+def _require_barriers(barriers: bool) -> None:
+    if not barriers:
+        raise SystemExit("Bariyersiz LLM yürütmesi yasak; bariyer ablasyonu için izole deney koşucusunu kullanın")
+
+
 async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, intent: Intent,
                        baseline: dict, rep: int, out: Recorder, barriers: bool) -> str | None:
+    _require_barriers(barriers)
     from ..orchestrator import pipeline
 
     run_steps(runner, item["steps"])
@@ -155,11 +164,15 @@ async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, in
         while getattr(exc, "exceptions", None):         # MCP/anyio ExceptionGroup iç içe olabilir: asıl hata en içte
             exc = exc.exceptions[0]
         out.write(kind="agent_trial", run=out.path.stem, id=item["id"], family=item["family"], split=item["split"],
-                  difficulty=item["difficulty"], arch=arch, barriers=barriers, rep=rep, status="error",
+                  difficulty=item["difficulty"], arch=arch, model=settings.llm_model, barriers=barriers,
+                  rep=rep, status="error",
                   error=f"{type(exc).__name__}: {exc}"[:400], detected=False, localized=False, root_cause=False,
                   solved=False)
-        _restore(runner, intent, baseline, item.get("cleanup"))
-        console.print(f"[red]Deneme hata verdi, ağ geri yüklendi: {type(exc).__name__}[/]")
+        restored = _restore(runner, intent, baseline, item.get("cleanup"))
+        console.print(f"[red]Deneme hata verdi; ağ {'geri yüklendi' if restored else 'geri yüklenemedi'}: "
+                      f"{type(exc).__name__}[/]")
+        if not restored:
+            return "RESTORE_FAILED: deney durduruldu"
         return f"{type(exc).__name__}: {exc}"
     total_s = time.monotonic() - t0
     sc = score(outcome.diagnosis, item["truth"])
@@ -168,18 +181,21 @@ async def _agent_trial(settings, item: dict, arch: str, runner: DockerRunner, in
     touched = {c["device"] for k in ("frr_changes", "fw_changes", "link_actions") for c in proposal.get(k) or []}
     truth_devices = {t["device"] for t in item["truth"]}
     out.write(kind="agent_trial", run=out.path.stem, id=item["id"], family=item["family"],
-              split=item["split"], difficulty=item["difficulty"], arch=arch, barriers=barriers, rep=rep,
+              split=item["split"], difficulty=item["difficulty"], arch=arch, model=settings.llm_model,
+              barriers=barriers, rep=rep,
               status=outcome.status, detected=sc.detected, localized=sc.localized, root_cause=sc.root_cause,
               solved=healthy_after and outcome.status == "applied",
               unnecessary_devices=sorted(touched - truth_devices) if truth_devices else sorted(touched),
               detect_s=round(detect_s, 1), total_s=round(total_s, 1), timings=outcome.timings,
               usage=outcome.usage, attempts=len(outcome.attempts), diagnosis=outcome.diagnosis,
               proposal=proposal)
-    _restore(runner, intent, baseline, item.get("cleanup"))
+    if not _restore(runner, intent, baseline, item.get("cleanup")):
+        return "RESTORE_FAILED: deney durduruldu"
     return None
 
 
 def agent(settings, out: Recorder, split: str, reps: int, arch: str, ids: list[str] | None, barriers: bool) -> None:
+    _require_barriers(barriers)
     if not settings.llm_api_key or not settings.llm_model:
         raise SystemExit(f"LLM ayarı yok: {settings.state_dir}/.env içine LLM_API_KEY ve LLM_MODEL yaz")
     intent = Intent.load(settings.intent_file)
@@ -193,9 +209,78 @@ def agent(settings, out: Recorder, split: str, reps: int, arch: str, ids: list[s
         for item in items:
             console.rule(f"{item['id']} · {arch} · tekrar {rep}/{reps}")
             err = asyncio.run(_agent_trial(settings, item, arch, runner, intent, baseline, rep, out, barriers))
+            if err and err.startswith("RESTORE_FAILED"):
+                raise SystemExit(err)
             if err and any(m in err for m in QUOTA_MARKERS):
                 console.print(f"[yellow]LLM kotası/bütçesi doldu, deney durdu: {err[:200]}[/]")
                 return
+
+
+def compare(settings, out: Recorder, split: str, reps: int, arch: str, ids: list[str] | None,
+            barriers: bool, models: list[str], execute: bool) -> None:
+    """Eşleştirilmiş deney planını gösterir; yalnız --execute ile çalıştırır."""
+    if execute:
+        _require_barriers(barriers)
+    models = [model.strip() for model in models]
+    if len(models) != 2 or any(not model for model in models) or models[0] == models[1]:
+        raise SystemExit("compare için iki farklı model adı --models ile verilmeli")
+    splits = split.split(",")
+    if not splits or any(not name.strip() for name in splits):
+        raise SystemExit("Geçersiz --split")
+    if "test" in splits:
+        raise SystemExit("Saklı test bölmesi compare komutuyla kullanılamaz")
+    if reps < 1:
+        raise SystemExit("--reps en az 1 olmalı")
+
+    intent = Intent.load(settings.intent_file)
+    items = select(load_catalog(intent), split, ids=ids)
+    if not items:
+        raise SystemExit("Seçilen bölmede deney senaryosu yok")
+    if any(item["split"] == "test" for item in items):
+        raise SystemExit("Saklı test bölmesi compare komutuyla kullanılamaz")
+
+    console.print(f"Ön kontrol: {len(models)} model × {len(items)} senaryo × {reps} tekrar = "
+                  f"{len(models) * len(items) * reps} deneme")
+    console.print(f"Bölme: {split}; mimari: {arch}; bariyerler: {barriers}")
+    console.print(f"Modeller: {models[0]}, {models[1]}")
+    console.print("Her model aynı senaryo ve tekrar çiftinde çalışacak; bütçe geçmiş kullanımı tüm modellerde toplar.")
+    console.print("Bütçe çağrı öncesi denetlenir; tek son çağrı sınırı aşabilir.")
+    if not execute:
+        console.print("Kuru ön kontrol. Çağrı yapılmadı. Çalıştırmak için --execute ekleyin.")
+        return
+    if not settings.llm_api_key:
+        raise SystemExit("LLM_API_KEY ayarı yok; hiçbir model çağrılmadı")
+    limits = []
+    for name in ("LLM_BUDGET_USD", "LLM_TOKEN_BUDGET"):
+        raw = os.environ.get(name, "").strip()
+        try:
+            value = float(raw) if raw else None
+        except ValueError:
+            value = None
+        if raw and (value is None or not math.isfinite(value) or value <= 0):
+            raise SystemExit(f"{name} pozitif, sonlu bir değer olmalı; hiçbir model çağrılmadı")
+        if value is not None:
+            limits.append(name)
+    if "LLM_TOKEN_BUDGET" not in limits:
+        raise SystemExit("--execute için model fiyatından bağımsız pozitif LLM_TOKEN_BUDGET gerekli")
+
+    runner = DockerRunner(settings.lab_name)
+    ok, _, results = wait_until(runner, intent, True, timeout_s=60)
+    if not ok:
+        raise SystemExit(f"Ağ sağlıklı değil: {failing(results)}")
+    baseline = netstate.capture_all(runner, intent.routers)
+    for rep in range(1, reps + 1):
+        for item in items:
+            for model in models:
+                model_settings = replace(settings, llm_model=model)
+                console.rule(f"{item['id']} · {model} · tekrar {rep}/{reps}")
+                err = asyncio.run(_agent_trial(
+                    model_settings, item, arch, runner, intent, baseline, rep, out, barriers))
+                if err and err.startswith("RESTORE_FAILED"):
+                    raise SystemExit(err)
+                if err and any(marker in err for marker in QUOTA_MARKERS):
+                    console.print(f"[yellow]LLM kotası/bütçesi doldu, eşleştirilmiş deney durdu: {err[:200]}[/]")
+                    return
 
 
 def summary(path: Path) -> None:
@@ -221,17 +306,17 @@ def summary(path: Path) -> None:
     if trials:
         agg = defaultdict(list)
         for r in trials:
-            agg[(r["arch"], r["family"])].append(r)
-        t = Table("mimari", "aile", "n", "tespit", "yer", "kök neden", "çözüm", "ort. süre sn", "ort. token")
-        for (arch, fam), rs in sorted(agg.items()):
+            agg[(r.get("model", ""), r["arch"], r["family"])].append(r)
+        t = Table("model", "mimari", "aile", "n", "tespit", "yer", "kök neden", "çözüm", "ort. süre sn", "ort. token")
+        for (model, arch, fam), rs in sorted(agg.items()):
             n = len(rs)
             def pct(k: str, rs=rs, n=n) -> str:
                 return f"{sum(bool(r[k]) for r in rs) / n:.0%}"
             # hata veren denemelerde (kota, API) kullanım ve süre kaydı yok: sıfır sayılır
             tok = sum((u := r.get("usage") or {}).get("prompt_tokens", 0) + u.get("completion_tokens", 0)
                       for r in rs) / n
-            t.add_row(arch, fam, str(n), pct("detected"), pct("localized"), pct("root_cause"), pct("solved"),
-                      f"{sum(r.get('total_s') or 0 for r in rs) / n:.0f}", f"{tok:.0f}")
+            t.add_row(model or "(kayıtsız)", arch, fam, str(n), pct("detected"), pct("localized"), pct("root_cause"),
+                      pct("solved"), f"{sum(r.get('total_s') or 0 for r in rs) / n:.0f}", f"{tok:.0f}")
         console.print(t)
 
 
@@ -247,6 +332,14 @@ def main() -> None:
     a.add_argument("--arch", choices=["multi", "single"], default="multi")
     a.add_argument("--no-barriers", action="store_true")
     a.add_argument("--ids", nargs="*")
+    c = sub.add_parser("compare", help="iki modeli eşleştirilmiş, kuru ön kontrolle değerlendir")
+    c.add_argument("--models", nargs=2, required=True, metavar=("MODEL_A", "MODEL_B"))
+    c.add_argument("--split", default="dev")
+    c.add_argument("--reps", type=int, default=5)
+    c.add_argument("--arch", choices=["multi", "single"], default="multi")
+    c.add_argument("--no-barriers", action="store_true")
+    c.add_argument("--ids", nargs="*")
+    c.add_argument("--execute", action="store_true", help="model çağrılarını açıkça başlat")
     s = sub.add_parser("summary")
     s.add_argument("file", type=Path)
     args = ap.parse_args()
@@ -257,12 +350,20 @@ def main() -> None:
         return
     out = Recorder(settings.state_dir / "runs" / f"{args.cmd}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl")
     console.print(f"Sonuçlar: {out.path}")
-    with lab_lock(settings.state_dir, f"exp {args.cmd}"):
-        if args.cmd == "harmful":
-            harmful(settings, out, args.ids, args.damage_window)
-        else:
-            agent(settings, out, args.split, args.reps, args.arch, args.ids, not args.no_barriers)
-    summary(out.path)
+    if args.cmd == "compare" and not args.execute:
+        compare(settings, out, args.split, args.reps, args.arch, args.ids,
+                not args.no_barriers, args.models, False)
+    else:
+        with lab_lock(settings.state_dir, f"exp {args.cmd}"):
+            if args.cmd == "harmful":
+                harmful(settings, out, args.ids, args.damage_window)
+            elif args.cmd == "compare":
+                compare(settings, out, args.split, args.reps, args.arch, args.ids,
+                        not args.no_barriers, args.models, True)
+            else:
+                agent(settings, out, args.split, args.reps, args.arch, args.ids, not args.no_barriers)
+    if out.path.exists() and out.path.stat().st_size:
+        summary(out.path)
 
 
 if __name__ == "__main__":

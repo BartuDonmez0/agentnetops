@@ -1,0 +1,6 @@
+{
+  "prior_calls": 166,
+  "call_cap": 192,
+  "rule": "Only not_run keys, no reruns of successes, parse errors or timeouts; unchanged model/timeout/source.",
+  "quota_or_budget_stop": false
+}

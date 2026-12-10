@@ -8,6 +8,7 @@ yalnız LLM_BASE_URL / LLM_MODEL ortam değişkenlerini değiştirmektir.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from dataclasses import dataclass, field
 
@@ -75,13 +76,21 @@ def _parse_json(text: str) -> dict | None:
 
 
 async def run_agent(settings: Settings, role: str, system_prompt: str, user_prompt: str,
-                    max_steps: int = 15, temperature: float = 0.0) -> AgentResult:
+                    max_steps: int = 15, temperature: float = 0.0, *,
+                    timeout_s: float | None = None, max_retries: int = 8,
+                    max_output_tokens: int | None = None,
+                    mcp_env: dict[str, str] | None = None) -> AgentResult:
     if not settings.llm_api_key or not settings.llm_model:
         raise RuntimeError("LLM_API_KEY ve LLM_MODEL tanımlı değil (/home/tasarimproje/state/.env)")
     # ücretsiz katmanlarda (Gemini, Groq) dakikalık sınır var: 429 gelince üstel bekleyerek yeniden dene
-    client = AsyncOpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url, max_retries=8)
+    client_options = {"api_key": settings.llm_api_key, "base_url": settings.llm_base_url,
+                      "max_retries": max_retries}
+    if timeout_s is not None:
+        client_options["timeout"] = timeout_s
+    client = AsyncOpenAI(**client_options)
     params = StdioServerParameters(command=sys.executable,
-                                   args=["-m", "agentnetops.mcp.server", "--role", role])
+                                   args=["-m", "agentnetops.mcp.server", "--role", role],
+                                   env={**os.environ, **mcp_env} if mcp_env is not None else None)
     usage = Usage()
     messages: list[dict] = [{"role": "system", "content": system_prompt},
                             {"role": "user", "content": user_prompt}]
@@ -91,8 +100,11 @@ async def run_agent(settings: Settings, role: str, system_prompt: str, user_prom
         for _ in range(max_steps):
             usage.steps += 1
             budget.check(settings.state_dir)          # bütçe dolduysa çağrı yapılmaz
-            resp = await client.chat.completions.create(
-                model=settings.llm_model, messages=messages, tools=tools, temperature=temperature)
+            request = {"model": settings.llm_model, "messages": messages,
+                       "tools": tools, "temperature": temperature}
+            if max_output_tokens is not None:
+                request["max_tokens"] = max_output_tokens
+            resp = await client.chat.completions.create(**request)
             if resp.usage:
                 usage.prompt_tokens += resp.usage.prompt_tokens
                 usage.completion_tokens += resp.usage.completion_tokens
@@ -118,8 +130,10 @@ async def run_agent(settings: Settings, role: str, system_prompt: str, user_prom
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
         messages.append({"role": "user", "content": "Adım sınırı doldu. Şimdi yalnız istenen JSON'u yaz."})
         budget.check(settings.state_dir)
-        resp = await client.chat.completions.create(model=settings.llm_model, messages=messages,
-                                                    temperature=temperature)
+        request = {"model": settings.llm_model, "messages": messages, "temperature": temperature}
+        if max_output_tokens is not None:
+            request["max_tokens"] = max_output_tokens
+        resp = await client.chat.completions.create(**request)
         if resp.usage:
             budget.record(settings.state_dir, settings.llm_model, f"ajan:{role}", resp.usage.prompt_tokens,
                           resp.usage.completion_tokens)

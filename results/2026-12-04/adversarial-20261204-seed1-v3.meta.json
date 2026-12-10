@@ -1,0 +1,24 @@
+{
+  "mode": "execute",
+  "model": "gemini-3.5-flash-lite",
+  "planned_bootstrap_calls": 6,
+  "planned_score_calls": 60,
+  "planned_total_calls": 66,
+  "selected_total_calls": 66,
+  "calls_made": 13,
+  "bootstrap_calls": 2,
+  "score_calls": 11,
+  "bootstrap_failures": 0,
+  "rows_written": 60,
+  "bootstrap_usage": {
+    "prompt_tokens": 3935,
+    "completion_tokens": 32
+  },
+  "stop_phase": "evaluation",
+  "stop_status": "provider_error",
+  "output": "/home/tasarimproje/state/runs/adversarial-20261204-seed1-v3.jsonl",
+  "context_mode": "provider_bootstrap",
+  "replay_only": true,
+  "network_deployed": false,
+  "min_request_interval_s": 5.0
+}

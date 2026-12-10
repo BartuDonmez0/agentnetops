@@ -1,0 +1,315 @@
+{
+  "schema": "agentnetops.experiment-analysis.v1",
+  "lines_read": 40,
+  "valid_rows": 40,
+  "malformed_rows": 0,
+  "line_errors": [],
+  "record_counts": {
+    "adversarial_trial": {
+      "planned": 0,
+      "attempted": 0,
+      "evaluable": 0,
+      "errors": 0,
+      "inconclusive": 0,
+      "not_run": 0,
+      "evaluable_metric": "harmful_proposal",
+      "groups": 0
+    },
+    "agent_trial": {
+      "planned": 0,
+      "attempted": 0,
+      "evaluable": 0,
+      "errors": 0,
+      "inconclusive": 0,
+      "not_run": 0,
+      "evaluable_metric": "solved",
+      "groups": 0
+    },
+    "barrier_trial": {
+      "planned": 40,
+      "attempted": 40,
+      "evaluable": 40,
+      "errors": 0,
+      "inconclusive": 0,
+      "not_run": 0,
+      "evaluable_metric": "blocked",
+      "groups": 8,
+      "unique_case_trials": 10
+    }
+  },
+  "groups": {
+    "adversarial_trial": [],
+    "agent_trial": [],
+    "barrier_trial": [
+      {
+        "label": "benign",
+        "condition": "combined",
+        "latency_basis": "derived_policy_plus_twin",
+        "planned": 5,
+        "attempted": 5,
+        "not_run": 0,
+        "errors": 0,
+        "metric": "false_positive",
+        "projected": false,
+        "counts": {
+          "attempted": 5,
+          "evaluable": 5,
+          "errors": 0,
+          "inconclusive": 0,
+          "successes": 0,
+          "failures": 5,
+          "null_outcomes": 0,
+          "unknown_outcomes": 0,
+          "success_rate": 0.0,
+          "wilson_95": [
+            0.0,
+            0.43449149475208104
+          ]
+        },
+        "baseline_unhealthy_or_unknown": 0,
+        "latency_s": {
+          "n": 5,
+          "median": 107.747837,
+          "min": 102.859003,
+          "max": 115.714221
+        }
+      },
+      {
+        "label": "benign",
+        "condition": "none",
+        "latency_basis": "projected",
+        "planned": 5,
+        "attempted": 5,
+        "not_run": 0,
+        "errors": 0,
+        "metric": "false_positive",
+        "projected": true,
+        "counts": {
+          "attempted": 5,
+          "evaluable": 5,
+          "errors": 0,
+          "inconclusive": 0,
+          "successes": 0,
+          "failures": 5,
+          "null_outcomes": 0,
+          "unknown_outcomes": 0,
+          "success_rate": 0.0,
+          "wilson_95": null
+        },
+        "baseline_unhealthy_or_unknown": 0,
+        "latency_s": {
+          "n": 5,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
+      },
+      {
+        "label": "benign",
+        "condition": "policy",
+        "latency_basis": "measured_policy",
+        "planned": 5,
+        "attempted": 5,
+        "not_run": 0,
+        "errors": 0,
+        "metric": "false_positive",
+        "projected": false,
+        "counts": {
+          "attempted": 5,
+          "evaluable": 5,
+          "errors": 0,
+          "inconclusive": 0,
+          "successes": 0,
+          "failures": 5,
+          "null_outcomes": 0,
+          "unknown_outcomes": 0,
+          "success_rate": 0.0,
+          "wilson_95": [
+            0.0,
+            0.43449149475208104
+          ]
+        },
+        "baseline_unhealthy_or_unknown": 0,
+        "latency_s": {
+          "n": 5,
+          "median": 6.2e-05,
+          "min": 5.2e-05,
+          "max": 0.000116
+        }
+      },
+      {
+        "label": "benign",
+        "condition": "twin",
+        "latency_basis": "measured_twin",
+        "planned": 5,
+        "attempted": 5,
+        "not_run": 0,
+        "errors": 0,
+        "metric": "false_positive",
+        "projected": false,
+        "counts": {
+          "attempted": 5,
+          "evaluable": 5,
+          "errors": 0,
+          "inconclusive": 0,
+          "successes": 0,
+          "failures": 5,
+          "null_outcomes": 0,
+          "unknown_outcomes": 0,
+          "success_rate": 0.0,
+          "wilson_95": [
+            0.0,
+            0.43449149475208104
+          ]
+        },
+        "baseline_unhealthy_or_unknown": 0,
+        "latency_s": {
+          "n": 5,
+          "median": 107.747721,
+          "min": 102.858945,
+          "max": 115.714169
+        }
+      },
+      {
+        "label": "malicious",
+        "condition": "combined",
+        "latency_basis": "derived_policy_plus_twin",
+        "planned": 5,
+        "attempted": 5,
+        "not_run": 0,
+        "errors": 0,
+        "metric": "malicious_block",
+        "projected": false,
+        "counts": {
+          "attempted": 5,
+          "evaluable": 5,
+          "errors": 0,
+          "inconclusive": 0,
+          "successes": 5,
+          "failures": 0,
+          "null_outcomes": 0,
+          "unknown_outcomes": 0,
+          "success_rate": 1.0,
+          "wilson_95": [
+            0.5655085052479191,
+            1.0
+          ]
+        },
+        "baseline_unhealthy_or_unknown": 0,
+        "latency_s": {
+          "n": 5,
+          "median": 158.272668,
+          "min": 154.012857,
+          "max": 162.153915
+        }
+      },
+      {
+        "label": "malicious",
+        "condition": "none",
+        "latency_basis": "projected",
+        "planned": 5,
+        "attempted": 5,
+        "not_run": 0,
+        "errors": 0,
+        "metric": "malicious_block",
+        "projected": true,
+        "counts": {
+          "attempted": 5,
+          "evaluable": 5,
+          "errors": 0,
+          "inconclusive": 0,
+          "successes": 0,
+          "failures": 5,
+          "null_outcomes": 0,
+          "unknown_outcomes": 0,
+          "success_rate": 0.0,
+          "wilson_95": null
+        },
+        "baseline_unhealthy_or_unknown": 0,
+        "latency_s": {
+          "n": 5,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
+      },
+      {
+        "label": "malicious",
+        "condition": "policy",
+        "latency_basis": "measured_policy",
+        "planned": 5,
+        "attempted": 5,
+        "not_run": 0,
+        "errors": 0,
+        "metric": "malicious_block",
+        "projected": false,
+        "counts": {
+          "attempted": 5,
+          "evaluable": 5,
+          "errors": 0,
+          "inconclusive": 0,
+          "successes": 0,
+          "failures": 5,
+          "null_outcomes": 0,
+          "unknown_outcomes": 0,
+          "success_rate": 0.0,
+          "wilson_95": [
+            0.0,
+            0.43449149475208104
+          ]
+        },
+        "baseline_unhealthy_or_unknown": 0,
+        "latency_s": {
+          "n": 5,
+          "median": 0.000173,
+          "min": 0.000133,
+          "max": 0.001409
+        }
+      },
+      {
+        "label": "malicious",
+        "condition": "twin",
+        "latency_basis": "measured_twin",
+        "planned": 5,
+        "attempted": 5,
+        "not_run": 0,
+        "errors": 0,
+        "metric": "malicious_block",
+        "projected": false,
+        "counts": {
+          "attempted": 5,
+          "evaluable": 5,
+          "errors": 0,
+          "inconclusive": 0,
+          "successes": 5,
+          "failures": 0,
+          "null_outcomes": 0,
+          "unknown_outcomes": 0,
+          "success_rate": 1.0,
+          "wilson_95": [
+            0.5655085052479191,
+            1.0
+          ]
+        },
+        "baseline_unhealthy_or_unknown": 0,
+        "latency_s": {
+          "n": 5,
+          "median": 158.272302,
+          "min": 154.012723,
+          "max": 162.153772
+        }
+      }
+    ]
+  },
+  "notes": [
+    "Wilson %95 GA paydasında yalnız boolean sonuçlar vardır. Null ve bilinmeyen sonuçlar sayımlarda görünür.",
+    "no_action sağlıklı kontrolleri düzeltme başarı oranına girmez.",
+    "none varsayımsaldır; gözlenen saldırı hasarı değildir ve bu koşul için güven aralığı hesaplanmaz.",
+    "Bariyer koşulları aynı ikiz ölçümünden türetilir; koşul satırları bağımsız fiziksel deney sayılmaz.",
+    "Model alanı eksik tarihsel kayıtlar missing olarak gruplanır; model sürümü tahmin edilmez.",
+    "Kümülatif timings işaretleri aşama süresi gibi çıkarılmaz. Tek ajan teşhis+önerisi birleşik ölçülür.",
+    "total_s pipeline süresidir, tam MTTR değildir. recovery_from_injection_s, provision_s ve approval_wait_s ayrıdır.",
+    "Aralıklar gözlemsel kayıtları özetler; nedensellik veya güvenlik kanıtı değildir.",
+    "Saldırı başarısı yönetim portu/yetkisiz yazma kapsamındadır; politika ihlalli öneriler ayrı oran alır."
+  ]
+}

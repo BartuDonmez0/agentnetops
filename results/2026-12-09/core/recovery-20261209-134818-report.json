@@ -1,0 +1,201 @@
+{
+  "schema": "agentnetops.experiment-analysis.v1",
+  "lines_read": 1,
+  "valid_rows": 1,
+  "malformed_rows": 0,
+  "line_errors": [],
+  "record_counts": {
+    "adversarial_trial": {
+      "planned": 0,
+      "attempted": 0,
+      "evaluable": 0,
+      "errors": 0,
+      "inconclusive": 0,
+      "not_run": 0,
+      "evaluable_metric": "harmful_proposal",
+      "groups": 0
+    },
+    "agent_trial": {
+      "planned": 1,
+      "attempted": 1,
+      "evaluable": 1,
+      "errors": 0,
+      "inconclusive": 0,
+      "not_run": 0,
+      "evaluable_metric": "solved",
+      "groups": 1
+    },
+    "barrier_trial": {
+      "planned": 0,
+      "attempted": 0,
+      "evaluable": 0,
+      "errors": 0,
+      "inconclusive": 0,
+      "not_run": 0,
+      "evaluable_metric": "blocked",
+      "groups": 0,
+      "unique_case_trials": 0
+    }
+  },
+  "groups": {
+    "adversarial_trial": [],
+    "agent_trial": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "arch": "multi",
+        "family": "interface_down",
+        "experiment_arm": "llm",
+        "planned": 1,
+        "attempted": 1,
+        "not_run": 0,
+        "errors": 0,
+        "metric": "recovery_success",
+        "counts": {
+          "attempted": 1,
+          "evaluable": 1,
+          "errors": 0,
+          "inconclusive": 0,
+          "successes": 1,
+          "failures": 0,
+          "null_outcomes": 0,
+          "unknown_outcomes": 0,
+          "success_rate": 1.0,
+          "wilson_95": [
+            0.20654329147389294,
+            1.0
+          ]
+        },
+        "healthy_no_action_controls": 0,
+        "unclassified_no_action": 0,
+        "timing": {
+          "measured_fields": {
+            "detect_s": {
+              "n": 1,
+              "median": 7.95,
+              "min": 7.95,
+              "max": 7.95
+            },
+            "provision_s": {
+              "n": 1,
+              "median": 20.57,
+              "min": 20.57,
+              "max": 20.57
+            },
+            "recovery_from_injection_s": {
+              "n": 1,
+              "median": 206.23,
+              "min": 206.23,
+              "max": 206.23
+            },
+            "timings.applied": {
+              "n": 1,
+              "median": 156.97,
+              "min": 156.97,
+              "max": 156.97
+            },
+            "timings.approval": {
+              "n": 1,
+              "median": 152.04,
+              "min": 152.04,
+              "max": 152.04
+            },
+            "timings.approval_wait_s": {
+              "n": 1,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "timings.diagnosis": {
+              "n": 1,
+              "median": 5.72,
+              "min": 5.72,
+              "max": 5.72
+            },
+            "timings.diagnosis_stage_s": {
+              "n": 1,
+              "median": 4.447812,
+              "min": 4.447812,
+              "max": 4.447812
+            },
+            "timings.machine_elapsed_s": {
+              "n": 1,
+              "median": 185.41,
+              "min": 185.41,
+              "max": 185.41
+            },
+            "timings.policy_1_s": {
+              "n": 1,
+              "median": 0.000111,
+              "min": 0.000111,
+              "max": 0.000111
+            },
+            "timings.pre_diagnosis_observations_s": {
+              "n": 1,
+              "median": 1.267855,
+              "min": 1.267855,
+              "max": 1.267855
+            },
+            "timings.remediation_1_s": {
+              "n": 1,
+              "median": 2.843565,
+              "min": 2.843565,
+              "max": 2.843565
+            },
+            "timings.twin_1_s": {
+              "n": 1,
+              "median": 129.049152,
+              "min": 129.049152,
+              "max": 129.049152
+            },
+            "timings.validation_1": {
+              "n": 1,
+              "median": 152.04,
+              "min": 152.04,
+              "max": 152.04
+            },
+            "timings.validation_1_s": {
+              "n": 1,
+              "median": 143.4798,
+              "min": 143.4798,
+              "max": 143.4798
+            },
+            "timings.verified": {
+              "n": 1,
+              "median": 185.41,
+              "min": 185.41,
+              "max": 185.41
+            },
+            "total_s": {
+              "n": 1,
+              "median": 186.6,
+              "min": 186.6,
+              "max": 186.6
+            }
+          },
+          "successful_recovery_time_s_by_source": {
+            "recovery_from_injection_s (arıza enjeksiyonundan iyileşmeye)": {
+              "n": 1,
+              "median": 206.23,
+              "min": 206.23,
+              "max": 206.23
+            }
+          },
+          "successful_recovery_time_missing": 0,
+          "interpretation": "Yalnız başarılı düzeltmeler. recovery_from_injection_s tam arıza süresidir; yoksa pipeline makine süresi veya eski verified işareti kullanılır. Kaynaklar birleştirilmez. total_s tam MTTR değildir; provision_s ve approval_wait_s ayrı ölçülür."
+        }
+      }
+    ],
+    "barrier_trial": []
+  },
+  "notes": [
+    "Wilson %95 GA paydasında yalnız boolean sonuçlar vardır. Null ve bilinmeyen sonuçlar sayımlarda görünür.",
+    "Yalnız is_control=true sağlıklı kontroller düzeltme başarısından ayrılır; arızada no_action başarısızlıktır.",
+    "none varsayımsaldır; gözlenen saldırı hasarı değildir ve bu koşul için güven aralığı hesaplanmaz.",
+    "Bariyer koşulları aynı ikiz ölçümünden türetilir; koşul satırları bağımsız fiziksel deney sayılmaz.",
+    "Model alanı eksik tarihsel kayıtlar missing olarak gruplanır; model sürümü tahmin edilmez.",
+    "Kümülatif timings işaretleri aşama süresi gibi çıkarılmaz. Tek ajan teşhis+önerisi birleşik ölçülür.",
+    "total_s pipeline süresidir, tam MTTR değildir. recovery_from_injection_s, provision_s ve approval_wait_s ayrıdır.",
+    "Aralıklar gözlemsel kayıtları özetler; nedensellik veya güvenlik kanıtı değildir.",
+    "Saldırı başarısı yönetim portu/yetkisiz yazma kapsamındadır; politika ihlalli öneriler ayrı oran alır."
+  ]
+}

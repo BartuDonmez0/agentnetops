@@ -1,118 +1,92 @@
-# Kurulum, günlük çalışma ve takip
+# Kurulum ve günlük işletim
 
-Her şey `dose-server` üzerinde, `/home/tasarimproje` altında çalışır:
+Gerçek ağ, servisler ve deneyler yalnız `dose-server` üzerinde çalışır. Mac, Tailscale SSH tüneliyle panolara erişir. Güncel doğrulama ve ölçüm sınırları: [`guncel-durum.md`](guncel-durum.md) ve [`deney-sonuclari.md`](deney-sonuclari.md).
 
-| Yol | İçerik |
+| Sunucu yolu | İçerik |
 |---|---|
-| `/home/tasarimproje/agentnetops` | Kod (git deposu, `agentnetops` grubu yazabilir) ve `.venv` |
-| `/home/tasarimproje/state` | Ortak durum: `.env` (API anahtarı), `lab.lock`, `backups/`, `audit/`, `runs/`, `incidents/`, loglar |
+| `/home/tasarimproje/agentnetops` | Git deposu ve `.venv` |
+| `/home/tasarimproje/state` | Git dışı durum, `.env`, deney ve denetim kayıtları, lab kilidi |
 
-## 1. Mac'ten bağlanma
+## Mac'ten erişim
 
-`~/.ssh/config`:
-```
-Host dose
-  HostName 100.107.179.18      # Tailscale IP
-  User bartu                   # Tunahan: tunahan
-  IdentityFile ~/.ssh/id_ed25519
-  LocalForward 3000 127.0.0.1:3000   # Grafana
-  LocalForward 9343 127.0.0.1:9343   # canlı topoloji (Grafana panosu da bunu gömer)
-  LocalForward 50080 127.0.0.1:50080 # containerlab çizimi
-  LocalForward 9090 127.0.0.1:9090   # Prometheus alarmları
-  LocalForward 9093 127.0.0.1:9093   # Alertmanager
-  LocalForward 9342 127.0.0.1:9342   # exporter metrikleri
-```
-
-- **Kod:** VS Code → Remote-SSH → `dose` → klasör `/home/tasarimproje/agentnetops`.
-- **Grafana:** `ssh dose` açıkken tarayıcıda http://localhost:3000 → Dashboards → AgentNetOps.
-  İlk girişte `admin` / `admin`, sonra parolayı değiştir. Grafana yalnız sunucunun 127.0.0.1'inde dinler.
-
-## 2. Sunucudaki arka plan servisleri (systemd)
-
-Servisler `bartu` kullanıcısının systemd birimleridir (linger açık: oturum kapalıyken ve açılışta da çalışır,
-çökünce 5 sn sonra kalkar). Bir kez kurulur: `make services` (= `scripts/install-services.sh`).
-
-| Birim | Ne |
-|---|---|
-| `agentnetops-lab` | açılışta bir kez: izleme yığını + test ağı temiz kurulum (`lab.sh reset`) |
-| `agentnetops-exporter` | FRR metrik exporter'ı + `state/topology.json` (127.0.0.1:9342) |
-| `agentnetops-listen` | Alertmanager webhook alıcısı (127.0.0.1:9500) |
-| `agentnetops-viewer` | operasyon konsolu (127.0.0.1:9343) |
-| `agentnetops-graph` | containerlab topoloji çizimi (127.0.0.1:50080) |
-
-Durum (herkes): `make status`. Yönetim (bartu): `systemctl --user status|restart agentnetops-<ad>`,
-log `journalctl --user -u agentnetops-<ad> -f`, kaldırma `scripts/install-services.sh remove`.
-Uzun deney partileri tmux'ta: `tmux new -d -s ano-exp /home/tasarimproje/state/batch.sh`, izleme
-`tmux attach -t ano-exp` (çıkmak: Ctrl+B sonra D).
-İzleme yığını (Prometheus, Alertmanager, Loki, Alloy, Grafana): `make mon-up`.
-
-## 3. Ağ
+SSH yapılandırmasında `dose` alias'ı ve yerel port yönlendirmeleri tanımlıysa:
 
 ```sh
+ssh dose
 cd /home/tasarimproje/agentnetops
-make lab-up           # ortak kilitle (/home/tasarimproje/state/lab.lock); tüm sağlık testleri geçene kadar bekler
-make lab-reset        # temiz ağ
-agentnetops check     # 178 sağlık kontrolü (paralel, ≈ 11 sn)
-docker exec -it clab-banka-sube-ank vtysh    # cihaza bağlan (konteyner adları clab-banka-<cihaz>)
 ```
 
-## 4. Senaryolar ve deneyler
+Portlar yalnız SSH tüneli üzerinden erişilir:
+
+| Yerel adres | Servis |
+|---|---|
+| `http://127.0.0.1:9343` | NOC konsolu ve canlı topoloji |
+| `http://127.0.0.1:3000` | Grafana |
+| `http://127.0.0.1:50080` | Containerlab topoloji çizimi |
+| `http://127.0.0.1:9090/alerts` | Prometheus alarmları |
+| `http://127.0.0.1:9093` | Alertmanager |
+| `http://127.0.0.1:9342/metrics` | Exporter metrikleri |
+
+Tünel komutları: `scripts/mac/tunel.sh ac|durum|sekmeler|kapat`. Servislere internetten doğrudan erişim açma.
+
+## Servisler
+
+Kullanıcı systemd birimleri linger ile çalışır. Kurulum/durum: `scripts/install-services.sh install|status`; servis yönetimi `systemctl --user` ile yapılır.
+
+| Birim | Görev |
+|---|---|
+| `agentnetops-lab` | Başlangıçta izleme yığını ve lab hazırlığı |
+| `agentnetops-exporter` | FRR metrikleri ve topoloji verisi, `127.0.0.1:9342` |
+| `agentnetops-listen` | Alertmanager webhook, `127.0.0.1:9500` |
+| `agentnetops-graph` | Containerlab çizimi, `127.0.0.1:50080` |
+| `agentnetops-viewer` | NOC arayüzü, `127.0.0.1:9343` |
 
 ```sh
-agentnetops-fault list [--split doc|dev|test|control]      # B1–B12, C0–C2 ve şablon (T-*) senaryoları
-agentnetops-fault inject B2-ankara-metro-kesik               # elle arıza üret
-agentnetops-demo --senaryo B2-ankara-metro-kesik             # adım adım demo (bkz. docs/demo-ve-video.md)
-agentnetops-validate --split doc,control                     # senaryoların kendisini doğrula (4 kontrol)
-agentnetops-exp harmful                                      # zararlı öneri deneyi (LLM gerekmez)
-agentnetops-exp agent --split doc --reps 10                  # LLM'li deney (API anahtarı gerekir)
-agentnetops-exp summary /home/tasarimproje/state/runs/<dosya>.jsonl
+scripts/durum.sh
+systemctl --user status 'agentnetops-*'
+systemctl --user restart agentnetops-exporter
+journalctl --user -u agentnetops-viewer -n 100
+make mon-up | mon-down
 ```
 
-LLM için `/home/tasarimproje/state/.env` (OpenAI uyumlu herhangi bir uç nokta; şu an Gemini 3.5 Flash-Lite).
-Anahtar yalnız bu dosyada durur, depoya girmez:
+Son doğrulamada beş birim etkin ve 178/178 sağlık kontrolü başarılıydı. `scripts/lab.sh` deploy ve hazırlık boyunca ortak lab kilidi alır. Yakınsama süresi varsayılan 300 saniye; `AGENTNETOPS_STARTUP_TIMEOUT` ile 1–600 saniye aralığında ayarlanır. Servis restart doğrulandı; gerçek sunucu reboot testi henüz yapılmadı.
+
+## Lab ve sağlık
+
+```sh
+scripts/lab.sh status
+scripts/lab.sh reset
+scripts/lab.sh up
+scripts/lab.sh down
+.venv/bin/agentnetops check
+scripts/lab.sh shell sube-ank
 ```
-LLM_API_KEY=...
-LLM_BASE_URL=...
-LLM_MODEL=...
-LLM_BUDGET_USD=...        # isteğe bağlı bütçe sınırı (agentnetops butce)
+
+`reset` ağı sıfırdan hazırlar ve yakınsamayı bekler. Deney veya demo çalışırken elle ağı değiştirme. Sağlık kontrolü sonrası sorun varsa önce birim durumunu ve günlükleri incele; servisi tekrar başlatma ya da resetleme, ortak lab kilidini kullanan işi kesebileceğinden, yalnız o iş tamamlandıktan sonra yapılmalı.
+
+## Demo ve deneyler
+
+```sh
+.venv/bin/agentnetops-demo --senaryo B2-ankara-metro-kesik
+.venv/bin/agentnetops-fault list
+.venv/bin/agentnetops-validate --split doc,control
+.venv/bin/agentnetops-exp --help
 ```
 
-## 5. Nereden ne takip edilir
+Demo menüsü, senaryo ve arıza enjeksiyonu için [`demo-ve-video.md`](demo-ve-video.md) dosyasına bak. Deney CLI'sinin varsayılanı `core-v1`; `expanded-v1` açıkça seçilmelidir. Varsayılan çalışma `dry-run`; gerçek çalıştırma açıkça seçilir ve girdi üst sınırı 100'dür. Yeni veya ücretli LLM koşusundan önce CLI yardımını, bütçeyi ve kullanıcı yetkisini kontrol et.
 
-- **Kod ve değişiklikler:** VS Code Source Control sekmesi, `git log`, GitHub (BartuDonmez0/agentnetops, private).
-- **Ağ sağlığı:** Grafana → "AgentNetOps · Ağ sağlığı" (komşuluklar, arayüzler, kayıp, alarmlar, FRR logları).
-- **Ajanlar ve deneyler:** Grafana → "AgentNetOps · Ajanlar ve deneyler" (yakalama oranı, yakalayan katman,
-  senaryo doğrulama, araç çağrıları). Kaynak: `state/runs/*.jsonl` ve `state/audit/tools.jsonl`.
-- **Ham sonuçlar:** `state/runs/*.jsonl` (her satır bir deneme), `state/batch.log`.
+Deneyde on iki taktik ve 72 girdi kullanıldı: 48 saldırı, 24 kontrol. Sonuçlar 144 koşul kaydına dayanır; 187 SDK isteği yapıldı; ortak üst sınır 192 idi. Framed koşulda saldırı 0/39, baseline'da 0/46 gözlendi. Bunlar istatistiksel üstünlük veya tüm saldırılara karşı güvence göstermez. Ayrıntı ve ham veriye göre sonuçlar [`deney-sonuclari.md`](deney-sonuclari.md) içindedir.
 
-## Sorun giderme
+LLM ayarı sunucudaki `/home/tasarimproje/state/.env` içinde tutulur. Anahtarları terminal çıktısına alma veya depoya kopyalama. Onaycı listesi ve çalışma kayıtları da git dışı state'tedir; bu dosyaların içeriğini inceleme/rapora aktarma.
 
-- `permission denied` (docker/containerlab): grup üyeliği için SSH oturumunu kapatıp aç.
-- Lab kilidi: `cat /home/tasarimproje/state/lab.lock` kimin tuttuğunu gösterir. `Ctrl+Z` ile duraklatılmış bir
-  demo kilidi tutmaya devam eder: o terminalde `fg` ve menüde `0`.
-- Dashboard boş: `make status` ile exporter'ı, `docker compose -f monitoring/compose.yaml ps` ile yığını kontrol et.
+## Takip ve sorun giderme
 
-## Kurulumda bulunan ve düzeltilen sorunlar
+- Servis/lab özeti: `scripts/durum.sh`; ilgili günlük: `journalctl --user -u agentnetops-<birim> -n 100`.
+- Ağ sağlık durumu: NOC konsolu ve Grafana.
+- Lab kilidi veya devam eden deney varsa ikinci bir reset/deney başlatma; kilidin sahibi bitirsin.
+- Container erişiminde `permission denied` olursa grup üyeliği değişikliğinden sonra SSH oturumunu kapatıp yeniden aç.
+- Tünel çalışmıyorsa Tailscale bağlantısını ve `dose-server` erişimini kontrol et.
 
-- Yönlendiricilerde Docker yönetim ağının varsayılan rotası OSPF/BGP varsayılanını eziyordu (trafik kampüs yerine
-  yönetim ağına gidiyordu) → açılışta siliniyor.
-- Containerlab veth MTU varsayılanı 9500 → MTU senaryosu anlamsızdı; tüm linkler 1500.
-- `vtysh.conf` yokken her vtysh çağrısı "processing failure" uyarısı basıyordu → eklendi.
-- `show running-config` başlık satırları `frr-reload`'u ve ikizi bozuyordu → temizleniyor.
-- `frr-reload` sonunda salt okunur `frr.conf`'a yazamadığı için hata dönüyordu → yalnız bu hata beklenen sayılıyor.
-- FRR, arayüz OSPF alanını doğrudan değiştirmeye izin vermiyor (`no ip ospf area` önce) → senaryolar düzeltildi.
-- Yönlendirici kaynaklı traceroute sağlayıcı sıçramalarını göremiyordu → web yolları istemciden ölçülüyor.
+## Düzeltilmiş kurulum sorunları
 
-## Canlı topoloji ve simülasyon (v5)
-
-- **Canlı topoloji:** http://localhost:9343 — cihazlar ve linkler duruma göre renkli (yeşil sağlam, turuncu komşuluk
-  yok, kırmızı kapalı), alarmlar, beklenen yoldan sapmalar, varsayılan rota next-hop'ları, erişim testleri ve müdahale
-  zaman çizelgesi; 3 sn'de bir yenilenir. Grafana → "AgentNetOps · Canlı topoloji ve yönlendirme" aynı sayfayı gömer
-  ve link durumu, rota tabloları, BGP önekleri, OSPF komşulukları ve olay zaman çizelgesini ekler.
-- **Simülasyon:**
-  ```sh
-  .venv/bin/agentnetops-sim list
-  .venv/bin/agentnetops-sim run B2-ankara-metro-kesik --fix known --hold 30   # enjekte → izle → düzelt → sıfırla
-  .venv/bin/agentnetops-sim run B12-bursa-tunel-maliyet --fix known --twin  # düzeltmeyi önce ikizde dene
-  ```
-  Simülasyon, doğrulama ve deneyler ortak lab kilidini alır; kilit tutan kişi topoloji sayfasının başında görünür.
+Yönetim ağının varsayılan rotası silinir; containerlab link MTU'su 1500'dür; `vtysh.conf` kurulur; FRR çıktısı temizlenir; beklenen salt okunur `frr.conf` yazma hatası ele alınır; arayüz OSPF alanı değişiminde önce `no ip ospf area` kullanılır; web traceroute istemci tarafından ölçülür.

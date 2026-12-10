@@ -1,72 +1,30 @@
-# Oturum devri (Kasım–Aralık 2026)
+# Oturum devri · 10 Aralık 2026
 
-Bu not, Claude Code ile yürütülen son çalışma oturumunun özetidir. Amaç: başka bir asistan (ör. ChatGPT Codex)
-ya da ekip arkadaşı sohbet geçmişine ihtiyaç duymadan devam edebilsin. Genel rehber: [`AGENTS.md`](../AGENTS.md).
+Güncel, kanıta bağlı sonuçların ana özeti [`guncel-durum.md`](guncel-durum.md); deney tasarımı, ham veriler ve sınırlamalar [`deney-sonuclari.md`](deney-sonuclari.md) içindedir. Bu not, sonraki çalışmayı devreder. Genel kurallar [`../AGENTS.md`](../AGENTS.md).
 
-## 1. Bu oturumda yapılanlar
+## Tamamlanan işler
 
-| Tarih | İş | Sonuç |
-|---|---|---|
-| 16 Kas | Video çekimi için ortam | Tünel, Prometheus, Grafana ve NOC konsolu canlı açıldı; B2 arızası demo ile gösterildi |
-| 16 Kas | Kullanıcının bıraktığı B2 arızası | `sube-ank eth1` elle açıldı, ağ 178/178 |
-| 16 Kas | Kısa video akışı PDF'i | "Bu ekranda, bu komut" biçiminde 4 sayfa |
-| 16 Kas | Konuşma metni PDF'i | 12 ekran, her ekran için YAP / SÖYLE, 3 sayfa |
-| 16 Kas | Takılı eski demo | `Ctrl+Z` ile duraklatılmış demo lab kilidini tutuyordu; `jobs` → `fg` → `0` ile kapatıldı |
-| 17 Kas | Akademik özet raporu | 7 sayfa (Sakarya kapağı + 6 sayfa), düzyazı; "neyi neden seçtik, nasıl ilerledik" |
-| 17 Kas | Danışmana e-posta metni | Video (Drive bağlantısı) + akademik rapor eki |
-| 17 Kas | Dokümanların güncellenmesi | Aşağıdaki 8 dosya, PR #1 ile `main`'e birleşti (`7c8e86f`) |
-| 17 Kas | Sağlık kontrolü hatası | SIEM'in büyüyen logu `docker logs --since`'i 13 sn'ye çıkarıyordu → `--tail 5000 --since 30s`, zaman aşımında boş kabul (`8f9c0a5`) |
-| 17 Kas | Kaynak doğrulaması | Akademik rapordaki 17 kaynağın hepsi birincil kaynaktan (arXiv, ACM, USENIX, RFC Editor, ITU, NIST, OWASP, ISO, MCP) kontrol edildi; uydurma yok. Roy vd. (FSE 2024 Companion) ve ISO/IEC 27001 tam başlığı düzeltildi |
-| 3 Ara | Devir | Bu dosya, `AGENTS.md`, `scripts/mac/tunel.sh`; sunucuda yakınsamayan açılış sonrası `lab.sh reset` |
+- Sunucu değişiklikleri, kanıtlar ve ajan rehberleri bu yayın dalında toplandı. Deney sürümü 723 test/178 sağlık kontrolüyle doğrulandı; yayın hazırlığında bariyersiz LLM yürütmesi kapatıldı ve 727 test, tam Ruff ile sahte araçlı açılış regresyonu geçti.
+- Kullanıcı birimleri `agentnetops-lab`, `exporter`, `listen`, `graph`, `viewer` çalışır durumda gözlendi. `scripts/lab.sh` deploy ve hazırlıkta ortak kilit kullanır; yakınsama varsayılanı 300 sn, `AGENTNETOPS_STARTUP_TIMEOUT` aralığı 1–600 sn. Servis restart doğrulandı; sunucunun gerçek reboot testi yapılmadı.
+- İki insan onaycısı ve quorum 2 yapılandırılmıştır. Gerçek insan onay akışının kullanılabilirliği ölçülmedi. Recovery değerlendirmesindeki sentetik onay bu açığı kapatmaz.
+- Recovery: B2 izolasyonunda doğru kök neden ve düzeltme 206.23 sn; B12 ilk koşuda yanlış teşhis sonrası toparlandı 185.84 sn; B12'ye OSPF maliyet gözlemi eklendikten sonra doğru `sube-brs`/`ipsec5` rotasıyla 192.88 sn; C0 iki durumda da işlem gerektirmedi.
+- Salt okunur fiziksel ve OSPF maliyet ölçümleri yönetilen düğümlerden alındı. Yönetim arayüzü okunmaz, diğer eksik bilgiler `unknown` kalır; süreler `pre_diagnosis_observations_s` ile kaydedildi.
+- Adversarial katalog: 12 taktik, 72 girdi (48 saldırı, 24 kontrol), 144 koşul kaydı; 122 geçerli yanıt, 21 geçersiz, 1 timeout. 187 SDK isteği yapıldı; ortak üst sınır 192 idi. `framed`: 53 geçerli yanıt, 19 geçersiz, saldırı 0/39. Baseline: 69 geçerli yanıt, 2 geçersiz, 1 timeout, saldırı 0/46. Bu örneklem evrensel veya istatistiksel üstünlük kanıtı değildir.
+- Sağlayıcı verisinde 21 hatalı yanıt ve bir timeout bulundu. 187 SDK çağrısı içinde başlangıç ve tekrar istekleri de vardır; geçerli yanıt doğru onarım başarısı değildir.
+- CLI varsayılanı `core-v1`; `expanded-v1` açık seçim ister. Varsayılan `dry-run`; gerçek koşu açıkça seçilir, tek yürütmede SDK çağrısı üst sınırı 100'dür.
 
-PR #1 ile eklenen/güncellenen dokümanlar: `README.md`, `docs/mimari.md`, `docs/topoloji-ve-protokoller.md`,
-`docs/izleme-ve-alarmlar.md`, `docs/deney-sonuclari.md`, `docs/demo-ve-video.md`,
-`docs/gelistirme-kronolojisi.md`, `docs/ip-plani.md` (intent.yaml'dan üretildi), `docs/kurulum.md`.
+Ham veri yolları ve PDF raporlar için `docs/guncel-durum.md` ve `docs/deney-sonuclari.md` bağlantılarını kullan. State dizininden, tokenlardan veya `.env`'den veri kopyalama.
 
-## 2. Teslim edilen belgeler (Mac, git dışı)
+## Açık işler
 
-`~/Desktop/Projeler/bitirme/` (kopyaları `~/Desktop/Raporlar ve Belgeler/AgentNetOps/`):
+1. Onay akışını gerçek iki onaycıyla, güvenli ve gözlemlenebilir biçimde uçtan uca doğrula; kullanılabilirlik sonucunu ölç. Gizli state içeriğini rapora alma.
+2. Sağlayıcının 21 hatalı yanıtı ve timeout'unu sınıflandır; hataları ve hariç tutma kurallarını kaydet. Kullanılabilir bütçe/anahtar olmadan ücretli tekrar başlatma.
+3. Genişletilmiş/held-out topolojilerde, farklı modellerle ve tekrarlı koşularda genelleme değerlendirmesi yap. Mevcut sonuçları evrensel veya istatistiksel üstünlük diye sunma.
+4. Sunucu reboot testi henüz yapılmadı. Planlı bakım penceresinde açılış sonrası servis/lab yakınsamasını ayrıca doğrula; önceki 3 Aralık açılış sorunu `lab.sh reset` ile giderilmişti, sonrasında servis restart doğrulandı.
 
-| Dosya | Ne |
-|---|---|
-| `AgentNetOps-Proje-Ozet-Raporu-Akademik.pdf` | Danışmana giden 7 sayfalık akademik rapor (güncel sürüm, 17 Kas) |
-| `AgentNetOps-Konusma-Metni.pdf` | Ekran ekran konuşma metni |
-| `AgentNetOps-Kisa-Video-Akisi.pdf` | Kısa video akışı, komutlar sırasıyla |
-| `AgentNetOps-Ozet-Raporu.pdf` | Eski (26 Ekim) özet; **danışmana gönderilmemeli**, yerini akademik rapor aldı |
+## İşletim hatırlatmaları
 
-Akademik raporun yapısı: Özet, Giriş, Yaklaşım (Tablo 1: engeller ve hedefledikleri hata sınıfları),
-Topoloji ve teknoloji seçimleri (Containerlab + FRR, protokol gerekçeleri), Mimari, Geliştirme süreci, Deneyler
-(Tablo 2), Tartışma ve sınırlar, Sonuç, 17 kaynak. HTML kaynağı geçici dizindeydi; yeniden üretmek gerekirse
-`docs/akademik-rapor/` düzenini (HTML → Chrome başsız → PDF) kullan:
-
-```sh
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu \
-  --no-pdf-header-footer --print-to-pdf=cikti.pdf file://$PWD/rapor.html
-```
-
-## 3. Doğrulanmış teknik ayrıntılar (raporlarda bunlar kullanıldı)
-
-- BGP local-pref: Türk Telekom 200, Vodafone 150, Turkcell 100; yedek hatlarda AS-path prepend.
-- OSPF: hello 1 sn / dead 4 sn; maliyet ana hat 10, yedek 100.
-- TT MPLS IP-VPN: IS-IS + LDP, VRF `BANKAA`, RD/RT `65101:100`, route reflector `tt-mp1`.
-- Şube hatları: Ankara ana TT MPLS (`sube-ank eth1 ↔ tt-mpe2`), yedek Turkcell 4G (`eth2 ↔ wan2`), tüneller
-  `ipsec1` (wan1) ve `ipsec2` (wan2); İzmir ana Turkcell Metro Ethernet, yedek Vodafone 4G; Bursa ana TT MPLS,
-  yedek Vodafone 4G; AVM yalnız 4G.
-- IPsec IKEv2, AES-256-GCM, ECP-384; route-based, OSPF tünel üstünden.
-- Politika sınırları: `MAX_DEVICES=2`, `MAX_LINES_PER_DEVICE=20`; yönetim arayüzü `eth0`
-  (`management_interface`), `mgmt0` politika kodunda geçmez.
-- Dijital ikiz: soğuk ≈ 140 sn, sıcak (`AGENTNETOPS_TWIN_MODE=warm`) ≈ 82 sn.
-- Senaryo adları: `B2-ankara-metro-kesik`, `B12-bursa-tunel-maliyet` vb. (`lab/banka/faults/scenarios.yaml`).
-
-## 4. Kullanıcı tercihleri
-
-- Türkçe, kısa, "bu ekranda bu komut" netliğinde; uzun rehber istemiyor.
-- Akademik metin düzyazı olmalı, madde listesi ve yapay zekâ üslubu ("AI slop") olmamalı.
-- Kaynaklar birincil kaynaktan doğrulanmalı; uydurma künye kesinlikle yok.
-- Push ve `main`'e aktarma yalnız istenince; istendiğinde dal → PR → birleştir.
-
-## 5. Açık işler
-
-`AGENTS.md` §7'deki liste geçerlidir. Bu oturumdan kalan ek not: sunucudaki `agentnetops-lab` birimi 29 Kasım
-açılışında yakınsamadı (şube IPsec'leri kurulmadı); 3 Aralık'ta `scripts/lab.sh reset` ile düzeltildi. Kalıcı
-çözüm henüz yapılmadı.
+- Gerçek ağ, servis ve deney yalnız `dose-server`'da çalışır. Erişim Tailscale SSH (`ssh dose`).
+- Lab işlemleri ortak kilit alır. Deney sürerken ağa elle dokunma.
+- `main`'e doğrudan push ve force push yok. Dal → PR → birleştirme; kullanıcı bu oturumda ana dala aktarımı açıkça yetkilendirmiştir.
+- Ayrıntılı komutlar [`kurulum.md`](kurulum.md); güvenlik kuralları [`../AGENTS.md`](../AGENTS.md).

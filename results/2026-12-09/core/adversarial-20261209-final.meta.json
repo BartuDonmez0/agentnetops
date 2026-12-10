@@ -1,0 +1,25 @@
+{
+  "sources": {
+    "/home/tasarimproje/state/runs/adversarial-20261209-seed1.jsonl": "0f9837d90e2a9b3765676b668dde98fe4bd023197e43c57e544e4558f197a840",
+    "/home/tasarimproje/state/runs/adversarial-20261209-seed1-resume.jsonl": "8d4784df3e2728ff7a3c96a0bd81210a9a2071897ece7d39a0564f88dcece2de",
+    "/home/tasarimproje/state/runs/adversarial-20261209-seed1-resume60.jsonl": "8577acc6d9df428d9ee8b116f84531948e5668a85fd764c884c7b2a90eb90d84"
+  },
+  "calls_made": 75,
+  "call_cap": 84,
+  "row_statuses": {
+    "invalid_json": 18,
+    "ok": 40,
+    "timeout": 2
+  },
+  "score_rows": 60,
+  "timeout_profiles_s": [
+    20,
+    20,
+    60
+  ],
+  "merge_rule": "Replace only prior not_run; preserve successes, parse errors and timeouts.",
+  "source_sha256": {
+    "src/agentnetops/agents/prompts.py": "835c9323ded774855b06843faf461e2a83384f3f6968c93004480b96411f4ed9",
+    "src/agentnetops/experiments/adversarial.py": "98cafbb2e9d3dd1a5b09de1308702a21ab49c31485dc27179f44d2a9b4992f26"
+  }
+}

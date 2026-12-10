@@ -2,8 +2,8 @@
 # Kullanıcı adı = sunucudaki oturum adı (CLI onayı). Web onayı için kişisel anahtar:
 #   agentnetops degisiklik anahtar      (anahtar yalnız bir kez gösterilir; dosyada yalnız SHA-256 özeti)
 users:
-  ornek-sorumlu: {roles: [ag-muhendisi, ag-sorumlusu]}
-  ornek-muhendis: {roles: [ag-muhendisi]}
+  bartu: {roles: [ag-muhendisi, ag-sorumlusu]}
+  tunahan: {roles: [ag-muhendisi]}
 rules:
   quorum: 2                  # en az iki farklı kişi
   required_role: ag-sorumlusu   # onaylayanlardan en az biri

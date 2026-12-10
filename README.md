@@ -6,6 +6,18 @@ geçirerek** uygulayan sistem. Sakarya Üniversitesi Bilgisayar Mühendisliği T
 - Hazırlayanlar: Veli Tunahan Topbaş (G221210024), Bartu Dönmez (G231210561)
 - Danışman: Prof. Dr. İbrahim Özçelik
 
+## Güncel sürüm ve raporlar
+
+Son paylaşılan rapordan sonraki kod, deney araçları ve aktarım kayıtları bu depodadır. Tarihsel Kasım sonuçları aşağıda korunur; yeni pilotlarla birleştirilmez.
+
+- [Güncel durum ve teslim haritası](docs/guncel-durum.md)
+- [Son geliştirmelerin akademik metni](docs/son-rapordan-sonraki-gelistirmeler.md) ve [aynı biçimde PDF](results/raporlar/AgentNetOps-Son-Rapordan-Sonraki-Gelistirmeler.pdf)
+- [12 aile / 72 girdilik talimat enjeksiyonu kapsamı](docs/saldiri-vaka-kapsami.md)
+- [144 nihai değerlendirme kaydı ve analiz kuralları](results/2026-12-09/README.md): 122 geçerli, 21 bozuk, 1 timeout; 187/192 SDK çağrısı, `not_run=0`.
+- [Kanonik ajan rehberi](AGENTS.md) ve [oturum devri](docs/oturum-devri.md)
+
+723 test, Ruff ve 178/178 sağlık sonucu 9 Aralık deney doğrulamasıdır. Yayın hazırlığındaki güvenlik düzeltmesiyle toplam 727 test, tam Ruff ve sahte araçlı açılış regresyonu geçti; CI da ayrıca doğrular. Geçerli replay yanıtlarında ölçülen saldırı hedefine ulaşma görülmemiştir; bu sonuç tüm saldırılara dayanıklılık veya çerçeveli koşulun üstünlüğü anlamına gelmez.
+
 ## Problem
 
 LLM'ler bir alarmın arkasındaki kök nedeni hızlı bulabilir, ama yanlış ya da yan etkili bir yapılandırmayı da aynı
@@ -58,7 +70,8 @@ Ayrıntı: [docs/deney-sonuclari.md](docs/deney-sonuclari.md).
 | [docs/guvenlik.md](docs/guvenlik.md) | Sunucu ve erişim güvenliği |
 | [docs/tasarim-notlari.md](docs/tasarim-notlari.md) | Tasarım kararları (ilk taslak dönemi) |
 | [docs/literatur/](docs/literatur/) | Literatür taraması |
-| [CLAUDE.md](CLAUDE.md) | Projeye yeni katılan için çalışma rehberi |
+| [AGENTS.md](AGENTS.md) | Kodlama ajanları için kanonik çalışma rehberi |
+| [CLAUDE.md](CLAUDE.md) | Kanonik rehbere yönlendirme |
 
 ## Hızlı başlangıç
 
