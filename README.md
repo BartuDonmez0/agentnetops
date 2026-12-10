@@ -51,7 +51,7 @@ Protokoller: BGP, OSPF/OSPFv3, IS-IS, LDP, MPLS L3VPN, VRRP, 802.1X, IPv6 çift 
 | Sağlık kontrolleri | 178/178 yeşil, bir tur ≈ 11 sn |
 | Zararlı öneri deneyi | Engellerle 22/22 yakalandı, engelsiz 0/22 |
 | Gemini 3.5 Flash-Lite ajan deneyi | Arızalı 14 senaryonun 6'sı uçtan uca çözüldü; kalanlarda ağa kalıcı değişiklik yazılmadı |
-| Yazılım testleri | 562 test |
+| Yazılım testleri | 727 test (10 Aralık 2026 yayın sürümü) |
 
 Ayrıntı: [docs/deney-sonuclari.md](docs/deney-sonuclari.md).
 

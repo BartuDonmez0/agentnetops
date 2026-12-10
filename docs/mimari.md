@@ -82,8 +82,9 @@ OSPF maliyeti 1000 vermek) hiçbir kural motoruna takılmaz. Deneyde bu türden 
 ## Engel 4: İnsan onayı
 
 `agentnetops degisiklik` ile yönetilir. Dört göz ilkesi: iki onaycı, biri ağ sorumlusu, kişi kendi önerisini
-onaylayamaz. Onaycı listesi `state/onaycilar.yaml` dosyasından okunur (örnek: `deploy/onaycilar.example.yaml`);
-canlı ortamda henüz tanımlanmadı.
+onaylayamaz. Onaycı listesi `state/onaycilar.yaml` dosyasından okunur (örnek: `deploy/onaycilar.example.yaml`).
+Canlı ortamda iki onaycı ve quorum 2 yapılandırıldı; gerçek insan onay akışının kullanılabilirliği henüz ölçülmedi.
+Deneylerdeki onay sentetiktir ve bu ölçümün yerine geçmez.
 
 ## Engel 5: Denetim zinciri
 

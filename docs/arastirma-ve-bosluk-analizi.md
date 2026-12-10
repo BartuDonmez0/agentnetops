@@ -1,5 +1,9 @@
 # Araştırma ve boşluk analizi (Kasım 2026)
 
+> **Tarihsel not:** Bu analiz Kasım 2026 tarihlidir ve o dönemin durumunu anlatır. İçindeki sayılar (sağlık testi,
+> senaryo, test sayıları vb.) güncel değildir. Güncel, doğrulanmış sayılar için [`guncel-durum.md`](guncel-durum.md)
+> belgesine bakın.
+
 Amaç: AgentNetOps'u (kurumsal bir bankada network/SRE ekiplerinin LLM tavsiyesini güvenle kullanması) güncel literatür,
 referans mimariler ve sektör pratiğiyle karşılaştırmak; eksikleri çözüm önerisiyle listelemek.
 

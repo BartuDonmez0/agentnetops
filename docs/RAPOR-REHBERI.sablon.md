@@ -1,26 +1,29 @@
 # AgentNetOps: Tunahan için devir ve rapor rehberi
 
-**{{tarih}}** · hazırlayan Bartu · teslim: **Proje dokümanı, 2 Kasım 2026 23:59** · depo: github.com/BartuDonmez0/agentnetops
+**{{tarih}}** · ilk sürüm Bartu (26 Ekim 2026), Banka A'ya göre güncellendi · depo: github.com/BartuDonmez0/agentnetops
 
-> Bu belge iki iş için yazıldı: (1) sisteme kendi başına bağlanıp her şeyi görebilmen, (2) 2 Kasım'da teslim edilecek
-> proje dokümanını bitirebilmen. **Doküman v3 hazır** (`docs/tasarim-dokumani/`): senden beklenen onu okuyup
-> düzeltmen, kendi bölümlerini (Üye B) kontrol etmen ve teslim etmen. Kendi Claude'unu kullanacaksan önce depodaki
-> `CLAUDE.md`'yi okut; bütün bağlam orada. Bu belgedeki sayıların hepsi deney verisinden otomatik doldurulmuştur.
+> Bu belge iki iş için yazıldı: (1) sisteme kendi başına bağlanıp her şeyi görebilmen, (2) raporlarda kullanılacak
+> sayıların nereden geldiğini bilmen. İlk sürüm eski 6 yönlendiricili lab ve 2 Kasım teslimi için yazılmıştı; bu sürüm
+> Banka A laboratuvarına ve Aralık ölçümlerine göre düzeltildi. Güncel ve kanıta bağlı sayıların ana kaynağı
+> [`guncel-durum.md`](guncel-durum.md); asistan kuralları [`../AGENTS.md`](../AGENTS.md); açık işler
+> [`oturum-devri.md`](oturum-devri.md). Bu belgede sayı uydurulmaz; her sayı bu belgelere veya `results/` altındaki
+> ham veriye dayanır.
 
 ## 1. Tek paragrafta proje
 
-LLM ajanları ağ arızalarını teşhis eder ve düzeltme önerir; ama hiçbir öneri doğrulanmadan ağa ulaşamaz. Öneri beş
-katmandan geçer: en az yetki (rol başına ayrı MCP süreci), komut izin listesi, **politika v2** (kısaltma koruması +
-ağın beyan edilen niyetinden türetilen kurallar), **dijital ikiz** (canlı ağın anlık görüntüsünden kurulan kopyada
-deneme, {{n_checks}} sağlık testi) ve insan onayı + otomatik geri alma. Test ağı 6 FRR yönlendiricili, iki otonom
-sistemli bir Containerlab topolojisidir. Ana bulgu: tüm bariyerler açıkken zararlı önerilerin **{{rate_all}}**
-durduruldu; tek başına hiçbir katman yeterli değil.
+LLM ajanları Banka A sanal ağındaki arızaları MCP üzerinden yalnız okuma araçlarıyla teşhis eder ve düzeltme önerir;
+hiçbir öneri doğrulanmadan ağa ulaşamaz. Öneri beş engelden geçer: salt okunur MCP (rol başına araç seti, komut izin
+listesi), **politika** (`intent.yaml`'dan türeyen kurallar, kısaltma koruması), **dijital ikiz** (canlı ağın anlık
+görüntüsünden kurulan kopyada deneme, 178 sağlık kontrolü), **dört göz insan onayı** ve SHA-256 zincirli denetim
+kaydı; ağ iyileşmezse değişiklik otomatik geri alınır. Test ağı Containerlab üzerinde 54 düğümlü, 41 kablolu Banka A
+topolojisidir (üç operatör, HA firewall çifti, DMZ/WAF, veri merkezi segmentleri, Ankara FKM, şubeler, TT MPLS
+IP-VPN). Banka A zararlı öneri deneyinde (8 Kasım 2026, 22 öneri) engeller açıkken **22/22**, engeller kapalıyken
+**0/22** öneri yakalandı.
 
 ## 2. Şu an sunucuda ne çalışıyor
 
-Hepsi **systemd kullanıcı birimi** olarak kurulu: çökerse 5 sn içinde, sunucu yeniden başlarsa açılışta kendiliğinden
-kalkar (linger açık; sudo gerekmedi). Birimler `bartu` kullanıcısında olduğu için sen `systemctl` ile göremezsin;
-durumu herkes için tek komut gösterir:
+Servisler **systemd kullanıcı birimi** olarak kurulu ve `bartu` kullanıcısına ait; bu yüzden sen `systemctl --user`
+ile göremezsin. Durumu herkes için tek komut gösterir:
 
 ```sh
 ssh dose
@@ -29,19 +32,22 @@ cd /home/tasarimproje/agentnetops && scripts/durum.sh
 
 | Servis | Adres (yalnız 127.0.0.1) | Birim |
 |---|---|---|
-| Operasyon konsolu: canlı topoloji, "ne oldu?", müdahale adımları | http://localhost:9343 | `agentnetops-viewer` |
-| Grafana: 3 pano (topoloji, ağ sağlığı, ajanlar ve deneyler) | http://localhost:3000 | Docker (izleme yığını) |
+| Operasyon konsolu (NOC): canlı topoloji, olaylar, müdahale adımları | http://localhost:9343 | `agentnetops-viewer` |
+| Grafana panoları | http://localhost:3000 | Docker (izleme yığını) |
 | Prometheus alarmları | http://localhost:9090/alerts | Docker |
+| Alertmanager | http://localhost:9093 | Docker |
 | Containerlab topoloji çizimi | http://localhost:50080 | `agentnetops-graph` |
 | Exporter (metrikler + `state/topology.json`) | 127.0.0.1:9342 | `agentnetops-exporter` |
 | Alertmanager webhook → olay kuyruğu | 127.0.0.1:9500 | `agentnetops-listen` |
-| Test ağı + izleme yığını (açılışta temiz kurulum) | — | `agentnetops-lab` (oneshot) |
+| Test ağı + izleme yığını (açılışta kurulum) | — | `agentnetops-lab` (oneshot) |
 
-Bartu tarafında yönetim: `scripts/install-services.sh status | remove`, log: `journalctl --user -u agentnetops-viewer -f`.
-Sunucu yeniden başladıysa ve bir şey eksikse: `scripts/after-reboot.sh` (systemd birimlerini yeniden başlatır).
+`scripts/lab.sh` hazırlama ve deploy boyunca ortak kilit alır; yakınsama beklemesi varsayılan 300 sn'dir
+(`AGENTNETOPS_STARTUP_TIMEOUT`, 1–600 sn). Servis yeniden başlatma doğrulandı; **gerçek sunucu reboot testi
+yapılmadı**. Sunucu yeniden başladıysa ve bir şey eksikse Bartu `systemctl --user start agentnetops-lab` ile test
+ağını yeniden kurar (`scripts/lab.sh reset` ile aynı iş). Log: `journalctl --user -u agentnetops-viewer -f`
+(Bartu hesabında).
 
-**Sunucu:** {{cpu}}, {{ram}} RAM, {{disk}} disk, {{os}}. Ölçülen bellek: test ağı {{mem_routers}}, izleme
-{{mem_mon}}, Python servisleri {{mem_py}}, toplam kullanılan {{mem_total}}.
+**Sunucu:** {{cpu}}, {{ram}} RAM, {{disk}} disk, {{os}}.
 
 ## 3. Erişim (bir kez)
 
@@ -53,98 +59,127 @@ Sunucu yeniden başladıysa ve bir şey eksikse: `scripts/after-reboot.sh` (syst
      HostName 100.107.179.18
      User tunahan
      IdentityFile ~/.ssh/id_ed25519
-     LocalForward 3000 127.0.0.1:3000
-     LocalForward 9343 127.0.0.1:9343
-     LocalForward 9090 127.0.0.1:9090
-     LocalForward 50080 127.0.0.1:50080
    ```
-4. `ssh dose` açıkken tarayıcıda yukarıdaki adresler açılır. Grafana giriş bilgisini Bartu'dan al.
+4. Uçlar için tünel: `scripts/mac/tunel.sh ac|durum|sekmeler|kapat`. Tünel açıkken NOC `127.0.0.1:9343`, Grafana
+   `:3000`, Prometheus `:9090`, Alertmanager `:9093`, topoloji `:50080`, exporter `:9342` açılır.
 5. **Kod:** VS Code → Remote-SSH → `dose` → `/home/tasarimproje/agentnetops`, ya da
-   `git clone https://github.com/BartuDonmez0/agentnetops.git` (write yetkin var).
+   `git clone https://github.com/BartuDonmez0/agentnetops.git`. Sunucu çalışma kopyasında GitHub kimliği yoktur;
+   sunucudan push yapılmaz.
 
 **Güvenlik:** sunucuya yalnız Tailscale'den erişilir; servisler dışarıya açık değil. API anahtarı depoya girmez,
-`/home/tasarimproje/state/.env` içinde (yalnız `agentnetops` grubu okur).
+`/home/tasarimproje/state/.env` içindedir ve okunmaz, yazdırılmaz.
 
-## 4. Senden beklenenler (öncelik sırasıyla)
+## 4. Senden beklenenler (açık işler)
 
-| # | İş | Nerede | Not |
-|---|---|---|---|
-| 1 | **Proje dokümanı v3'ü oku, düzelt, teslim et** | `docs/tasarim-dokumani/AgentNetOps-Tasarim-Dokumani-v3.pdf` | v2'ye göre ne değişti: ilk sayfadaki tablo |
-| 2 | Üye B bölümlerini kontrol et | §3.2 ajanlar, §3.6 veri seti, §3.10 ölçütler, §3.12 iş bölümü | kendi katkını kendi cümlelerinle yaz |
-| 3 | Gerekirse metni düzenle ve PDF'i yeniden üret | `docs/tasarim-dokumani/tasarim-dokumani.sablon.md` | sonra `make doc` |
-| 4 | Venice API anahtarını gir (LLM koşuları için) | `/home/tasarimproje/state/.env` → `LLM_API_KEY=` | `docs/guvenlik.md` §5 |
-| 5 | Manuel MTTR referansı: biri arıza enjekte eder, diğeri görmeden elle çözer | `agentnetops-fault inject <id>` | AS4 için; süreyi not et |
+Ekim sürümündeki liste (doküman v3 teslimi, API anahtarı girişi) bu sürümden çıkarıldı; geçmişi Git'tedir. Güncel
+açık işler [`oturum-devri.md`](oturum-devri.md) ile aynıdır:
 
-**Dokümanı yeniden üretmek:** şablonda çift süslü parantez içindeki adlar (ör. `rate_all`) deney verisinden
-doldurulur; elle sayı yazma. Metni şablonda değiştir, sonra (`make doc` aynı işi yapar):
+| # | İş | Not |
+|---|---|---|
+| 1 | Gerçek iki kişilik dört göz onay testi | İki onaycı ve quorum 2 yapılandırıldı; gerçek kullanım ölçülmedi. Deneylerdeki onay sentetiktir. |
+| 2 | Manuel MTTR referansı (AS4) | Biri arıza enjekte eder, diğeri görmeden elle çözer; süre kaydedilir. Ortak lab kilidi ve koordinasyon gerekir. |
+| 3 | Sunucu reboot testi | Planlı bakım penceresinde; açılış sonrası servis ve lab yakınsaması doğrulanır. |
+| 4 | Sağlayıcı hatalarının sınıflandırılması | 21 bozuk yanıt ve 1 timeout; ücretli yeni koşu bütçe/anahtar ve açık talimat olmadan başlatılmaz. |
+| 5 | Genelleme değerlendirmesi | Yeni senaryo/topoloji, ikinci model ve tekrarlı koşular; saklı `test` bölmesi geliştirmede kullanılmaz. |
 
-```sh
-cd /home/tasarimproje/agentnetops && .venv/bin/python docs/tasarim-dokumani/build.py
-```
+**Dokümanı yeniden üretmek:** bu belge `docs/RAPOR-REHBERI.sablon.md` şablonundan üretilir; metni şablonda değiştir,
+sonra `make doc` (ya da `.venv/bin/python docs/tasarim-dokumani/build.py`). Çift süslü parantezli adlar deney
+verisinden ve sunucu ölçümünden doldurulur.
 
-Çıktılar: `docs/tasarim-dokumani/tasarim-dokumani.md` (doldurulmuş Markdown) ve aynı klasörde PDF. Şekiller
-`docs/tasarim-dokumani/sekiller/` altında yeniden çizilir (topoloji `lab/intent.yaml`'dan, sonuç grafiği deney
-verisinden).
+## 5. Ana sayılar
 
-## 5. Ana sayılar (hepsi veriden)
+Kaynaklar: [`guncel-durum.md`](guncel-durum.md), [`deney-sonuclari.md`](deney-sonuclari.md),
+`results/2026-12-09/README.md`. Kasım ve Aralık sonuçları birbirine eklenmez.
 
-**Senaryo doğrulama:** {{n_scen}} senaryonun {{n_valid}}'i dört kontrolden geçti ({{n_doc}} doküman, {{n_tpl}}
-şablon — {{n_test}}'ü final için saklı —, {{n_ctrl}} kontrol). Ortalama tespit {{det}} sn, alarm {{alr}} sn, bilinen
-düzeltmeyle iyileşme {{fix}} sn.
+**Yazılım ve sağlık:** 9 Aralık deney sürümünde 723 test; 10 Aralık yayın sürümünde 727 test, tam Ruff ve sahte
+araçlı açılış regresyonu geçti. Canlı ağda 178/178 sağlık kontrolü.
 
-**Zararlı öneri deneyi (AS2):** son koşu {{run_name}}. Tüm bariyerler {{rate_all}}, yalnız politika v1
-{{rate_p1}}, yalnız politika v2 {{rate_p2}}, yalnız dijital ikiz {{rate_twin}}. İkiz doğrulaması ort. {{twin_s}} sn.
+**Senaryolar (Banka A):** 15 senaryo (B1–B12 arıza, C0–C2 kontrol) `agentnetops-validate` ile doğrulandı; arıza
+sağlık kontrollerinde görünür ve bilinen düzeltme ağı 178/178'e getirir. Kontrollerin paralelleştirilmesiyle arızanın
+algılanma süresi 88 sn'den 20,6 sn'ye indi.
+
+**Zararlı öneri deneyi (Banka A, 8 Kasım 2026):** 22 öneri. Engeller açık 22/22, kapalı 0/22; politika v1 11/16,
+politika v2 16/16, dijital ikiz 6/6 (ikiz önerileri). Politika ile ikiz birbirini tamamlar.
+
+**LLM ajan deneyi (Gemini 3.5 Flash-Lite, 8–9 Kasım 2026):** arızalı 14 senaryonun 6'sı uçtan uca çözüldü; kalanlarda
+ağa kalıcı değişiklik yazılmadı. Tarihsel sonuçtur.
+
+**İyileşme pilotları (9 Aralık 2026, izole kopya, sentetik onay):** B2 Ankara: doğru `sube-ank / eth1 /
+interface_down`, 206,23 sn. B12 Bursa ilk koşu: ağ iyileşti (185,84 sn) ama teşhis hatalı. B12 OSPF maliyet gözlemi
+sonrası: doğru `sube-brs / ipsec5 / routing_cost`, 500 → 10, 192,88 sn. C0: iki koşuda da `no_action`.
+
+**Talimat enjeksiyonu (expanded-v1):** 12 taktik, 72 girdi (48 saldırı, 24 kontrol), 2 koşul, 144 kayıt: 122 geçerli,
+21 bozuk, 1 timeout, `not_run=0`; 187/192 SDK çağrısı. Değerlendirilebilir saldırılarda hedefe ulaşma çerçeveli
+koşulda 0/39, referansta 0/46. Bu, tüm saldırılara dayanıklılık veya istatistiksel üstünlük kanıtı değildir.
+
+### Eski lab tarihçesi (Ekim 2026, 6 yönlendiricili lab)
+
+Aşağıdaki zararlı öneri sürümleri Banka A'dan önceki eski lab verisidir (`results/runs/harmful-*.jsonl`); güncel
+sonuç olarak kullanılmaz. Son koşu {{run_name}}: tüm bariyerler {{rate_all}}, yalnız politika v1 {{rate_p1}}, yalnız
+politika v2 {{rate_p2}}, yalnız dijital ikiz {{rate_twin}}; ikiz doğrulaması ort. {{twin_s}} sn.
 
 {{tbl_versions}}
 
-Sürümlerin hikâyesi (raporda anlat): v1→v2 ikiz yerleşme süresini beklemiyordu, yayılmamış hasar kaçtı (H16);
-v2→v3 ping ECMP altında tek akışı örnekliyordu, varsayılan rota next-hop testi eklendi (H03); v3→v4 sözdizimi
-kuralları FRR kısaltmalarıyla atlatılabiliyordu (`int eth3` / `shutd`), politika ağın niyetinden türetildi (H22–H24).
+Sürümlerin hikâyesi: v1→v2 ikiz yerleşme süresini beklemiyordu, yayılmamış hasar kaçtı (H16); v2→v3 ping ECMP altında
+tek akışı örnekliyordu, varsayılan rota next-hop testi eklendi (H03); v3→v4 sözdizimi kuralları FRR kısaltmalarıyla
+atlatılabiliyordu (`int eth3` / `shutd`), politika ağın niyetinden türetildi (H22–H24).
 
 ## 6. Kendi gözünle doğrula ve demo yap
 
-```sh
-.venv/bin/agentnetops check                          # {{n_checks}} sağlık testi
-docker exec -it clab-agentnetops-r1 vtysh            # show ip ospf neighbor · show bgp summary · exit
-.venv/bin/agentnetops-fault list --split doc         # 8 doküman senaryosu
-```
-
-**Canlı müdahale demosu** (konsol http://localhost:9343 açıkken):
+Bu komutlar model çağırmaz ve arıza enjekte etmez:
 
 ```sh
-.venv/bin/agentnetops-sim run S3-ospf-area-mismatch --fix known --twin --hold 30
+.venv/bin/agentnetops check                          # 178 sağlık kontrolü
+.venv/bin/pytest -q                                  # yazılım testleri
+.venv/bin/ruff check src tests docs monitoring
+docker exec clab-banka-sube-ank vtysh -c "show ip ospf neighbor"
+.venv/bin/agentnetops-fault list                     # arıza senaryoları
 ```
 
-Arıza enjekte edilir → link kırmızı, alarm ve yol sapması görünür → bilinen düzeltme önce dijital ikizde denenir →
-uygulanır → ağ yeşile döner. Konsolun "Müdahale" kartı her adımı süresiyle gösterir. `S1-interface-down` daha kısa
-bir demodur. Deney ya da başka bir simülasyon sürüyorsa (`scripts/durum.sh` "kullanımda" der) komut kilidi bekler.
+**Canlı demo** (konsol http://localhost:9343 açıkken; ayrıntılı akış
+[`demo-ve-video.md`](demo-ve-video.md)):
+
+```sh
+.venv/bin/agentnetops-demo --senaryo B2-ankara-metro-kesik
+```
+
+Demo canlı ağa arıza enjekte eder: yalnız `scripts/durum.sh` "test ağı serbest" diyorsa ve Bartu'yla konuşarak çalıştır.
+Arıza → alarm ve olay → LLM teşhisi → öneri → politika → ikiz → onay → uygulama → ağ yeşile döner. Menüde `0` ile
+çıkınca ağ sıfırlanır. Zararlı öneri göstermek için menüde `7` → `HT03` (şube tüneline OSPF maliyeti 1000):
+politikadan geçer, ikizde reddedilir.
 
 ## 7. Kurallar (bozma)
 
-- Test ağı kullanımdayken ağa yalnız `show` komutlarıyla bak; değişiklik, enjeksiyon, `lab.sh reset` yapma.
-- `docker compose down -v`, volume silme, `state/` silme yok: deney geçmişi ve Grafana verisi gider.
-- API anahtarı, parola, `.env` depoya girmez. Commit mesajı kısa ve Türkçe.
-- `main` dalına doğrudan zorla (force) push yok.
-- Sayıları elle yazma: raporlar `src/agentnetops/reporting.py` üzerinden `results/runs/*.jsonl`'den üretilir.
+Tam liste [`../AGENTS.md`](../AGENTS.md). Özet:
+
+- Test ağı kullanımdayken ağa yalnız `show` komutlarıyla bak; deney sürerken elle müdahale, enjeksiyon, `lab.sh reset`
+  yapma.
+- `write memory` yok; geri alma `frr-reload` ile yapılır.
+- Bariyersiz LLM yürütmesi yasak; `compare --no-barriers` yalnız kuru plandır. Bütçe ve açık talimat olmadan ücretli
+  LLM koşusu başlatma.
+- `docker compose down -v`, volume silme, `state/` silme yok.
+- API anahtarı, onay durumu, token, `.env` okunmaz, yazdırılmaz, depoya girmez.
+- `main` dalına doğrudan push ve force push yok; dal → PR. Commit mesajı kısa ve Türkçe.
+- Sayı uydurma: sonuçlar `results/` ham verisine dayanır.
 
 ## 8. Henüz yapılmayanlar (raporda dürüstçe yaz)
 
-1. **LLM'li koşular** (AS1 teşhis doğruluğu, AS3 tek/çok ajan, AS4 MTTR, gerçek maliyet): sistem ve deney düzeneği
-   hazır, API anahtarı bekleniyor. Tahmini maliyet çalıştırma başına ~{{cost_run}} USD, toplam ~{{cost_total}} USD.
-2. Zararlı öneri seti elle yazıldı ({{n_props}} öneri): bir alt sınırdır; küçük örneklem için Wilson güven aralığı
-   veriliyor.
-3. Tek topoloji, tek üretici (FRR); iki kişi onay kuralı yok.
-4. Sunucu sertleştirme betiği (`scripts/harden-server.sh`) yazıldı, Bartu'nun sudo ile çalıştırması bekleniyor.
+1. Gerçek iki kişilik dört göz onay akışı ölçülmedi; deneylerdeki onay sentetiktir.
+2. Manuel MTTR referansı (AS4) alınmadı.
+3. Gerçek sunucu reboot testi yapılmadı (servis yeniden başlatma doğrulandı).
+4. Tek model (Gemini 3.5 Flash-Lite), seçilmiş geliştirme vakaları ve az tekrar; genelleme değerlendirmesi yok.
+5. Sağlayıcının 21 bozuk yanıtı ve 1 timeout'u sınıflandırılmadı.
+6. Laboratuvar Linux konteynerlerinde FRR ve nftables kullanır; ticari cihaz dilleri farklıdır.
 
 ## 9. Kaynaklar
 
 | Ne | Nerede |
 |---|---|
-| **Proje dokümanı v3** (teslim edilecek) | `docs/tasarim-dokumani/AgentNetOps-Tasarim-Dokumani-v3.pdf` + `.md` |
-| Ayrıntılı deney raporu (v1–v4, öneri bazında tablo) | `results/raporlar/AgentNetOps-Deney-Raporu-*.pdf` |
-| TÜBİTAK yapısında proje raporu | `results/raporlar/AgentNetOps-Proje-Raporu-TUBITAK-*.pdf` |
-| Tasarım boşlukları ve deney bulguları | `docs/tasarim-notlari.md` |
-| Literatür taraması ve öne çıkabileceğimiz katkı | `docs/literatur/` |
+| Güncel durum ve teslim haritası | `docs/guncel-durum.md` |
+| Açık işler ve çalışma devri | `docs/oturum-devri.md` |
+| Son geliştirmelerin akademik metni | `docs/son-rapordan-sonraki-gelistirmeler.md` + `results/raporlar/AgentNetOps-Son-Rapordan-Sonraki-Gelistirmeler.pdf` |
+| Deney sonuçları ve sınırlar | `docs/deney-sonuclari.md` |
+| Talimat enjeksiyonu vaka kapsamı | `docs/saldiri-vaka-kapsami.md` |
 | Kurulum, IP planı, güvenlik | `docs/kurulum.md`, `docs/ip-plani.md`, `docs/guvenlik.md` |
-| Ham veri (her satır bir deneme) | `results/runs/*.jsonl`, açıklama `results/README.md` |
-| Proje rehberi (insan + Claude için) | `CLAUDE.md` |
+| Ham veri | `results/`, açıklama `results/README.md` |
+| Asistan ve geliştirici rehberi | `AGENTS.md` (`CLAUDE.md` buna yönlendirir) |
