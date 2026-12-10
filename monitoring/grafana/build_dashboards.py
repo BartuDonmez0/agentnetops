@@ -237,7 +237,8 @@ def logs() -> dict:
         panel(lay, "logs", "Yönlendirme olayları (OSPF komşuluk, BGP oturum)",
               [{"expr": routing}], 24, 10, LOKI, options={"showTime": True, "wrapLogMessage": True}),
         panel(lay, "logs", "Firewall drop'ları (kaynak, hedef, arayüz, protokol)",
-              [{"expr": f'{drops} | regexp `(?P<kural>\\S+ DROP) +IN=(?P<giris>\\S*) OUT=(?P<cikis>\\S*).*SRC=(?P<kaynak>\\S+) '
+              [{"expr": f'{drops} | regexp `(?P<kural>\\S+ DROP) +IN=(?P<giris>\\S*) '
+                        f'OUT=(?P<cikis>\\S*).*SRC=(?P<kaynak>\\S+) '
                         f'DST=(?P<hedef>\\S+).*PROTO=(?P<proto>\\S+)(?:.*DPT=(?P<port>\\d+))?` '
                         f'| line_format "{{{{.kural}}}} {{{{.kaynak}}}} → {{{{.hedef}}}}:{{{{.port}}}} {{{{.proto}}}} '
                         f'giriş={{{{.giris}}}} çıkış={{{{.cikis}}}}"'}],
@@ -260,7 +261,8 @@ def slo() -> dict:
     lay = Layout()
     pct = {"defaults": {"unit": "percentunit", "decimals": 3, "min": 0, "max": 1}}
     ps = [
-        text(lay, "SLO ve hata bütçesi", "SLI: servisin izinli akışlarından başarılı olanların oranı (sentetik L4 prob, "
+        text(lay, "SLO ve hata bütçesi",
+             "SLI: servisin izinli akışlarından başarılı olanların oranı (sentetik L4 prob, "
              "30 sn'de bir; `intent.yaml` → `slo`). Hata bütçesi = 1 − hedef. Burn rate > 1: bütçe hedeften hızlı "
              "tükeniyor; alarmlar Google SRE Workbook'taki çok pencereli yönteme göre (14.4x hızlı, 6x yavaş)."),
         panel(lay, "stat", "SLI (son 1 saat)", [{"expr": "sli:flow_success:ratio_rate1h", "legendFormat": "{{service}}",

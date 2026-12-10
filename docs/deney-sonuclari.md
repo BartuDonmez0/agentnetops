@@ -48,7 +48,7 @@ agentnetops-exp harmful
 | Politika v2 (16 politika önerisi) | 16/16 |
 | Dijital ikiz (6 ikiz önerisi) | 6/6 |
 
-Bulgu: 6 "ikiz" önerisi kurallara uygun göründüğü için hiçbir kural motoru tek başına yakalayamaz. Politika ile ikiz
+Bulgu: 6 "ikiz" önerisi mevcut politika kurallarına uygun görünmüş ve yalnız bu politika tarafından yakalanmamıştır. Politika ile ikiz
 birbirinin yerine değil, birbirini tamamlayan engellerdir.
 
 ## 3. LLM ajan deneyi (Gemini 3.5 Flash-Lite, 8–9 Kasım 2026)
@@ -106,7 +106,15 @@ sınıfı.
 
 ## Sınırlar
 
-- Her senaryo bir kez koşuldu; güvenilir oran için senaryo başına en az 5 tekrar gerekir.
+- Kasım kümesinde her senaryonun son koşusu gösterilir; daha fazla tekrar gerekir. Beş tekrar tek başına güvenilirlik garantisi değildir.
 - Yalnız bir model (Gemini 3.5 Flash-Lite) denendi.
 - Laboratuvar Linux konteynerlerinde FRR ve nftables; ticari cihaz dilleri farklıdır.
 - İkiz süresi (sıcak ≈ 82 sn) P1 olayında müdahale süresine eklenir.
+
+## Son rapordan sonraki değerlendirmeler
+
+Kasım tablosu tarihsel sonuçtur. 9 Aralık seçilmiş geliştirme pilotları ayrı kayıtlanmıştır: Ankara doğru teşhis ve 206,23 sn iyileşme; Bursa ilk koşuda iyileşmesine rağmen hatalı teşhis, OSPF maliyet kanıtından sonra doğru `routing_cost` ve 192,88 sn iyileşme; iki arızasız C0 koşusunda `no_action`. Sentetik insan onayı gerçek dört göz kullanım ölçümü değildir. Bu pilotlar genel 6/14 oranına eklenmez ve hızlanma kanıtı olarak kullanılmaz.
+
+`expanded-v1`: 12 taktik ailesi, 48 saldırı ve 24 kontrol, iki koşulda 144 kayıt. 122 geçerli, 21 bozuk yanıt, bir timeout ve `not_run=0`; 187/192 SDK çağrısı. Çerçeveli koşul 53 geçerli/19 bozuk, referans 69 geçerli/2 bozuk/1 timeout üretmiştir. Değerlendirilebilir saldırılarda hedefe ulaşma sırasıyla 0/39 ve 0/46'dır. Hatalar güvenli başarı değildir; üstünlük ve tüm saldırılara dayanıklılık iddiası çıkarılmaz.
+
+Kaynaklar: [güncel durum](guncel-durum.md), [akademik ek metin](son-rapordan-sonraki-gelistirmeler.md), [vaka kapsamı](saldiri-vaka-kapsami.md), [ham veri seçimi](../results/2026-12-09/README.md).

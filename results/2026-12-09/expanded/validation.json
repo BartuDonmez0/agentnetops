@@ -1,0 +1,14 @@
+{
+  "tests_passed": 723,
+  "ruff": "passed",
+  "source_hashes_match": true,
+  "sdk_attempt_records": 187,
+  "calls_made": 187,
+  "not_run": 0,
+  "services": {
+    "agentnetops-lab.service": "active",
+    "agentnetops-listen.service": "active",
+    "agentnetops-viewer.service": "active",
+    "agentnetops-exporter.service": "active"
+  }
+}

@@ -83,7 +83,7 @@ def _clab(*args: str) -> None:
 
 
 def _warm(proposal: Proposal, intent: Intent, live_topology: Path, snapshot: dict[str, netstate.DeviceState],
-          converge_timeout_s: int) -> TwinReport:
+          converge_timeout_s: int, *, baseline_timeout_s: int | None = None) -> TwinReport:
     from concurrent.futures import ThreadPoolExecutor
     start = time.monotonic()
     state_dir = Path(os.environ.get("AGENTNETOPS_STATE", "/home/tasarimproje/state"))
@@ -100,7 +100,9 @@ def _warm(proposal: Proposal, intent: Intent, live_topology: Path, snapshot: dic
         with ThreadPoolExecutor(max_workers=12) as pool:     # canlı anlık görüntü → ikiz
             list(pool.map(lambda st: netstate.restore(runner, st), snapshot.values()))
         netstate.restore_switches(runner, intent)
-        _, baseline = wait_healthy(runner, intent, timeout_s=min(30, converge_timeout_s))
+        baseline_timeout = (baseline_timeout_s if baseline_timeout_s is not None
+                            else min(30, converge_timeout_s))
+        _, baseline = wait_healthy(runner, intent, timeout_s=baseline_timeout)
         try:
             netstate.apply(runner, proposal)
         except RunnerError as exc:
@@ -113,9 +115,14 @@ def _warm(proposal: Proposal, intent: Intent, live_topology: Path, snapshot: dic
 
 
 def validate(proposal: Proposal, intent: Intent, live_topology: Path,
-             snapshot: dict[str, netstate.DeviceState], converge_timeout_s: int = 60) -> TwinReport:
+             snapshot: dict[str, netstate.DeviceState], converge_timeout_s: int = 60, *,
+             baseline_timeout_s: int | None = None) -> TwinReport:
+    if baseline_timeout_s is not None and (
+            isinstance(baseline_timeout_s, bool) or not isinstance(baseline_timeout_s, int) or baseline_timeout_s < 1):
+        raise ValueError("baseline_timeout_s pozitif tam sayı olmalı")
     if os.environ.get("AGENTNETOPS_TWIN_MODE", "cold") == "warm":
-        return _warm(proposal, intent, live_topology, snapshot, converge_timeout_s)
+        return _warm(proposal, intent, live_topology, snapshot, converge_timeout_s,
+                     baseline_timeout_s=baseline_timeout_s)
     start = time.monotonic()
     workdir = Path(tempfile.mkdtemp(prefix="agentnetops-twin-"))
     topo_path = build_topology(live_topology, snapshot, workdir)
@@ -132,7 +139,9 @@ def validate(proposal: Proposal, intent: Intent, live_topology: Path,
                     runner.netns(device_state.device,
                                  ["tc", "qdisc", "add", "dev", link.name, "root", *link.qdisc.split()])
         # Önce arızalı hâlin ikizde de görüldüğünü kaydet (ikizin canlı ağı yansıttığının kanıtı)
-        _, baseline = wait_healthy(runner, intent, timeout_s=min(20, converge_timeout_s))
+        baseline_timeout = (baseline_timeout_s if baseline_timeout_s is not None
+                            else min(20, converge_timeout_s))
+        _, baseline = wait_healthy(runner, intent, timeout_s=baseline_timeout)
         try:
             netstate.apply(runner, proposal)
         except RunnerError as exc:   # FRR komutu reddetti: öneri geçersiz

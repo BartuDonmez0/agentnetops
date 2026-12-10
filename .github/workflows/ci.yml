@@ -11,3 +11,4 @@ jobs:
       - run: ruff check src tests
       - run: pytest -q
       - run: bash -n scripts/server-setup.sh && bash -n scripts/lab.sh
+      - run: bash tests/test_lab_startup.sh

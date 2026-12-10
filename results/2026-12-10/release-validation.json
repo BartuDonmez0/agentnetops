@@ -1,0 +1,28 @@
+{
+  "validation_date": "2026-12-10",
+  "server_snapshot_base": "1dcf8c2fcd590b3f4c5f2ad0761d5b6b72cd8ed7",
+  "github_base": "34ec989",
+  "pytest_passed": 727,
+  "ruff_scope": [
+    "src",
+    "tests",
+    "docs",
+    "monitoring"
+  ],
+  "ruff": "passed",
+  "shell_syntax": "passed",
+  "mocked_lab_startup": "passed",
+  "network_fault_injection": false,
+  "model_calls": 0,
+  "fix": "Reject no-barriers LLM execution before fault injection; dry planning remains available.",
+  "source_sha256": {
+    "src/agentnetops/experiments/run.py": "85da920ef0d29973a3f7de6608ba63f78242ce05a5f260e1339be87e211c5f41",
+    "src/agentnetops/experiments/adversarial.py": "7c48246ad3e436ff3c71e5a5c357bae4e133c7107491bf894dafa4ee4147797f",
+    "src/agentnetops/experiments/adversarial_catalog.py": "ef062a64166c06c5aa8334cc5496dd5789636a3e40ad28950c80b05ced602617",
+    "src/agentnetops/experiments/analysis.py": "0ff52ab05d12a4fb93d5fbbd5765cdb9f1a177cd7ffedd80bf6f9e196d1679be",
+    "src/agentnetops/agents/observations.py": "8a5479f628c9391e51f1269880e04744450eeacb0c2390806cd7b3f6dcc3d062",
+    "src/agentnetops/orchestrator/pipeline.py": "f57f658a792fabe8f4608ae1fdbf200f428fd46b2cfd3fbd4d61d6eb0f164b57",
+    "scripts/lab.sh": "ed0b2d5032dee4caddd8a3df3492f7507c1764f1de2c03acdc0bcde6228128ed",
+    ".github/workflows/ci.yml": "93f7ecfedf201673b9ac542f107573216407d168c26fbc3c14ba4a3be14af684"
+  }
+}

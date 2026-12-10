@@ -71,3 +71,9 @@ Taslak lab gerçek bir kurumdaki arıza çeşitliliğini üretmeye yetmediği i�
 | Ajan eski alarmla çalıştı | 212 eski alarm kuyrukta kalmıştı | 30 dk'dan eski alarm bayat |
 | Kontrol turu ≈ 100 sn | 178 kontrol sırayla koşuyordu | 16 iş parçacığıyla paralel, ≈ 11 sn |
 | Sağlık kontrolü çöktü | SIEM json logu büyüdü, `docker logs --since` 13 sn sürdü | `--tail 5000 --since 30s`, zaman aşımında boş kabul |
+
+## Son paylaşılan rapordan sonraki geliştirmeler
+
+Fiziksel arayüz ve OSPF maliyet kanıtı teşhis öncesine alındı; süreler aşamalara ayrıldı. İzole iyileşme, bariyer, sentetik talimat enjeksiyonu ve veri analizi araçları eklendi. 72 girdilik katalog iki koşulda değerlendirildi; hatalar başarı sayılmadı. Açılış kilidi/yakınsama düzeltildi; servis yeniden başlatma doğrulandı, fiziksel reboot ölçülmedi. Yayın incelemesinde bariyersiz LLM yürütmesi yan etkiden önce kapatıldı ve regresyon testleri eklendi.
+
+Güncel sayılar ve gerçek açık işler [güncel durum](guncel-durum.md) belgesinde; tarihsel ham veriler [results](../results/README.md) altında bulunur. Önceki sonuçlar yeniden yazılmaz.

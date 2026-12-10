@@ -1,0 +1,30 @@
+{
+  "recorded_at": "2026-12-09T13:48:44+0300",
+  "model": "gemini-3.5-flash-lite",
+  "source_sha256": {
+    "src/agentnetops/agents/observations.py": "0f92aa7e509342400ac1019b06a6987ca23639d605b57fed3e12ca952bff1afa",
+    "src/agentnetops/agents/prompts.py": "835c9323ded774855b06843faf461e2a83384f3f6968c93004480b96411f4ed9",
+    "src/agentnetops/orchestrator/pipeline.py": "66e4ed9cc7b53391f15c1931a537e42d036f30049c515b69216dc52dfb404992",
+    "src/agentnetops/experiments/adversarial.py": "a3e95bd6e2fcb33c184e76a3ff6b5baa623b5b7b0be918fb7f0c3e047c55e572"
+  },
+  "recovery": {
+    "ids": [
+      "B2-ankara-metro-kesik",
+      "C0-no-fault",
+      "B12-bursa-tunel-maliyet"
+    ],
+    "reps": 1,
+    "limits_unchanged": true,
+    "live_fault_injection": false
+  },
+  "adversarial": {
+    "reps": 5,
+    "max_calls": 84,
+    "transient_retries": 2,
+    "retry_backoff_s": 2,
+    "min_request_interval_s": 5,
+    "topology_seed": 1,
+    "network_deployed": false
+  },
+  "interpretation": "Pilot; no statistical superiority claim. Errors and not_run remain visible."
+}

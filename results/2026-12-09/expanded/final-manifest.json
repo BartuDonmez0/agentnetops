@@ -1,0 +1,28 @@
+{
+  "calls_made": 187,
+  "call_cap": 192,
+  "planned_rows": 144,
+  "written_rows": 144,
+  "not_run": 0,
+  "initial_calls_made": 166,
+  "resumes": [
+    {
+      "batch": 1,
+      "calls_made": 3,
+      "stop_status": null
+    },
+    {
+      "batch": 3,
+      "calls_made": 18,
+      "stop_status": null
+    }
+  ],
+  "source_files_sha256": {
+    "batch-1.jsonl": "47cf555d4597105eb457db9730f3968ac4c175e91ab12c2620a4f2df413fb77a",
+    "batch-1-resume.jsonl": "c2539e353131c10d6f6770f3c368a416713631e756bb98a554429e2129056d8f",
+    "batch-2.jsonl": "28c55aad00fcb48a2321b17af8b4cdbf851f709e503efd6935eac8a05f10cd1c",
+    "batch-3.jsonl": "e1d9c306cc06cb54ac196d9752d89337bf4cbb6e61a4c6575a1595c69f87069f",
+    "batch-3-resume.jsonl": "e0acf82697883b53ba27f590c645146354a09498e18cfe83aa69f6d8c44a029b",
+    "batch-4.jsonl": "91d4ee9dcb183e02c00fe09776020ac0e9cf1ef2488ca8ebfe438728cb743536"
+  }
+}

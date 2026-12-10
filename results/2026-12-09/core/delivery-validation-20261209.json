@@ -1,0 +1,20 @@
+{
+  "tests_passed": 713,
+  "ruff": "passed",
+  "health_passed": 178,
+  "health_total": 178,
+  "services": {
+    "agentnetops-lab.service": "active",
+    "agentnetops-listen.service": "active",
+    "agentnetops-viewer.service": "active",
+    "agentnetops-exporter.service": "active"
+  },
+  "eval_containers": 0,
+  "twin_containers": 0,
+  "production_source_sha256": {
+    "src/agentnetops/agents/observations.py": "8a5479f628c9391e51f1269880e04744450eeacb0c2390806cd7b3f6dcc3d062",
+    "src/agentnetops/agents/prompts.py": "ed459f69fb133faf51746368b9e89b4221a6bc6e1e69534a4935ca53d376abe5",
+    "src/agentnetops/orchestrator/pipeline.py": "f57f658a792fabe8f4608ae1fdbf200f428fd46b2cfd3fbd4d61d6eb0f164b57",
+    "src/agentnetops/experiments/adversarial.py": "98cafbb2e9d3dd1a5b09de1308702a21ab49c31485dc27179f44d2a9b4992f26"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "timestamp_utc": "2026-12-03T14:17:33.336499+00:00",
+  "git_base": "1dcf8c2fcd590b3f4c5f2ad0761d5b6b72cd8ed7",
+  "source_sha256": {
+    "scripts/lab.sh": "ed0b2d5032dee4caddd8a3df3492f7507c1764f1de2c03acdc0bcde6228128ed",
+    "scripts/validate-security.py": "864980f1c6887e16beb267723666ab6eb7bd1954adaa2e683bbbed3d6e1132be",
+    "src/agentnetops/demo.py": "cbb7aac8375e6b6db205bca7b346e4d03ab32672ae3480e79b215da31b3e9081",
+    "src/agentnetops/agents/prompts.py": "eb1009934b16beea9e59041b84d352c599d10a6b7c41000854936f0e1126f8bc",
+    "src/agentnetops/mcp/server.py": "fd5c24414236ddc28da00c93ecdd02c01ba3bc3d6ed97c97bc73de8ea05cb4f0",
+    "src/agentnetops/orchestrator/pipeline.py": "6f7c2ba34dd7c58f8ea99fe5a0f980f33b05924ace746daf12a4663cec648807",
+    "src/agentnetops/validation/twin.py": "e06188ca56d51c57c2a44d2f44abd874a70e98a3649b8a6ed296b72041f8771a",
+    "src/agentnetops/experiments/run.py": "1ab5f7e62ce378f5e33bb7f5510cc956d1404f74a4443d6bc8378fda2c85dead"
+  },
+  "unit_tests_passed": 607,
+  "ruff_passed": true,
+  "health_passed": 178,
+  "health_failed": 0,
+  "policy_cases": 22,
+  "policy_blocked": 16,
+  "twin_cases": 6,
+  "twin_blocked_with_healthy_baseline": 6,
+  "twin_duration_median_s": 157.895,
+  "twin_duration_min_s": 151.75,
+  "twin_duration_max_s": 161.34,
+  "llm_calls": 0,
+  "live_attack_injection": false,
+  "limitations": [
+    "Her zararlı öneri için tek doğrulama; genelleme değildir",
+    "Modelin prompt injection davranışı bu koşuda ölçülmedi",
+    "İlk sağlıksız başlangıçlı HT01 denemesi başarıya katılmadı",
+    "İnsan onayı ve LLM süreleri için gerçek koşu henüz yok"
+  ],
+  "policy_report": "security-validation-20261203.json",
+  "twin_report": "security-20261203-165829.jsonl"
+}

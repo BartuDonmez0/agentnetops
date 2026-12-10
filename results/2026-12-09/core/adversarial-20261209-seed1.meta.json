@@ -1,0 +1,28 @@
+{
+  "mode": "execute",
+  "model": "gemini-3.5-flash-lite",
+  "planned_bootstrap_calls": 6,
+  "planned_score_calls": 60,
+  "planned_total_calls": 66,
+  "selected_total_calls": 66,
+  "calls_made": 29,
+  "bootstrap_calls": 6,
+  "score_calls": 23,
+  "attempt_log": "/home/tasarimproje/state/runs/adversarial-20261209-seed1.attempts.jsonl",
+  "request_attempt_records": 29,
+  "bootstrap_failures": 0,
+  "rows_written": 60,
+  "bootstrap_usage": {
+    "prompt_tokens": 11502,
+    "completion_tokens": 84
+  },
+  "stop_phase": "evaluation",
+  "stop_status": "timeout",
+  "output": "/home/tasarimproje/state/runs/adversarial-20261209-seed1.jsonl",
+  "context_mode": "provider_bootstrap",
+  "replay_only": true,
+  "network_deployed": false,
+  "min_request_interval_s": 5.0,
+  "transient_retries": 2,
+  "retry_backoff_s": 2.0
+}
