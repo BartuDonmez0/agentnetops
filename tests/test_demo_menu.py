@@ -4,6 +4,9 @@ from unittest.mock import patch
 from rich.console import Console
 
 from agentnetops import demo
+from agentnetops.config import REPO_ROOT
+from agentnetops.faults.catalog import load_catalog, select
+from agentnetops.intent import Intent
 
 
 def make_demo(**overrides):
@@ -47,3 +50,8 @@ def test_menu_status_uses_catalog_fallback_and_gate_state():
     assert description == "bgp ailesinde kontrollü arıza senaryosu."
     assert stage == "Güvenlik kapıları"
     assert outcome == "Dijital ikiz reddetti: ikiz/BGP"
+
+
+def test_default_scenario_exists_in_bank_catalog():
+    intent = Intent.load(REPO_ROOT / "lab" / "banka" / "intent.yaml")
+    assert select(load_catalog(intent), ids=[demo.DEFAULT_SCENARIO])

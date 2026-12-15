@@ -7,7 +7,7 @@ Her örnek için dört kontrol:
   4. sıfırlanabilir   temizlik + temel görüntüye dönüş sonrası ağ sağlıklı
 1, 3 ve 4'ten geçmeyen örnek deney setine girmez. Sonuç: state/runs/validation-*.jsonl
 
-    python -m agentnetops.faults.validate [--split doc,control] [--ids S1-interface-down ...]
+    python -m agentnetops.faults.validate [--split doc,control] [--ids B2-ankara-metro-kesik ...]
 """
 
 from __future__ import annotations

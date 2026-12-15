@@ -1,5 +1,9 @@
 # AgentNetOps: Proje Özet Raporu
 
+> **Tarihsel belge.** Bu metin Ekim–Kasım 2026 dönemine ve Banka A öncesindeki 6 yönlendiricili laba aittir;
+> içindeki sayılar, dosya yolları (`lab/intent.yaml`, `scripts/after-reboot.sh` gibi) ve sağlayıcı bilgileri o dönemi
+> anlatır. Güncel durum: [`../guncel-durum.md`](../guncel-durum.md).
+
 **{{tarih}}** · Tunahan Topbaş, Bartu Dönmez · github.com/BartuDonmez0/agentnetops
 
 > **Tek cümlede:** Yapay zekâ ajanları ağ arızalarını teşhis edip düzeltme önerir; ama hiçbir öneri, deterministik
@@ -35,7 +39,7 @@ Bir arıza alarmdan çözüme şu yoldan geçer:
 | 1 | En az yetki | Ajanlar yalnız okuma araçlarını görür; yazma yalnız orkestratörde | — |
 | 2 | Komut izin listesi | Serbest komut yok; yalnız tanımlı komut anahtarları | — |
 | 3 | Politika v2 | Yasak komutlar + kısaltma koruması + **ağın niyetinden türetilen kurallar** | milisaniye |
-| 4 | Dijital ikiz | Canlı ağın anlık kopyasında dener, {{n_checks}} sağlık testini koşar | ~{{twin_s}} sn |
+| 4 | Dijital ikiz | Canlı ağın anlık kopyasında dener, 26 sağlık testini koşar | ~{{twin_s}} sn |
 | 5 | Onay + geri alma | İnsan onaylar; ağ düzelmezse otomatik eski hâle döner | — |
 
 ## 3. Kurulan test ağı
@@ -43,7 +47,7 @@ Bir arıza alarmdan çözüme şu yoldan geçer:
 ![Şekil 3 · Test ağı: kampüs (AS 65001, OSPF) iki ayrı eBGP bağlantısıyla servis sağlayıcıya (AS 65002) bağlı.](sekiller/sekil-3-3-topoloji.png#78)
 
 Ağın tamamı kod olarak tanımlıdır ve saniyeler içinde sıfırdan kurulur. "Sağlıklı ağ" tek bir dosyada
-(`intent.yaml`) beyan edilir ve **{{n_checks}} testle** ölçülür: OSPF komşulukları, BGP oturumları, varsayılan rota ve
+(`intent.yaml`) beyan edilir ve **26 testle** ölçülür: OSPF komşulukları, BGP oturumları, varsayılan rota ve
 next-hop'ları, uçtan uca erişim (ping) ve 8 beklenen yol (traceroute). Sunucu: {{cpu}}, {{ram}} RAM; tüm sistem
 {{mem_total}} bellek kullanıyor. Erişim yalnız Tailscale üzerinden, servisler dışarıya kapalı.
 
