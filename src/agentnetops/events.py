@@ -1,7 +1,7 @@
 """Müdahale olay akışı. Senaryo doğrulama, simülasyon, deney ve orkestratör her adımı buraya yazar:
 state/runs/events.jsonl → Alloy → Loki → Grafana zaman çizelgesi ve açıklamaları (annotation) + topoloji sayfası.
 
-    ev = Events(settings.state_dir, source="sim", ref="S3-ospf-area-mismatch")
+    ev = Events(settings.state_dir, source="sim", ref="B2-ankara-metro-kesik")
     ev.emit("injected", "arıza enjekte edildi")
 """
 

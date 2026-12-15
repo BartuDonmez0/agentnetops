@@ -44,14 +44,16 @@ Ankara/İzmir/Bursa şubeleri, AVM'de şube dışı ATM ve Türk Telekom MPLS IP
 Yönlendiriciler FRRouting 10.2.1, güvenlik duvarları nftables, şube tünelleri strongSwan IPsec (IKEv2, AES-256-GCM).
 Protokoller: BGP, OSPF/OSPFv3, IS-IS, LDP, MPLS L3VPN, VRRP, 802.1X, IPv6 çift yığın.
 
-## Sonuçlar (8–9 Kasım 2026)
+## Sonuçlar
+
+Deney satırları 8–9 Kasım 2026 kayıtlarıdır; yazılım testleri 10 Aralık 2026 yayın sürümüdür. Aralık pilotları için [güncel durum](docs/guncel-durum.md).
 
 | Ölçüm | Sonuç |
 |---|---|
 | Sağlık kontrolleri | 178/178 yeşil, bir tur ≈ 11 sn |
 | Zararlı öneri deneyi | Engellerle 22/22 yakalandı, engelsiz 0/22 |
 | Gemini 3.5 Flash-Lite ajan deneyi | Arızalı 14 senaryonun 6'sı uçtan uca çözüldü; kalanlarda ağa kalıcı değişiklik yazılmadı |
-| Yazılım testleri | 562 test |
+| Yazılım testleri | 727 test (10 Aralık 2026 yayın sürümü) |
 
 Ayrıntı: [docs/deney-sonuclari.md](docs/deney-sonuclari.md).
 

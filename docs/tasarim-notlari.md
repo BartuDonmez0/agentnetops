@@ -1,5 +1,9 @@
 # Tasarım notları: dokümandaki boşluklar ve kodda alınan kararlar
 
+> **Tarihsel belge.** Bu metin Ekim–Kasım 2026 dönemine ve Banka A öncesindeki 6 yönlendiricili laba aittir;
+> içindeki sayılar, dosya yolları (`lab/intent.yaml`, `scripts/after-reboot.sh` gibi) ve sağlayıcı bilgileri o dönemi
+> anlatır. Güncel durum: [`guncel-durum.md`](guncel-durum.md).
+
 Kaynak: "AgentNetOps MCP Tabanlı Çok Ajanlı Ağ Operasyon Asistanı" (v1, 10 Eki 2026) ve
 "AgentNetOps Proje Dokümanı" (v2, 17 Eki 2026). Bu not, iki dokümanın karşılaştırmasını,
 gerçeklemede ortaya çıkan boşlukları ve her birinin koddaki karşılığını özetler.

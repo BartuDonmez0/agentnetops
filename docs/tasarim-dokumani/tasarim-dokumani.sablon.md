@@ -1,5 +1,9 @@
 # AgentNetOps: Ağ Arızalarının Teşhis ve Giderilmesi için MCP Tabanlı Çok Ajanlı Bir Sistemin Tasarımı
 
+> **Tarihsel belge.** Bu metin Ekim–Kasım 2026 dönemine ve Banka A öncesindeki 6 yönlendiricili laba aittir;
+> içindeki sayılar, dosya yolları (`lab/intent.yaml`, `scripts/after-reboot.sh` gibi) ve sağlayıcı bilgileri o dönemi
+> anlatır. Güncel durum: [`../guncel-durum.md`](../guncel-durum.md).
+
 **Proje dokümanı · v3** · {{tarih}} · Tunahan Topbaş, Bartu Dönmez · Kod ve veri: github.com/BartuDonmez0/agentnetops
 
 > **v3 hakkında.** v2 (17 Ekim 2026) tasarımı gerçeklendikten sonra güncellenmiştir. Tasarımın ana kararları
@@ -264,7 +268,7 @@ eBGP bağlantısıyla bağlanır. Sağlayıcı kampüse varsayılan rota verir; 
 
 ![Şekil 3.3 · Test topolojisi ve IP planı (lab/intent.yaml ve lab/layout.yaml'dan üretilmiştir).](sekiller/sekil-3-3-topoloji.png)
 
-Sağlıklı ağ {{n_checks}} testle tanımlanır: 4 yönlendiricide OSPF Full komşu sayısı, 4 yönlendiricide BGP oturumları,
+Sağlıklı ağ 26 testle tanımlanır: 4 yönlendiricide OSPF Full komşu sayısı, 4 yönlendiricide BGP oturumları,
 kampüste varsayılan rota ve 2 erişim yönlendiricisinde varsayılan rotanın next-hop'u, 4 uçtan uca erişim testi (15
 paket ping) ve 8 beklenen yol (traceroute).
 
@@ -329,7 +333,7 @@ deposundadır; API anahtarı depoya girmez, sunucuda yalnız ekip grubunun okuya
 
 | Bileşen | v2 tahmini | Ölçülen |
 |---|---|---|
-| 6 FRR yönlendiricili test ağı | ~1 GB | {{mem_routers}} |
+| 6 FRR yönlendiricili test ağı | ~1 GB | ~177 MB (6 yönlendirici) |
 | Prometheus, Grafana, Loki, Alloy, Alertmanager | 1–2 GB | {{mem_mon}} |
 | Exporter, konsol, webhook (Python) | 0,5 GB altı | {{mem_py}} |
 | Sunucunun toplam kullanılan belleği | 6–8 GB | {{mem_total}} |

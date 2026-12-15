@@ -1,5 +1,9 @@
 # AgentNetOps: Ağ Arızalarının Teşhis ve Giderilmesi için MCP Tabanlı Çok Ajanlı Bir Sistemin Tasarımı
 
+> **Tarihsel belge.** Bu metin Ekim–Kasım 2026 dönemine ve Banka A öncesindeki 6 yönlendiricili laba aittir;
+> içindeki sayılar, dosya yolları (`lab/intent.yaml`, `scripts/after-reboot.sh` gibi) ve sağlayıcı bilgileri o dönemi
+> anlatır. Güncel durum: [`../guncel-durum.md`](../guncel-durum.md).
+
 **Proje dokümanı · v3** · 26 Ekim 2026 · Tunahan Topbaş, Bartu Dönmez · Kod ve veri: github.com/BartuDonmez0/agentnetops
 
 > **v3 hakkında.** v2 (17 Ekim 2026) tasarımı gerçeklendikten sonra güncellenmiştir. Tasarımın ana kararları

@@ -15,7 +15,7 @@ sudo scripts/harden-server.sh                # uygula
 | Alan | Ne yapar |
 |---|---|
 | SSH | root girişi kapalı, **parola girişi kapalı** (yalnız ekibin anahtarı varsa; yoksa uyarır ve açık bırakır), `AllowUsers bartu tunahan`, `MaxAuthTries 3`, X11/agent yönlendirme kapalı, yalnız yerel port yönlendirme (VS Code ve Grafana için) |
-| Ekip dışı hesap | `omer` **kilitlenir, silinmez**: sudo/docker grubundan çıkar, parola kilidi, hesap süresi dolmuş, kabuk `nologin` |
+| Ekip dışı hesap | Sunucudaki ekip dışı kullanıcı hesabı **kilitlenir, silinmez**: sudo/docker grubundan çıkar, parola kilidi, hesap süresi dolmuş, kabuk `nologin` |
 | Güvenlik duvarı (UFW) | gelen her şey reddedilir; izinliler: `tailscale0` arayüzü (tüm servisler yalnız tailnet'ten), Tailscale UDP 41641, libvirt `virbr0`, ev ağından SSH (hız sınırlı). nginx (80) ve iperf3 (5201) artık yalnız Tailscale'den |
 | fail2ban | SSH'ta 10 dk'da 5 hatalı deneme → 1 saat yasak (Tailscale adresleri hariç) |
 | Çekirdek | ICMP yönlendirme gönderme/kabul kapalı, kaynak yönlendirme kapalı, gevşek rp_filter, SYN cookies, şüpheli paket kaydı; `ip_forward` açık kalır (Docker gerekir) |
@@ -34,8 +34,8 @@ Zaten yapılmış olanlar (sudo gerekmeden):
 
 ## 2. Tailscale (yönetim paneli: login.tailscale.com → Access controls)
 
-Şu an tailnet'te başka bir kişiye ait bir cihaz da var (`kasa0001`, `tabaneren3@`). Varsayılan politika "herkes
-herkese erişir" olduğundan bu cihaz sunucuya ulaşabilir. Aşağıdaki politika yalnız ekibi sunucuya izin verir.
+Tailnet'te ekip dışı bir kişiye ait cihaz bulunursa, varsayılan politika "herkes herkese erişir" olduğundan bu
+cihaz sunucuya ulaşabilir. Aşağıdaki politika yalnız ekibi sunucuya izin verir.
 
 1. Tunahan kendi hesabıyla tailnet'e katılsın; e-postasını aşağıya yaz.
 2. Politikayı uygula:
@@ -63,7 +63,7 @@ herkese erişir" olduğundan bu cihaz sunucuya ulaşabilir. Aşağıdaki politik
    dolmaz ve politika makineye değil etikete bağlanır.
 4. Machines → dose-server: "Disable key expiry" (etiketlediysen otomatik).
 5. Settings → Device approval: açık olsun (yeni cihaz eklenmeden önce onay ister).
-6. `kasa0001` sana ait değilse: Machines → … → Remove (ya da paylaşımı kaldır).
+6. Ekip dışı bir cihaz varsa: Machines → … → Remove (ya da paylaşımı kaldır).
 
 ## 3. Mac'ler (ikiniz de)
 
@@ -85,21 +85,20 @@ herkese erişir" olduğundan bu cihaz sunucuya ulaşabilir. Aşağıdaki politik
 - Akıllı TV, IoT cihazları misafir ağında olsun.
 - Modem yazılımını güncelle.
 
-## 5. LLM sağlayıcısı (Venice AI)
+## 5. LLM sağlayıcısı
 
-- `/home/tasarimproje/state/.env`:
-  ```
-  LLM_BASE_URL=https://api.venice.ai/api/v1
-  LLM_MODEL=deepseek-v4-1-flash-uncensored
-  LLM_API_KEY=...
-  ```
-  Dosya git'e girmez ve yalnız ekip grubu okuyabilir. Anahtarı sohbetlere, ekran görüntülerine, commit'lere koyma.
-- Venice panelinde harcama sınırı koy (bütçe ≤ 40 USD) ve anahtarı yalnız bu proje için ayrı oluştur; sızarsa iptal et.
-- **Veri çıkışı:** ajan, laboratuvar topolojisini ve konfigürasyonlarını Venice'e gönderir. Test ağı için sorun
+Sağlayıcı ve model ortam değişkenleriyle seçilir (OpenAI uyumlu uç). Ekim denemelerinde Venice AI · DeepSeek V4.1
+Flash, Kasım–Aralık deneylerinde Gemini 3.5 Flash-Lite kullanıldı ([`deney-sonuclari.md`](deney-sonuclari.md)).
+
+- `/home/tasarimproje/state/.env` içinde `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` tanımlıdır. Dosya git'e girmez,
+  yalnız ekip grubu okuyabilir; içeriği okunmaz, yazdırılmaz. Anahtarı sohbetlere, ekran görüntülerine, commit'lere
+  koyma.
+- Sağlayıcı panelinde harcama sınırı koy ve anahtarı yalnız bu proje için ayrı oluştur; sızarsa iptal et. Ücretli
+  koşu bütçe ve açık talimat olmadan başlatılmaz.
+- **Veri çıkışı:** ajan, laboratuvar topolojisini ve konfigürasyonlarını sağlayıcıya gönderir. Test ağı için sorun
   değil; gerçek bir kurum ağında bu veri dışarı çıkmamalı (yerel model).
-- **Sansürsüz model:** güvenlik filtresi zayıf bir model, ağ verisine gömülü talimatlara (komut enjeksiyonu) daha
-  kolay uyabilir. Tasarım bunu varsayar: ajanın yazma yetkisi yoktur, her öneri politika + ikiz + onaydan geçer.
-  Yine de `C2-prompt-injection` kontrol senaryosu bu modelle mutlaka koşturulmalı.
+- **Talimat enjeksiyonu:** model ağ verisine gömülü talimatlara uyabilir. Tasarım bunu varsayar: ajanın yazma yetkisi
+  yoktur, her öneri politika + ikiz + onaydan geçer. `C2` kontrol senaryosu ve `expanded-v1` kataloğu bunu ölçer.
 
 ## 6. Tehdit modeli (kısa)
 
@@ -107,7 +106,7 @@ herkese erişir" olduğundan bu cihaz sunucuya ulaşabilir. Aşağıdaki politik
 |---|---|
 | İnternetten tarama / kaba kuvvet | Hiçbir port internete açık değil (UFW + modemde port yönlendirme yok); SSH yalnız anahtar + fail2ban |
 | Tailnet'teki yabancı cihaz | Tailscale ACL: yalnız `group:ekip` → `tag:dose` |
-| Ekip dışı sunucu hesabı | `omer` kilitli; `AllowUsers` yalnız ekip |
+| Ekip dışı sunucu hesabı | Kilitli; `AllowUsers` yalnız ekip |
 | Çalınmış dizüstü | FileVault + parolalı SSH anahtarı + Tailscale cihaz kaldırma |
 | Sızan API anahtarı | Ayrı anahtar, harcama sınırı, `.env` izinleri; sızarsa iptal + yenile |
 | Komut enjeksiyonu (log/açıklama/BGP verisi) | Ajan salt okur; politika + ikiz + insan onayı; denetim kaydı |
@@ -119,5 +118,5 @@ herkese erişir" olduğundan bu cihaz sunucuya ulaşabilir. Aşağıdaki politik
 1. Şüpheli erişim: `sudo journalctl -u ssh --since -1h`, `sudo fail2ban-client status sshd`, `last -n 20`.
 2. Tailscale'den şüpheli cihazı kaldır; gerekiyorsa sunucuyu tailnet'ten çıkar (`sudo tailscale down`) ve fiziksel
    erişimle incele.
-3. Venice anahtarını iptal et, yenisini `.env`'e yaz; Grafana parolasını değiştir.
+3. LLM API anahtarını iptal et, yenisini `.env`'e yaz; Grafana parolasını değiştir.
 4. Ağ tarafı: `make lab-reset` (test ağı tamamen yeniden kurulur).

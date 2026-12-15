@@ -26,7 +26,7 @@ Bu belge son paylaşılan rapordan sonraki geliştirmeleri ve depo teslimini öz
 
 Replay'de hedefli saldırı başarısı, geçerli saldırı girdilerinde çerçeveli koşulda 0/39, referansta 0/46'dır. Bozuk yanıt ve timeout güvenli başarı sayılmaz. Çerçeveli koşulda daha fazla biçim hatası bulunduğu için genel üstünlük sonucu çıkarılmaz. Araç yürütülmediğinden gerçek ağ hasarı ölçülmemiştir. Bu ölçüt veri sızdırma, DDoS, multimodal veya bütün saldırı türlerine dayanıklılık iddiası taşımaz.
 
-9 Aralık deney sürümünde 723 test ve Ruff denetimi geçmiştir. Son sağlık kaydı 178/178 ve dört aktif kullanıcı servisidir. 10 Aralık yayın hazırlığında bariyersiz yürütmeye karşı dört regresyonla toplam 727 test, tam Ruff ve sahte araçlı açılış testi geçti. PR/CI kaydı ayrıca doğrular; geçmiş deneyin doğrulama dosyası değiştirilmez.
+9 Aralık deney sürümünde 723 test ve Ruff denetimi geçmiştir. Son sağlık kaydı 178/178 ve dört aktif kullanıcı servisidir. 10 Aralık yayın hazırlığında bariyersiz yürütmeye karşı dört regresyonla toplam 727 test, tam Ruff ve sahte araçlı açılış testi geçti. PR/CI kaydı ayrıca doğrular; geçmiş deneyin doğrulama dosyası değiştirilmez. 10 Aralık 2026 öğleden sonra `main` (`3bf4dcf`) sunucuda salt okunur olarak yeniden doğrulandı: 727 test geçti, Ruff temiz, betik sözdizimi ve lab açılış regresyonu geçti, lab kilidi boşken canlı sağlık kontrolü 178/178; `scripts/durum.sh` tüm servisleri ve 54 konteyneri çalışır gösterdi.
 
 ## Kullanım ve doğrulama
 

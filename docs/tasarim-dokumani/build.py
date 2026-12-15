@@ -5,6 +5,9 @@ Markdown ve PDF yazar. Elle yazılmış sonuç sayısı yoktur.
     → docs/tasarim-dokumani/tasarim-dokumani.md, AgentNetOps-Tasarim-Dokumani-v3.pdf
     → docs/RAPOR-REHBERI.md, results/raporlar/AgentNetOps-Devir-Raporu-Tunahan.pdf (aynı tokenlarla)
     → results/raporlar/AgentNetOps-Ozet-Raporu.pdf (3–4 sayfalık özet: kapsam, testler, akademik ve yenilikçi yön)
+
+Tasarım dokümanı v3 ve özet rapor şablonları Ekim–Kasım dönemine ait tarihsel metinlerdir; eski laba özgü
+sayıları şablonda sabittir. Tokenlar güncel ağdan (Banka A) ölçülür.
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from agentnetops.faults.inject import load_harmful  # noqa: E402
 from agentnetops.intent import Intent  # noqa: E402
 from agentnetops.reporting import harmful_runs, mean, validation_latest  # noqa: E402
 from agentnetops.stats import fmt_rate  # noqa: E402
+from agentnetops.validation.checks import planned_checks  # noqa: E402
 
 RUNS = ROOT / "results" / "runs"
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım",
@@ -82,7 +86,7 @@ def host() -> dict:
         "ram": gb(ram).replace(",0 ", " "),
         "disk": f"{round(disk / 1e9)} GB",
         "os": osname,
-        "mem_routers": mb(docker_mem(r"^clab-agentnetops-r\d")) + " (6 yönlendirici)",
+        "mem_routers": mb(docker_mem(r"^clab-banka-")) + " (Banka A)",
         "mem_mon": mb(docker_mem(r"prometheus|grafana|loki|alloy|alertmanager")),
         "mem_py": mb(py_mem()),
         "mem_total": gb(float(used)) if used.isdigit() else "–",
@@ -131,7 +135,7 @@ def tokens() -> dict:
         "n_scen": len(cat), "n_doc": split.count("doc"), "n_ctrl": split.count("control"),
         "n_tpl": split.count("dev") + split.count("test"), "n_test": split.count("test"),
         "n_props": len(load_harmful()),
-        "n_checks": 26, "n_tests": n_tests or "–",
+        "n_checks": planned_checks(intent), "n_tests": n_tests or "–",
         "n_valid": sum(bool(r.get("valid")) for r in val.values()),
         "det": sec(mean(r.get("detect_s") for r in val.values())),
         "alr": sec(mean(r.get("alert_s") for r in val.values())),

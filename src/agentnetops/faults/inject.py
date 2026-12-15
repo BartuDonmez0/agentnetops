@@ -1,7 +1,7 @@
 """Arıza enjeksiyonu ve teşhis puanlaması.
 
     agentnetops-fault list [--split doc|dev|test|control]
-    agentnetops-fault inject S3-ospf-area-mismatch      # doğru cevap runs/ground_truth.jsonl'e yazılır
+    agentnetops-fault inject B2-ankara-metro-kesik      # doğru cevap runs/ground_truth.jsonl'e yazılır
 """
 
 from __future__ import annotations

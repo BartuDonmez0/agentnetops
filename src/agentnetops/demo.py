@@ -1,7 +1,7 @@
 """Etkileşimli sunum aracı: her adımı sunucu kendisi seçer ve çalıştırır; her adım operasyon konsoluna da düşer.
 
     .venv/bin/agentnetops-demo            # menü
-    .venv/bin/agentnetops-demo --senaryo S3-ospf-area-mismatch
+    .venv/bin/agentnetops-demo --senaryo B2-ankara-metro-kesik
 
 Adımlar: arıza enjekte et · MCP'ye elle araç çağrısı (izin/ret) · LLM teşhisi · LLM düzeltme önerisi ·
 kendi önerini yaz · politika · dijital ikiz · onayla ve uygula · sağlık testleri · sıfırla.
@@ -39,6 +39,8 @@ from .netops.changes import Proposal
 from .netops.runner import DockerRunner
 from .validation import policy, twin
 from .validation.checks import failing, run_checks, wait_stable_healthy, wait_until
+
+DEFAULT_SCENARIO = "B2-ankara-metro-kesik"
 
 con = Console()
 MENU = [
@@ -131,7 +133,7 @@ class Demo:
     def inject(self) -> None:
         sc = select(self.catalog, ids=[Prompt.ask("Senaryo", default=self.scenario["id"])])
         if not sc:
-            con.print("[red]bilinmeyen senaryo[/]  ör. S1-interface-down, S2-bgp-wrong-neighbor, S3-ospf-area-mismatch")
+            con.print("[red]bilinmeyen senaryo[/]  ör. B2-ankara-metro-kesik, B12-bursa-tunel-maliyet")
             self.remember("Senaryo seçimi başarısız: kimlik katalogda yok.")
             return
         self.scenario = sc[0]
@@ -290,7 +292,7 @@ class Demo:
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="agentnetops-demo")
-    ap.add_argument("--senaryo", default="S2-bgp-wrong-neighbor")
+    ap.add_argument("--senaryo", default=DEFAULT_SCENARIO)
     a = ap.parse_args()
     s = load_settings()
     try:
