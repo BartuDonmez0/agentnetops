@@ -8,6 +8,12 @@ geçirerek** uygulayan sistem. Sakarya Üniversitesi Bilgisayar Mühendisliği T
 
 ## Güncel sürüm ve raporlar
 
+### 17 Aralık 2026 doğrulaması
+
+V4 kodu ana dala alınarak laboratuvar sunucusuna dağıtıldı (kaynak sürümü `5ac84fc8558b20d6364e8210db66f5b3598851f7`). Bu kaynak ağacında **838 yazılım testi 11,77 saniyede geçti**. Dağıtım sonrası sağlık denetimi **178/178**; canlı paneldeki ayrı gözlem koşusu **7,9 saniye** gösterdi. Viewer, alarm dinleyicisi ve exporter servisleri çalışıyor. Önceki demodan kapalı kalan Ankara `eth1` arayüzü, aktif deney bulunmadığı kontrol edilerek laboratuvar kilidi altında açıldı.
+
+Bu doğrulama yeni bir model/saldırı veya iyileşme deneyi değildir. Yeni LLM çağrısı yapılmadı; geçmiş deneylerin tarihleri ve kaynak sürümleri korunur. Öneri/onay bağlamı bağlama, araç sınırları, çıktı doğrulaması, salt okuma tavsiyesi ayrıştırma ve katalogdan üretilen demo seçenekleri V4 kodundadır. Üretim ağı, gerçek kullanıcı veya yük altında kapasite doğrulaması yapılmış olduğu ileri sürülmez.
+
 Son paylaşılan rapordan sonraki kod, deney araçları ve aktarım kayıtları bu depodadır. Tarihsel Kasım sonuçları aşağıda korunur; yeni pilotlarla birleştirilmez.
 
 - [Güncel durum ve teslim haritası](docs/guncel-durum.md)
@@ -36,7 +42,7 @@ Onaylanan değişiklik uygulanır, sağlık kontrolleri yeniden koşar; ağ iyil
 
 ## Banka A laboratuvarı
 
-Containerlab üzerinde 54 düğüm, 41 kablo: üç internet operatörü (Türk Telekom, Vodafone, Turkcell), çift kenar
+Containerlab üzerinde 54 düğüm: üç internet operatörü (Türk Telekom, Vodafone, Turkcell), çift kenar
 yönlendirici, HA çevre güvenlik duvarı çifti (VRRP + conntrackd), DMZ ve WAF (ModSecurity/OWASP CRS), çift çekirdek,
 veri merkezi segmentleri (uygulama, veritabanı, kart verisi, SWIFT, yönetim, SIEM), Ankara felaket kurtarma merkezi,
 Ankara/İzmir/Bursa şubeleri, AVM'de şube dışı ATM ve Türk Telekom MPLS IP-VPN omurgası.
