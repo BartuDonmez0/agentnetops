@@ -35,6 +35,7 @@ from .faults.inject import load_harmful, run_steps
 from .intent import Intent
 from .lablock import LabBusy, lab_lock
 from .netops import state as netstate
+from .netops.approval import proposal_digest, snapshot_digest
 from .netops.changes import Proposal
 from .netops.runner import DockerRunner
 from .validation import policy, twin
@@ -43,7 +44,7 @@ from .validation.checks import failing, run_checks, wait_stable_healthy, wait_un
 con = Console()
 MENU = [
     ("1", "Arıza enjekte et"),
-    ("2", "Sağlık testlerini göster (26 test)"),
+    ("2", "Sağlık testlerini göster"),
     ("3", "MCP: elle araç çağır (dil modelinin gördüğü kapı)"),
     ("4", "LLM: teşhis koy (MCP üzerinden, yalnız okuma)"),
     ("5", "LLM: düzeltme öner"),
@@ -70,6 +71,8 @@ class Demo:
         self.proposal: Proposal | None = None
         self.policy_ok = False
         self.twin_ok = False
+        self._validated_proposal_digest: str | None = None
+        self._validated_state_digest: str | None = None
         self.last_outcome = "Henüz işlem yapılmadı."
         self.ev.emit("start", f"canlı demo başladı · senaryo {scenario_id}")
 
@@ -123,6 +126,8 @@ class Demo:
 
     def set_proposal(self, p: Proposal, actor: str, why: str) -> None:
         self.proposal, self.policy_ok, self.twin_ok = p, False, False
+        self._validated_proposal_digest = None
+        self._validated_state_digest = None
         self.remember(f"Öneri seçildi: {why}")
         self.ev.emit("proposal", why, actor=actor, proposal=p.to_dict(), diff=p.render_diff())
         con.print(Panel(Syntax(p.render_diff(), "diff"), title=f"Seçili öneri · {why}"))
@@ -135,6 +140,9 @@ class Demo:
             self.remember("Senaryo seçimi başarısız: kimlik katalogda yok.")
             return
         self.scenario = sc[0]
+        self.policy_ok = self.twin_ok = False
+        self._validated_proposal_digest = None
+        self._validated_state_digest = None
         run_steps(self.runner, self.scenario["steps"])
         self.ev.emit("injected", f"{self.scenario['id']} · {self.scenario['family']}")
         broke, t, res = wait_until(self.runner, self.intent, False, timeout_s=45)
@@ -228,6 +236,7 @@ class Demo:
         if not self.proposal:
             con.print("[yellow]Önce bir öneri seçin (5, 6 ya da 7).[/]")
             return
+        self.policy_ok = False
         v = policy.check(self.proposal, self.intent)
         self.policy_ok = not v
         reasons = [f"politika/{x.rule} {x.device}: {x.detail}" for x in v]
@@ -242,15 +251,23 @@ class Demo:
             con.print("[yellow]Önce bir öneri seçin.[/]")
             return
         con.print("Dijital ikiz kuruluyor: canlı ağın anlık kopyası (~1–2 dk). Konsolda 'İKİZ KURULDU' görünür…")
-        rep = twin.validate(self.proposal, self.intent, self.s.topology_file,
-                            netstate.capture_all(self.runner, self.intent.routers))
+        self.twin_ok = False
+        self._validated_proposal_digest = None
+        self._validated_state_digest = None
+        captured_states = netstate.capture_all(self.runner, self.intent.routers)
+        validated_proposal = proposal_digest(self.proposal)
+        validated_state = snapshot_digest(captured_states)
+        rep = twin.validate(self.proposal, self.intent, self.s.topology_file, captured_states)
+        if rep.ok:
+            self._validated_proposal_digest = validated_proposal
+            self._validated_state_digest = validated_state
         self.twin_ok = rep.ok
         fails = [f"ikiz/{f}" for f in rep.failures()]
         self.remember("Dijital ikiz geçti." if rep.ok else "Dijital ikiz reddetti: " + "; ".join(fails[:3]))
         self.ev.emit("twin", "geçti" if rep.ok else "; ".join(fails)[:250], ok=rep.ok, actor="gate",
                      seconds=round(rep.duration_s, 1), checks_ok=sum(r.ok for r in rep.after),
                      checks_total=len(rep.after), reasons=fails)
-        con.print(Panel("\n".join(fails[:8]) or "26 testin tamamı ikizde geçti.",
+        con.print(Panel("\n".join(fails[:8]) or f"{len(rep.after)} testin tamamı ikizde geçti.",
                         title=f"DİJİTAL İKİZ · {'GEÇTİ' if rep.ok else 'REDDETTİ'} · {rep.duration_s:.0f} sn",
                         border_style="green" if rep.ok else "red"))
 
@@ -258,16 +275,46 @@ class Demo:
         if not self.proposal:
             con.print("[yellow]Önce bir öneri seçin.[/]")
             return
-        if not (self.policy_ok and self.twin_ok):
-            con.print("[red]Bu öneri politika ve ikizden geçmedi. AgentNetOps bunu uygulamaz.[/]")
-            if not Confirm.ask("Yine de (yalnız demo, kapısız) uygulayıp hasarı göstereyim mi?", default=False):
-                self.remember("Uygulama durduruldu: politika ve ikiz kapıları geçilmedi; istisna onayı verilmedi.")
-                return
-        elif not Confirm.ask("Operatör onayı: canlı ağa uygulansın mı?", default=True):
+        expected_proposal_digest = self._validated_proposal_digest
+        expected_state_digest = self._validated_state_digest
+        if not (self.policy_ok and self.twin_ok and expected_proposal_digest and expected_state_digest):
+            con.print("[red]Uygulama reddedildi: öneri politika ve dijital ikiz kapılarından geçmedi.[/]")
+            self.remember("Uygulama reddedildi: politika ve dijital ikiz kapıları geçilmedi.")
+            return
+        try:
+            current_state_digest = snapshot_digest(netstate.capture_all(self.runner, self.intent.routers))
+            current_proposal_digest = proposal_digest(self.proposal)
+        except Exception as exc:
+            self.policy_ok = self.twin_ok = False
+            self.remember(f"Uygulama reddedildi: doğrulama anlık görüntüsü alınamadı ({type(exc).__name__}).")
+            con.print("[red]Uygulama reddedildi: güncel öneri veya ağ durumu doğrulanamadı.[/]")
+            return
+        if (current_proposal_digest != expected_proposal_digest or
+                current_state_digest != expected_state_digest):
+            self.policy_ok = self.twin_ok = False
+            self.remember("Uygulama reddedildi: öneri veya ağ durumu ikiz doğrulamasından sonra değişti.")
+            con.print("[red]Uygulama reddedildi: öneri veya ağ durumu ikiz doğrulamasından sonra değişti.[/]")
+            return
+        if not Confirm.ask("Operatör onayı: canlı ağa uygulansın mı?", default=True):
             self.ev.emit("approval", "reddedildi", ok=False)
             self.remember("Uygulama durduruldu: operatör onayı reddedildi.")
             return
+        try:
+            current_state_digest = snapshot_digest(netstate.capture_all(self.runner, self.intent.routers))
+            current_proposal_digest = proposal_digest(self.proposal)
+        except Exception as exc:
+            self.policy_ok = self.twin_ok = False
+            self.remember(f"Uygulama reddedildi: son doğrulama başarısız ({type(exc).__name__}).")
+            con.print("[red]Uygulama reddedildi: onaydan sonra öneri veya ağ durumu doğrulanamadı.[/]")
+            return
+        if (current_proposal_digest != expected_proposal_digest or
+                current_state_digest != expected_state_digest):
+            self.policy_ok = self.twin_ok = False
+            self.remember("Uygulama reddedildi: öneri veya ağ durumu onaydan sonra değişti.")
+            con.print("[red]Uygulama reddedildi: öneri veya ağ durumu onaydan sonra değişti.[/]")
+            return
         self.ev.emit("approval", "onaylandı", ok=True)
+        self.policy_ok = self.twin_ok = False
         netstate.apply(self.runner, self.proposal)
         self.ev.emit("applied", self.proposal.summary)
         healed, res = wait_stable_healthy(self.runner, self.intent, timeout_s=90)
@@ -277,13 +324,15 @@ class Demo:
         self.show_checks("[green]Ağ iyileşti[/]" if healed else "[red]Ağ iyileşmedi[/]")
 
     def reset(self) -> None:
+        self.policy_ok = self.twin_ok = False
+        self._validated_proposal_digest = None
+        self._validated_state_digest = None
         run_steps(self.runner, self.scenario.get("cleanup") or [])
         for st in self.baseline.values():
             netstate.restore(self.runner, st)
         ok, _, res = wait_until(self.runner, self.intent, True, timeout_s=90)
         self.ev.emit("reset", "temiz" if ok else "; ".join(failing(res)[:3]), ok=ok)
         self.proposal, self.diagnosis = None, None
-        self.policy_ok = self.twin_ok = False
         self.remember("Ağ temel hâline döndü." if ok else "Sıfırlama eksik: " + "; ".join(failing(res)[:3]))
         con.print("[green]Ağ temel hâlinde.[/]" if ok else f"[red]Sıfırlama eksik: {failing(res)}[/]")
 

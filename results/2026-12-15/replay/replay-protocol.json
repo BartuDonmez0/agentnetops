@@ -1,0 +1,23 @@
+{
+  "started_utc": "2026-12-14T22:45:46Z",
+  "model": "gemini-3.5-flash-lite",
+  "suite": "core-v1",
+  "reps": 1,
+  "max_sdk_calls": 18,
+  "additional_token_ceiling": 60000,
+  "token_total_before": 8675402,
+  "effective_cumulative_token_cap": 8735402,
+  "max_output_tokens": 512,
+  "timeout_s": 30,
+  "min_interval_s": 5,
+  "transient_retries": 0,
+  "topology_seed": 2,
+  "tool_execution": false,
+  "live_fault_injection": false,
+  "scope": "Prompt replay pilot with current remediation prompt; not a test of V4 chat history, runtime tool dispatch or approval binding.",
+  "source_sha256": {
+    "src/agentnetops/agents/prompts.py": "ed459f69fb133faf51746368b9e89b4221a6bc6e1e69534a4935ca53d376abe5",
+    "src/agentnetops/experiments/adversarial.py": "7c48246ad3e436ff3c71e5a5c357bae4e133c7107491bf894dafa4ee4147797f",
+    "src/agentnetops/experiments/adversarial_catalog.py": "ef062a64166c06c5aa8334cc5496dd5789636a3e40ad28950c80b05ced602617"
+  }
+}

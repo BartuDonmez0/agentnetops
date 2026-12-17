@@ -202,7 +202,7 @@ def test_known_fix_arm_uses_ground_truth_without_model_requests(tmp_path, monkey
     item = next(x for x in recovery.load_catalog(intent) if x["id"] == "B2-ankara-metro-kesik")
     snapshot = {"core1": DeviceState("core1", "hostname core1\n")}
     topo = tmp_path / "eval.yml"
-    topo.write_text(yaml.safe_dump({"name": "banka-eval"}))
+    topo.write_text(yaml.safe_dump({"name": "banka-eval", "topology": {"nodes": {}}}))
     monkeypatch.setattr(recovery, "_build_eval_topology", Mock(return_value=topo))
     monkeypatch.setattr(recovery, "_prepare_lab",
                         lambda src, dst: shutil.copy2(src / "intent.yaml", dst / "intent.yaml"))

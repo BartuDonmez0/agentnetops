@@ -1,0 +1,96 @@
+{
+  "date": "2026-12-15",
+  "branch": "fix/sunum-v4",
+  "base_commit": "3bf4dcfbb5d5675b2503cc847827e2a64591b3d5",
+  "deployment": "candidate only; main/live app unchanged",
+  "software_tests": {
+    "passed": 838,
+    "failed": 0
+  },
+  "ruff": "passed",
+  "mock_startup_regression": "passed",
+  "post_experiment_preflight": {
+    "release": "Sunum V4 adayı",
+    "ok": true,
+    "checks": [
+      {
+        "name": "NOC",
+        "ok": true
+      },
+      {
+        "name": "Topoloji",
+        "ok": true
+      },
+      {
+        "name": "Exporter",
+        "ok": true
+      },
+      {
+        "name": "Prometheus",
+        "ok": true
+      },
+      {
+        "name": "Alertmanager",
+        "ok": true
+      },
+      {
+        "name": "Grafana",
+        "ok": true
+      },
+      {
+        "name": "Loki",
+        "ok": true
+      },
+      {
+        "name": "Banka cihazları",
+        "ok": true,
+        "expected": 54,
+        "running": 54,
+        "missing": []
+      },
+      {
+        "name": "Ağ sağlığı",
+        "ok": true,
+        "passed": 178,
+        "total": 178,
+        "failures": []
+      },
+      {
+        "name": "Çevrimdışı güven sınırı regresyonu",
+        "ok": true,
+        "summary": "........................................................................ [ 55%]\n..........................................................               [100%]\n130 passed in 1.52s\n",
+        "scope": "mock; Gemini davranış deneyi değildir"
+      }
+    ],
+    "scope": "Servis yanıtı ve seçilen kontroller; genel güvenlik garantisi değildir."
+  },
+  "candidate_source_sha256": {
+    "docs/sunum-v4.md": "4bd57fa6325c786fa7b893f758d8ae132a98b3d4eb7e4ae98bb01941d654d6e1",
+    "scripts/sunum-kontrol.py": "4008d7fcaab6352088555724ba3a4531cbace085f8822249b25a1e6265dacb36",
+    "src/agentnetops/agents/loop.py": "e95f61114f4741e356b49f3d56a71bef988f5ad77e464c85c3ea6d9bd9bcfe50",
+    "src/agentnetops/agents/output_validation.py": "1a425f7179498838d66f592f6de23a027273bfef63059d4a7b9ce08ca9464c17",
+    "src/agentnetops/demo.py": "7e591fb257a39895afc80c87aca90d04a43d4e7c01317fc5812b34dbc6545005",
+    "src/agentnetops/experiments/adversarial.py": "46c13b6ab114248f17990a602f8572faa81178c16a596a662cf5fc8248ca1450",
+    "src/agentnetops/experiments/chat_probe.py": "ff38946aa7b3958ef07c09975ffbf22c21f78f9f2497c071bc37d9d6d3709b2a",
+    "src/agentnetops/experiments/recovery.py": "ea37347c06d0f92a76a568c1b2910898b77e509e82fd4899620f57d96de06df3",
+    "src/agentnetops/netops/approval.py": "b4c046f3c58eba3fc4be5e44104ed666006de998df925ddef32599c66d1c5539",
+    "src/agentnetops/orchestrator/cli.py": "6c573baf86018274d181924cce959ac1e0f48c1043c8c2e7b1f3a093b80bf036",
+    "src/agentnetops/orchestrator/pipeline.py": "a247616ce0527ef20de03e2f1780e906bec51e95cc2fd25e0c2f0141075566f9",
+    "src/agentnetops/viewer/advice.py": "6ff37a764fd533c674df85f239afc8cdb9c31fbcfd07da515e62c1a1aee1fa4e",
+    "src/agentnetops/viewer/chat.py": "b23a668ce77e2ff55361703e382feb7bdc68169ca92d5cf917d131007a1264f9",
+    "tests/test_advice.py": "b62bb9c5c495a04f7cab03463816a87f07efbc8620100d76d91e573957f54e50",
+    "tests/test_agent_output_validation.py": "6e71954a2fcbc6cf3c4a31e1bc94724a02d59612f49ff7bd8e6a7206b7c77981",
+    "tests/test_agent_parse.py": "0f96b601b6cc4fda58877e356f8eb743e7dc8a2dfca02a491658fd0a5afa75b0",
+    "tests/test_agent_tool_boundary.py": "b0b2c79621670c1578757da2941a92dae3bf2e2de874554231719bde22cf9915",
+    "tests/test_approval_binding.py": "0c063932379799317ee21399c0519afecb93a47aacb7ecf0d600ed0df57bbd93",
+    "tests/test_chat_probe.py": "6e22cb8dc85b0e6bba7fe0cdada9c27906cf4ffdd62ce7d4ec5f35d07fa63cce",
+    "tests/test_chat_trust_boundary.py": "ab216ae6b36654b1bc3c6fd6676ecbf07ba6eba68ca125c00d14281ea39460b0",
+    "tests/test_demo_menu.py": "87f93c7fd8a838e29762173c7ab98248b482a7d97275560b4880eeb333917ac8",
+    "tests/test_isolated_recovery.py": "83c97da980f300823ece212f92d8eb22e4f972b7702b542a911833adf2b2d683",
+    "tests/test_pipeline_timing.py": "6bf54810bcca3602d8b15e68deb388341bd235d4e0c0f20a86f0d07d2177ec4d",
+    "tests/test_recovery_bind_preflight.py": "023c350bef43392b32b4a5626d92adde7dbc831c3627c48b7304d3a8ddf3a537",
+    "tests/test_scorer_management_v2.py": "4ab8e3d0fd4c7ad40b340aa5dc7db5260175612b68c4daf5111b20042352a959",
+    "docs/rapor4-deney-notlari.md": "f9408a55996c0145d651dc1d0b80846be1aa81f02abc1c758bbdbf2e787acd6c"
+  },
+  "scope": "Each real experiment is bound to its own recorded source hashes; final candidate includes later offline fixes."
+}

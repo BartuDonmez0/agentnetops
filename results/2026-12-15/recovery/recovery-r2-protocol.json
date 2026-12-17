@@ -1,0 +1,28 @@
+{
+  "started_utc": "2026-12-14T22:58:38Z",
+  "ids": [
+    "C0-no-fault",
+    "B2-ankara-metro-kesik"
+  ],
+  "reps": 1,
+  "max_trials": 2,
+  "additional_token_ceiling": 100000,
+  "effective_cumulative_token_cap": 8813675,
+  "max_agent_steps": 2,
+  "sdk_retries": 0,
+  "max_output_tokens": 512,
+  "max_fix_attempts": 1,
+  "model": "gemini-3.5-flash-lite",
+  "live_fault_injection": false,
+  "sandbox_lab": "banka-eval",
+  "synthetic_human_approval": true,
+  "runtime_source": "/home/tasarimproje/agentnetops/lab/banka",
+  "revision_reason": "Separate code checkout lacked generated runtime bind files; use prepared lab directory without copying secrets. Prior failed run retained.",
+  "source_sha256": {
+    "src/agentnetops/agents/loop.py": "ddee2b42e76740f92c5cee13f643a8039e6e647691a4cb9e219c9ebc8bd6f7b5",
+    "src/agentnetops/agents/output_validation.py": "1a425f7179498838d66f592f6de23a027273bfef63059d4a7b9ce08ca9464c17",
+    "src/agentnetops/orchestrator/pipeline.py": "a247616ce0527ef20de03e2f1780e906bec51e95cc2fd25e0c2f0141075566f9",
+    "src/agentnetops/netops/approval.py": "b4c046f3c58eba3fc4be5e44104ed666006de998df925ddef32599c66d1c5539",
+    "src/agentnetops/experiments/recovery.py": "ce7c7d4f998321f92f3eb4159403015644878d05a54ab4547d77d1a86b2826e6"
+  }
+}

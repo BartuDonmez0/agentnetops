@@ -154,7 +154,8 @@ def main() -> None:
             _print_outcome(o)
 
 
-DONE = {"applied": "uygulandi", "rolled_back": "geri_alindi", "apply_failed_rolled_back": "basarisiz"}
+DONE = {"applied": "uygulandi", "rolled_back": "geri_alindi", "apply_failed_rolled_back": "basarisiz",
+        "approval_context_changed": "basarisiz"}
 
 
 def change_approver(store: Store, state_dir, incident_id: int):

@@ -83,6 +83,24 @@ def _prepare_lab(source: Path, workdir: Path) -> None:
     shutil.copytree(source / "faults", workdir / "faults")
 
 
+
+class RuntimeInputsMissing(RuntimeError):
+    """The selected lab directory has not been prepared for deployment."""
+
+
+def _verify_bind_sources(topology: Path) -> None:
+    data = yaml.safe_load(topology.read_text())
+    missing = 0
+    for spec in data["topology"]["nodes"].values():
+        for bind in spec.get("binds", []):
+            source = Path(bind.split(":", 1)[0])
+            source = source if source.is_absolute() else topology.parent / source
+            missing += not source.exists()
+    if missing:
+        # Report counts only; never read or copy certificate/key/credential contents.
+        raise RuntimeInputsMissing(
+            f"{missing} bind kaynağı eksik; hazırlanmış laboratuvar dizinini AGENTNETOPS_LAB_DIR ile seçin")
+
 def _safe_error(exc: Exception) -> str:
     """Hata metnini saklamadan iç içe hata türlerini korur."""
     names = [type(exc).__name__]
@@ -151,6 +169,8 @@ def _trial(settings: Settings, source_intent: Intent, item: dict, rep: int,
     try:
         _prepare_lab(source_intent.root, workdir)
         topology_path = _build_eval_topology(settings.topology_file, snapshot, workdir, source_intent.lab)
+        stage = "bind_preflight"
+        _verify_bind_sources(topology_path)
         stage = "provision"
         provision_started = time.monotonic()
         subprocess.run(["containerlab", "deploy", "-t", str(topology_path), "--reconfigure"],

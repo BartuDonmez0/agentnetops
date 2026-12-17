@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from agentnetops.netops.changes import Proposal
 from agentnetops.orchestrator import pipeline
 
 
@@ -35,7 +36,7 @@ def test_validation_reports_policy_and_twin_durations_without_network(monkeypatc
     intent = SimpleNamespace(routers=[])
     settings = SimpleNamespace(topology_file="topology.yml")
 
-    ok, reasons, info = pipeline._validate(None, intent, settings, None)
+    ok, reasons, info = pipeline._validate(Proposal("timing test"), intent, settings, None)
 
     assert ok is True
     assert reasons == []

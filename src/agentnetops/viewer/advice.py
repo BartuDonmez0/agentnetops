@@ -32,6 +32,10 @@ from .lab_console import _audit
 
 SHOW = re.compile(r"^(do\s+)?(show|sh|ping|traceroute|mtr|tcpdump|dig|curl|nft\s+(-a\s+)?list"
                   r"|ip\s+(-\S+\s+)*(a|addr|r|route|link|neigh)(\s+show)?\s*$|conntrack\s+-[LCS])\b", re.I)
+# Explicit Linux show forms returned by the model; these are notes, never executed here.
+IP_SHOW = re.compile(r"^ip(?:\s+-(?:br|brief|s|stats|j|json|d|details|4|6|o|oneline))*"
+                     r"\s+(?:a|addr|address|link)\s+show"
+                     r"(?:\s+(?:dev\s+)?[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63})?$")
 SKIP = re.compile(r"^(conf(igure)?( t(erminal)?)?|end|vtysh|enable|exit-vtysh|sudo -i|```\w*|```)$", re.I)
 PROMPT = re.compile(r"^(?:root@)?([A-Za-z0-9_.-]+)(?:\([a-z0-9-]+\))?(?::\S*)?[#>$]\s*(.*)$")
 DEVICE_LINE = re.compile(r"^(?:(?:cihaz|device)\s*[:=]\s*(\S+)|\[(\S+)\]|#{2,}\s*(\S+))\s*$", re.I)
@@ -75,7 +79,7 @@ def parse(text: str, device: str, intent: Intent) -> tuple[Proposal, list[str], 
                 continue
         if SKIP.match(line):
             continue
-        if SHOW.match(line):              # doğrulama komutu: ağı değiştirmez, öneriye girmez
+        if SHOW.match(line) or IP_SHOW.fullmatch(line):              # doğrulama komutu: ağı değiştirmez, öneriye girmez
             notes.append(f"doğrulama komutu ({cur or '-'}): {line}")
             continue
         if line.startswith("vtysh") and " -c " in line:
@@ -127,7 +131,8 @@ def start(settings, body: dict) -> tuple[int, dict]:
     text = str(body.get("text", ""))[:8000]
     device = str(body.get("device") or "")
     prop, bad, notes = parse(text, device, intent)
-    viol = policy.check(prop, intent)
+    # A read-only answer is not a failed change; policy still rejects empty writes elsewhere.
+    viol = policy.check(prop, intent) if prop.devices else []
     job = {"id": uuid.uuid4().hex[:10], "ts": time.time(), "diff": prop.render_diff(), "devices": sorted(prop.devices),
            "unsupported": bad, "notes": notes,
            "policy": [{"rule": v.rule, "device": v.device, "detail": v.detail} for v in viol],

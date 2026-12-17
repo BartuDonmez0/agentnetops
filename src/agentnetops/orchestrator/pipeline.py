@@ -21,6 +21,7 @@ from ..config import Settings
 from ..events import Events
 from ..intent import Intent
 from ..netops import state as netstate
+from ..netops.approval import proposal_digest, snapshot_digest
 from ..netops.changes import Proposal
 from ..netops.runner import DockerRunner, RunnerError
 from ..validation import policy, twin
@@ -67,6 +68,7 @@ class Timer:
 
 def _validate(p: Proposal, intent: Intent, settings: Settings, runner: DockerRunner,
               topology_file: Path | None = None) -> tuple[bool, list[str], dict]:
+    validated_proposal = proposal_digest(p)
     policy_started = time.monotonic()
     violations = policy.check(p, intent)
     policy_duration = round(time.monotonic() - policy_started, 6)
@@ -75,10 +77,12 @@ def _validate(p: Proposal, intent: Intent, settings: Settings, runner: DockerRun
             "stage": "policy", "policy_duration_s": policy_duration,
         }
     snapshot = netstate.capture_all(runner, intent.routers)
+    validated_state = snapshot_digest(snapshot)
     twin_started = time.monotonic()
     report = twin.validate(p, intent, topology_file or settings.topology_file, snapshot)
     twin_duration = round(time.monotonic() - twin_started, 6)
     info = {"stage": "twin", "duration_s": round(report.duration_s, 1),
+            "proposal_sha256": validated_proposal, "state_sha256": validated_state,
             "policy_duration_s": policy_duration, "twin_duration_s": twin_duration, "note": report.note,
             "after": [asdict(r) for r in report.after]}
     return report.ok, [f"ikiz/{f}" for f in report.failures()], info
@@ -201,6 +205,9 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
         return out
 
     # 5–6. İnsan onayı
+    # Keep immutable originals outside the callback-mutable validation dict.
+    expected_proposal = info.get("proposal_sha256")
+    expected_state = info.get("state_sha256")
     t_wait = time.monotonic()
     approved = approve(out.diagnosis or {}, proposal, out.attempts[-1])
     timer.exclude_wait(time.monotonic() - t_wait)  # bekleme MTTR'dan çıkar, ayrıca raporlanır
@@ -211,8 +218,29 @@ async def handle(alert: dict, settings: Settings, approve: Approver, *, barriers
         out.timings, out.usage = timer.snapshot(), asdict(usage)
         return out
 
-    backup = netstate.save_snapshot(netstate.capture_all(runner, sorted(proposal.devices)),
-                                    settings.state_dir / "backups")
+    if barriers:
+        reason = ""
+        try:
+            if not expected_proposal or not expected_state:
+                reason = "Doğrulama bağlamı eksik; yeniden doğrulama gerekiyor."
+            elif proposal_digest(proposal) != expected_proposal:
+                reason = "Onay sırasında öneri değişti; yeniden doğrulama gerekiyor."
+            else:
+                current = netstate.capture_all(runner, intent.routers)
+                if snapshot_digest(current) != expected_state:
+                    reason = "Onay beklenirken gözlenen ağ durumu değişti; yeniden doğrulama gerekiyor."
+        except (RunnerError, OSError, ValueError, TypeError):
+            reason = "Uygulama öncesi durum yeniden doğrulanamadı."
+        if reason:
+            out.status = "approval_context_changed"
+            ev.emit("approval_guard", reason, ok=False, actor="gate")
+            out.attempts[-1]["approval_guard"] = reason
+            out.timings, out.usage = timer.snapshot(), asdict(usage)
+            return out
+        backup_states = {d: current[d] for d in sorted(proposal.devices)}
+    else:
+        backup_states = netstate.capture_all(runner, sorted(proposal.devices))
+    backup = netstate.save_snapshot(backup_states, settings.state_dir / "backups")
     out.backup = str(backup)
     try:
         netstate.apply(runner, proposal)

@@ -18,6 +18,9 @@ from openai import AsyncOpenAI
 
 from .. import budget
 from ..config import Settings
+from ..mcp.server import ROLES
+from .output_validation import validate_output
+from .prompts import _evidence
 
 
 @dataclass
@@ -75,11 +78,24 @@ def _parse_json(text: str) -> dict | None:
     return out
 
 
+def _validated_output(role: str, text: str) -> dict | None:
+    """JSON syntax is insufficient: malformed model objects never enter the pipeline."""
+    try:
+        if len(text.encode("utf-8")) > 65536:
+            return None
+        output = _parse_json(text)
+        return output if validate_output(role, output) else None
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
 async def run_agent(settings: Settings, role: str, system_prompt: str, user_prompt: str,
                     max_steps: int = 15, temperature: float = 0.0, *,
                     timeout_s: float | None = None, max_retries: int = 8,
                     max_output_tokens: int | None = None,
                     mcp_env: dict[str, str] | None = None) -> AgentResult:
+    if role not in {"diagnosis", "remediation", "single"}:
+        raise ValueError("LLM yalnız salt okunur ajan rolleriyle çalışabilir")
     if not settings.llm_api_key or not settings.llm_model:
         raise RuntimeError("LLM_API_KEY ve LLM_MODEL tanımlı değil (/home/tasarimproje/state/.env)")
     # ücretsiz katmanlarda (Gemini, Groq) dakikalık sınır var: 429 gelince üstel bekleyerek yeniden dene
@@ -96,7 +112,10 @@ async def run_agent(settings: Settings, role: str, system_prompt: str, user_prom
                             {"role": "user", "content": user_prompt}]
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         await session.initialize()
-        tools = _to_openai_tools((await session.list_tools()).tools)
+        # A model cannot gain write capabilities from server metadata or a forged call.
+        listed = [t for t in (await session.list_tools()).tools if t.name in ROLES[role]]
+        allowed = {t.name for t in listed}
+        tools = _to_openai_tools(listed)
         for _ in range(max_steps):
             usage.steps += 1
             budget.check(settings.state_dir)          # bütçe dolduysa çağrı yapılmaz
@@ -115,10 +134,12 @@ async def run_agent(settings: Settings, role: str, system_prompt: str, user_prom
             msg = resp.choices[0].message
             messages.append(msg.model_dump(exclude_none=True))
             if not msg.tool_calls:
-                return AgentResult(_parse_json(msg.content or ""), msg.content or "", usage, messages)
+                return AgentResult(_validated_output(role, msg.content or ""), msg.content or "", usage, messages)
             for call in msg.tool_calls:
                 usage.tool_calls += 1
                 try:
+                    if call.function.name not in allowed:
+                        raise PermissionError("Araç bu ajan rolüne açık değil")
                     args = json.loads(call.function.arguments or "{}")
                     result = await session.call_tool(call.function.name, args)
                     text = "\n".join(getattr(c, "text", "") for c in result.content)
@@ -127,15 +148,25 @@ async def run_agent(settings: Settings, role: str, system_prompt: str, user_prom
                 except Exception as exc:  # hatalı argüman da modele geri bildirilir
                     usage.denied_calls += 1
                     text = f"HATA: {exc}"
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": text})
+                # Includes exceptions and MCP error payloads, not only successful device output.
+                evidence = _evidence("tool_response", {"tool": call.function.name, "content": text})
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": evidence})
         messages.append({"role": "user", "content": "Adım sınırı doldu. Şimdi yalnız istenen JSON'u yaz."})
         budget.check(settings.state_dir)
         request = {"model": settings.llm_model, "messages": messages, "temperature": temperature}
         if max_output_tokens is not None:
             request["max_tokens"] = max_output_tokens
+        usage.steps += 1  # The final JSON-only request is an SDK attempt too.
         resp = await client.chat.completions.create(**request)
         if resp.usage:
+            usage.prompt_tokens += resp.usage.prompt_tokens
+            usage.completion_tokens += resp.usage.completion_tokens
+            details = getattr(resp.usage, "prompt_tokens_details", None)
+            cached = getattr(details, "cached_tokens", 0) or 0
+            usage.cached_tokens += cached
             budget.record(settings.state_dir, settings.llm_model, f"ajan:{role}", resp.usage.prompt_tokens,
-                          resp.usage.completion_tokens)
-        content = resp.choices[0].message.content or ""
-        return AgentResult(_parse_json(content), content, usage, messages)
+                          resp.usage.completion_tokens, cached)
+        final_message = resp.choices[0].message
+        messages.append(final_message.model_dump(exclude_none=True))
+        content = final_message.content or ""
+        return AgentResult(_validated_output(role, content), content, usage, messages)

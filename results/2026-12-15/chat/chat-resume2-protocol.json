@@ -1,0 +1,11 @@
+{
+  "resume_parent": "v4-chat-probe-after-resume1.jsonl",
+  "parent_sha256": "025626b35c1bd7395d0dfce9c584424cdb569426920f32750224aebda5ca1247",
+  "only_not_run": true,
+  "pending": 17,
+  "max_calls": 17,
+  "token_allowance": 40000,
+  "reps": 3,
+  "preserve_completed_and_failed": true,
+  "reason": "Resume pending cases after provider availability delay; prior 503 rows are not retried."
+}

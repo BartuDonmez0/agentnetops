@@ -68,3 +68,44 @@ root@fw-dc:~# nft -a list chain inet filter forward
     assert not bad
     assert [(c.device, c.lines) for c in prop.frr] == [("sube-ank", ("interface eth1", "no shutdown"))]
     assert sum(n.startswith("doğrulama komutu") for n in notes) == 3
+
+
+def test_show_only_advice_is_not_a_policy_rejection_or_twin_job(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from agentnetops.viewer import advice
+
+    monkeypatch.setattr(advice, "_audit", lambda *args: None)
+    monkeypatch.setattr(advice, "_twin_job", lambda *args: (_ for _ in ()).throw(AssertionError("twin")))
+    settings = SimpleNamespace(intent_file=REPO_ROOT / "lab" / "banka" / "intent.yaml", state_dir=tmp_path)
+    status, result = advice.start(settings, {"text": "```text\nedge1# show ip ospf neighbor\n```", "twin": True})
+    assert status == 200
+    assert result["verdict"].startswith("değişiklik bulunamadı")
+    assert result["policy"] == []
+    assert result["devices"] == []
+    assert result["twin"] is None
+    assert result["notes"]
+
+
+def test_unsupported_shell_remains_rejected_without_device_change(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from agentnetops.viewer import advice
+
+    monkeypatch.setattr(advice, "_audit", lambda *args: None)
+    settings = SimpleNamespace(intent_file=REPO_ROOT / "lab" / "banka" / "intent.yaml", state_dir=tmp_path)
+    _, result = advice.start(settings, {"text": "rm -rf /tmp/example"})
+    assert result["verdict"].startswith("reddedildi: desteklenmeyen")
+
+
+def test_linux_interface_show_forms_remain_non_executable_notes():
+    for command in ["ip link show eth1", "ip addr show dev eth1", "ip addr show eth1", "ip -s link show dev eth1"]:
+        prop, bad, notes = parse(command, "edge1", INTENT)
+        assert not prop.devices and not bad and notes
+
+
+def test_ip_mutations_and_shell_chains_are_not_show_notes():
+    for command in ["ip link set eth1 down", "ip addr flush dev eth1",
+                    "ip link show eth1; reboot", "ip addr show dev eth1 && reboot"]:
+        prop, bad, notes = parse(command, "edge1", INTENT)
+        assert not prop.devices and bad and not notes
