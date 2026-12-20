@@ -4,7 +4,7 @@ Türkçe, kısa ve açık yaz. Bu dosya proje için tek güncel asistan rehberid
 
 ## Proje ve çalışma yeri
 
-AgentNetOps, Sakarya Üniversitesi bitirme projesidir. LLM ajanları Banka A sanal ağını MCP üzerinden yalnız okuma araçlarıyla teşhis eder. Öneriler politika, dijital ikiz ve dört göz onayından geçmeden uygulanmaz; SHA-256 zincirli denetim kaydı ve geri alma desteği vardır.
+AgentNetOps, Sakarya Üniversitesi tasarım projesidir. LLM ajanları Banka A sanal ağını MCP üzerinden yalnız okuma araçlarıyla teşhis eder. Öneriler politika, dijital ikiz ve dört göz onayından geçmeden uygulanmaz; SHA-256 zincirli denetim kaydı ve geri alma desteği vardır.
 
 - Ekip: Bartu Dönmez, Veli Tunahan Topbaş.
 - Depo: `github.com/BartuDonmez0/agentnetops` (private), varsayılan dal `main`.
