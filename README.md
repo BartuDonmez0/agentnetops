@@ -22,7 +22,7 @@ These are lab results. They do not claim validation on a production network. Ful
 ---
 
 Bir banka ağında ağ arızalarını büyük dil modeli (LLM) ajanlarıyla teşhis eden ve düzeltmeyi **güvenli kapılardan
-geçirerek** uygulayan sistem. Sakarya Üniversitesi Bilgisayar Mühendisliği Tasarım dersi projesi.
+geçirerek** uygulayan sistem. Sakarya Üniversitesi Bilgisayar Mühendisliği Tasarım Projesi.
 
 - Hazırlayanlar: Veli Tunahan Topbaş, Bartu Dönmez
 - Danışman: Prof. Dr. İbrahim Özçelik
