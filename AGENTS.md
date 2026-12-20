@@ -6,7 +6,7 @@ Türkçe, kısa ve açık yaz. Bu dosya proje için tek güncel asistan rehberid
 
 AgentNetOps, Sakarya Üniversitesi bitirme projesidir. LLM ajanları Banka A sanal ağını MCP üzerinden yalnız okuma araçlarıyla teşhis eder. Öneriler politika, dijital ikiz ve dört göz onayından geçmeden uygulanmaz; SHA-256 zincirli denetim kaydı ve geri alma desteği vardır.
 
-- Ekip: Bartu Dönmez (G231210561), Veli Tunahan Topbaş (G221210024).
+- Ekip: Bartu Dönmez, Veli Tunahan Topbaş.
 - Depo: `github.com/BartuDonmez0/agentnetops` (private), varsayılan dal `main`.
 - Ağ, servisler ve gerçek deneyler yalnız `dose-server` üzerinde çalışır. Mac'teki klon doküman ve kod incelemek içindir; Mac'te containerlab yoktur.
 - Sunucu: Ubuntu 26.04, depo `/home/tasarimproje/agentnetops`, Python 3.14 `.venv`.

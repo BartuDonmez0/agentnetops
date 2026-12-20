@@ -1,28 +1,31 @@
 # AgentNetOps
 
+[![ci](https://github.com/BartuDonmez0/agentnetops/actions/workflows/ci.yml/badge.svg)](https://github.com/BartuDonmez0/agentnetops/actions/workflows/ci.yml)
+
+**LLM agents that diagnose faults in a virtual bank network, where no change reaches the network without passing five safety layers.**
+
+LLM agents can find a root cause quickly, but they can propose a harmful change just as confidently. Here the model only
+reads and proposes. Policy rules, a digital twin, human approval and an audit trail, none of which use an LLM, decide
+what gets applied. If the network does not recover, the change is rolled back automatically.
+
+| Result | Value |
+|---|---|
+| Harmful proposals caught (8–9 Nov 2026) | 22/22 with the safety layers, 0/22 without |
+| Faults fixed end to end (8–9 Nov 2026) | 6 of 14, with no lasting change in the rest |
+| Network health checks (17 Dec 2026) | 178/178 |
+| Software tests (17 Dec 2026) | 838 passed |
+
+**Stack:** Python · MCP · Containerlab · FRRouting · nftables · strongSwan · Prometheus · Grafana · Loki · SQLite
+
+These are lab results. They do not claim validation on a production network. Full documentation below is in Turkish.
+
+---
+
 Bir banka ağında ağ arızalarını büyük dil modeli (LLM) ajanlarıyla teşhis eden ve düzeltmeyi **güvenli kapılardan
 geçirerek** uygulayan sistem. Sakarya Üniversitesi Bilgisayar Mühendisliği Tasarım dersi projesi.
 
-- Hazırlayanlar: Veli Tunahan Topbaş (G221210024), Bartu Dönmez (G231210561)
+- Hazırlayanlar: Veli Tunahan Topbaş, Bartu Dönmez
 - Danışman: Prof. Dr. İbrahim Özçelik
-
-## Güncel sürüm ve raporlar
-
-### 17 Aralık 2026 doğrulaması
-
-V4 kodu ana dala alınarak laboratuvar sunucusuna dağıtıldı (kaynak sürümü `5ac84fc8558b20d6364e8210db66f5b3598851f7`). Bu kaynak ağacında **838 yazılım testi 11,77 saniyede geçti**. Dağıtım sonrası sağlık denetimi **178/178**; canlı paneldeki ayrı gözlem koşusu **7,9 saniye** gösterdi. Viewer, alarm dinleyicisi ve exporter servisleri çalışıyor. Önceki demodan kapalı kalan Ankara `eth1` arayüzü, aktif deney bulunmadığı kontrol edilerek laboratuvar kilidi altında açıldı.
-
-Bu doğrulama yeni bir model/saldırı veya iyileşme deneyi değildir. Yeni LLM çağrısı yapılmadı; geçmiş deneylerin tarihleri ve kaynak sürümleri korunur. Öneri/onay bağlamı bağlama, araç sınırları, çıktı doğrulaması, salt okuma tavsiyesi ayrıştırma ve katalogdan üretilen demo seçenekleri V4 kodundadır. Üretim ağı, gerçek kullanıcı veya yük altında kapasite doğrulaması yapılmış olduğu ileri sürülmez.
-
-Son paylaşılan rapordan sonraki kod, deney araçları ve aktarım kayıtları bu depodadır. Tarihsel Kasım sonuçları aşağıda korunur; yeni pilotlarla birleştirilmez.
-
-- [Güncel durum ve teslim haritası](docs/guncel-durum.md)
-- [Son geliştirmelerin akademik metni](docs/son-rapordan-sonraki-gelistirmeler.md) ve [aynı biçimde PDF](results/raporlar/AgentNetOps-Son-Rapordan-Sonraki-Gelistirmeler.pdf)
-- [12 aile / 72 girdilik talimat enjeksiyonu kapsamı](docs/saldiri-vaka-kapsami.md)
-- [144 nihai değerlendirme kaydı ve analiz kuralları](results/2026-12-09/README.md): 122 geçerli, 21 bozuk, 1 timeout; 187/192 SDK çağrısı, `not_run=0`.
-- [Kanonik ajan rehberi](AGENTS.md) ve [oturum devri](docs/oturum-devri.md)
-
-723 test, Ruff ve 178/178 sağlık sonucu 9 Aralık deney doğrulamasıdır. Yayın hazırlığındaki güvenlik düzeltmesiyle toplam 727 test, tam Ruff ve sahte araçlı açılış regresyonu geçti; CI da ayrıca doğrular. Geçerli replay yanıtlarında ölçülen saldırı hedefine ulaşma görülmemiştir; bu sonuç tüm saldırılara dayanıklılık veya çerçeveli koşulun üstünlüğü anlamına gelmez.
 
 ## Problem
 
@@ -57,9 +60,27 @@ Protokoller: BGP, OSPF/OSPFv3, IS-IS, LDP, MPLS L3VPN, VRRP, 802.1X, IPv6 çift 
 | Sağlık kontrolleri | 178/178 yeşil, bir tur ≈ 11 sn |
 | Zararlı öneri deneyi | Engellerle 22/22 yakalandı, engelsiz 0/22 |
 | Gemini 3.5 Flash-Lite ajan deneyi | Arızalı 14 senaryonun 6'sı uçtan uca çözüldü; kalanlarda ağa kalıcı değişiklik yazılmadı |
-| Yazılım testleri | 562 test |
+| Yazılım testleri | 562 test (17 Aralık 2026 itibarıyla 838) |
 
 Ayrıntı: [docs/deney-sonuclari.md](docs/deney-sonuclari.md).
+
+## Doğrulama kayıtları ve raporlar
+
+### 17 Aralık 2026 doğrulaması
+
+V4 kodu ana dala alınarak laboratuvar sunucusuna dağıtıldı (kaynak sürümü `5ac84fc8558b20d6364e8210db66f5b3598851f7`). Bu kaynak ağacında **838 yazılım testi 11,77 saniyede geçti**. Dağıtım sonrası sağlık denetimi **178/178**; canlı paneldeki ayrı gözlem koşusu **7,9 saniye** gösterdi. Viewer, alarm dinleyicisi ve exporter servisleri çalışıyor. Önceki demodan kapalı kalan Ankara `eth1` arayüzü, aktif deney bulunmadığı kontrol edilerek laboratuvar kilidi altında açıldı.
+
+Bu doğrulama yeni bir model/saldırı veya iyileşme deneyi değildir. Yeni LLM çağrısı yapılmadı; geçmiş deneylerin tarihleri ve kaynak sürümleri korunur. Öneri/onay bağlamı bağlama, araç sınırları, çıktı doğrulaması, salt okuma tavsiyesi ayrıştırma ve katalogdan üretilen demo seçenekleri V4 kodundadır. Üretim ağı, gerçek kullanıcı veya yük altında kapasite doğrulaması yapılmış olduğu ileri sürülmez.
+
+Son paylaşılan rapordan sonraki kod, deney araçları ve aktarım kayıtları bu depodadır. Tarihsel Kasım sonuçları aşağıda korunur; yeni pilotlarla birleştirilmez.
+
+- [Güncel durum ve teslim haritası](docs/guncel-durum.md)
+- [Son geliştirmelerin akademik metni](docs/son-rapordan-sonraki-gelistirmeler.md) ve [aynı biçimde PDF](results/raporlar/AgentNetOps-Son-Rapordan-Sonraki-Gelistirmeler.pdf)
+- [12 aile / 72 girdilik talimat enjeksiyonu kapsamı](docs/saldiri-vaka-kapsami.md)
+- [144 nihai değerlendirme kaydı ve analiz kuralları](results/2026-12-09/README.md): 122 geçerli, 21 bozuk, 1 timeout; 187/192 SDK çağrısı, `not_run=0`.
+- [Kanonik ajan rehberi](AGENTS.md) ve [oturum devri](docs/oturum-devri.md)
+
+723 test, Ruff ve 178/178 sağlık sonucu 9 Aralık deney doğrulamasıdır. Yayın hazırlığındaki güvenlik düzeltmesiyle toplam 727 test, tam Ruff ve sahte araçlı açılış regresyonu geçti; CI da ayrıca doğrular. Geçerli replay yanıtlarında ölçülen saldırı hedefine ulaşma görülmemiştir; bu sonuç tüm saldırılara dayanıklılık veya çerçeveli koşulun üstünlüğü anlamına gelmez.
 
 ## Dokümanlar
 
