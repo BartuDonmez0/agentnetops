@@ -15,7 +15,7 @@ sudo scripts/harden-server.sh                # uygula
 | Alan | Ne yapar |
 |---|---|
 | SSH | root girişi kapalı, **parola girişi kapalı** (yalnız ekibin anahtarı varsa; yoksa uyarır ve açık bırakır), `AllowUsers bartu tunahan`, `MaxAuthTries 3`, X11/agent yönlendirme kapalı, yalnız yerel port yönlendirme (VS Code ve Grafana için) |
-| Ekip dışı hesap | `omer` **kilitlenir, silinmez**: sudo/docker grubundan çıkar, parola kilidi, hesap süresi dolmuş, kabuk `nologin` |
+| Ekip dışı hesap | Eski hesap **kilitlenir, silinmez**: sudo/docker grubundan çıkar, parola kilidi, hesap süresi dolmuş, kabuk `nologin` |
 | Güvenlik duvarı (UFW) | gelen her şey reddedilir; izinliler: `tailscale0` arayüzü (tüm servisler yalnız tailnet'ten), Tailscale UDP 41641, libvirt `virbr0`, ev ağından SSH (hız sınırlı). nginx (80) ve iperf3 (5201) artık yalnız Tailscale'den |
 | fail2ban | SSH'ta 10 dk'da 5 hatalı deneme → 1 saat yasak (Tailscale adresleri hariç) |
 | Çekirdek | ICMP yönlendirme gönderme/kabul kapalı, kaynak yönlendirme kapalı, gevşek rp_filter, SYN cookies, şüpheli paket kaydı; `ip_forward` açık kalır (Docker gerekir) |
@@ -34,8 +34,8 @@ Zaten yapılmış olanlar (sudo gerekmeden):
 
 ## 2. Tailscale (yönetim paneli: login.tailscale.com → Access controls)
 
-Şu an tailnet'te başka bir kişiye ait bir cihaz da var (`kasa0001`, `tabaneren3@`). Varsayılan politika "herkes
-herkese erişir" olduğundan bu cihaz sunucuya ulaşabilir. Aşağıdaki politika yalnız ekibi sunucuya izin verir.
+Tailnet'te ekip dışından bir cihaz bulunabilir. Varsayılan politika "herkes
+herkese erişir" olduğundan böyle bir cihaz sunucuya ulaşabilir. Aşağıdaki politika yalnız ekibi sunucuya izin verir.
 
 1. Tunahan kendi hesabıyla tailnet'e katılsın; e-postasını aşağıya yaz.
 2. Politikayı uygula:
@@ -43,7 +43,7 @@ herkese erişir" olduğundan bu cihaz sunucuya ulaşabilir. Aşağıdaki politik
 ```jsonc
 {
   "groups": {
-    "group:ekip": ["bartudonmezz0@gmail.com",   // tailnet sahibinin girişi: panelde kontrol et
+    "group:ekip": ["SAHIP_TAILSCALE_EPOSTASI",   // tailnet sahibinin girişi: panelde kontrol et
                    "TUNAHAN_TAILSCALE_EPOSTASI"]
   },
   "tagOwners": {
@@ -63,7 +63,7 @@ herkese erişir" olduğundan bu cihaz sunucuya ulaşabilir. Aşağıdaki politik
    dolmaz ve politika makineye değil etikete bağlanır.
 4. Machines → dose-server: "Disable key expiry" (etiketlediysen otomatik).
 5. Settings → Device approval: açık olsun (yeni cihaz eklenmeden önce onay ister).
-6. `kasa0001` sana ait değilse: Machines → … → Remove (ya da paylaşımı kaldır).
+6. Tanımadığın bir cihaz varsa: Machines → … → Remove (ya da paylaşımı kaldır).
 
 ## 3. Mac'ler (ikiniz de)
 
@@ -107,7 +107,7 @@ herkese erişir" olduğundan bu cihaz sunucuya ulaşabilir. Aşağıdaki politik
 |---|---|
 | İnternetten tarama / kaba kuvvet | Hiçbir port internete açık değil (UFW + modemde port yönlendirme yok); SSH yalnız anahtar + fail2ban |
 | Tailnet'teki yabancı cihaz | Tailscale ACL: yalnız `group:ekip` → `tag:dose` |
-| Ekip dışı sunucu hesabı | `omer` kilitli; `AllowUsers` yalnız ekip |
+| Ekip dışı sunucu hesabı | Eski hesap kilitli; `AllowUsers` yalnız ekip |
 | Çalınmış dizüstü | FileVault + parolalı SSH anahtarı + Tailscale cihaz kaldırma |
 | Sızan API anahtarı | Ayrı anahtar, harcama sınırı, `.env` izinleri; sızarsa iptal + yenile |
 | Komut enjeksiyonu (log/açıklama/BGP verisi) | Ajan salt okur; politika + ikiz + insan onayı; denetim kaydı |
